@@ -1,0 +1,258 @@
+//! The swarm agent of one module: membership, election, task acceptance, coordinator duties.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use hexa_core::eligibility::Ineligible;
+use hexa_core::formation::{ModuleStatus, Phase, PlannerConfig, Task};
+use hexa_core::graph::FaceReport;
+use hexa_core::load::{VehicleParams, VehicleState};
+use hexa_core::params::ModuleParams;
+use hexa_core::road::{RoadFrame, RoadLayout};
+use hexa_core::{Axial, ModuleId, Term};
+use hexa_hal::Micros;
+use hexa_proto::{Envelope, Heartbeat, Message, PROTOCOL_VERSION, Role, VEHICLE_ID};
+use nalgebra::Vector3;
+
+use crate::coordinator::{CoordinatorInput, CoordinatorState};
+use crate::election::{Election, ElectionConfig};
+use crate::view::{self, DepartureCheck, Peer};
+
+#[derive(Clone, Debug)]
+pub struct SwarmConfig {
+    pub roster: Vec<ModuleId>,
+    pub layout: RoadLayout,
+    pub frame: RoadFrame,
+    pub planner: PlannerConfig,
+    pub module: ModuleParams,
+    pub vehicle: Option<VehicleParams>,
+    pub heartbeat_period: Micros,
+    pub member_timeout: Micros,
+    pub election: ElectionConfig,
+    pub initial_task: Task,
+}
+
+/// The module's own state, reported by the drone controller.
+#[derive(Clone, Copy, Debug)]
+pub struct OwnStatus {
+    pub position: Vector3<f64>,
+    pub velocity: Vector3<f64>,
+    pub yaw: f64,
+    pub energy: f64,
+    pub healthy: bool,
+    pub rotor_faults: u8,
+    pub faces: [FaceReport; 6],
+    pub task: Task,
+    pub phase: Phase,
+}
+
+#[derive(Clone, Debug)]
+pub struct SwarmOutputs {
+    pub task: Task,
+    pub frame: RoadFrame,
+    pub vehicle: Option<VehicleState>,
+    /// Feed-forward vertical thrust for carried load (N).
+    pub load_ff: f64,
+    pub emergency: bool,
+    pub releasing: BTreeSet<ModuleId>,
+    pub departure_ok: Result<(), Ineligible>,
+    pub role: Role,
+    pub term: Term,
+    pub coordinator: Option<ModuleId>,
+    pub heard: Vec<ModuleId>,
+    /// Slots occupied by modules according to the latest heartbeats (including our own).
+    pub occupied: BTreeSet<Axial>,
+    pub notes: Vec<String>,
+}
+
+pub struct SwarmAgent {
+    id: ModuleId,
+    cfg: SwarmConfig,
+    election: Election,
+    peers: BTreeMap<ModuleId, Peer>,
+    seq: u32,
+    next_heartbeat: Micros,
+    task: Task,
+    vehicle: Option<(VehicleState, Micros)>,
+    load_ff: (f64, Micros),
+    emergency: bool,
+    coordinator: CoordinatorState,
+}
+
+impl SwarmAgent {
+    pub fn new(id: ModuleId, cfg: SwarmConfig, now: Micros) -> Self {
+        let election = Election::new(id, cfg.roster.len(), cfg.election, now);
+        let task = cfg.initial_task;
+        Self {
+            id,
+            cfg,
+            election,
+            peers: BTreeMap::new(),
+            seq: 0,
+            next_heartbeat: now,
+            task,
+            vehicle: None,
+            load_ff: (0.0, 0),
+            emergency: false,
+            coordinator: CoordinatorState::default(),
+        }
+    }
+
+    pub fn id(&self) -> ModuleId {
+        self.id
+    }
+
+    fn envelope(&mut self, now: Micros, body: Message) -> Envelope {
+        self.seq = self.seq.wrapping_add(1);
+        Envelope { version: PROTOCOL_VERSION, src: self.id, seq: self.seq, sent_us: now, body }
+    }
+
+    fn heard(&self, now: Micros) -> Vec<ModuleId> {
+        self.peers.iter().filter(|(_, p)| now.saturating_sub(p.last_heard) <= self.cfg.member_timeout).map(|(id, _)| *id).collect()
+    }
+
+    /// One control cycle. `frames` are the envelopes received since the last call.
+    pub fn step(&mut self, now: Micros, own: &OwnStatus, frames: Vec<Envelope>) -> (SwarmOutputs, Vec<Envelope>) {
+        let mut out_msgs: Vec<Message> = Vec::new();
+        self.election.eligible = own.healthy && own.energy > self.cfg.planner.exchange_energy;
+
+        for env in frames {
+            if env.src == self.id {
+                continue;
+            }
+            if env.src == VEHICLE_ID {
+                if let Message::Vehicle(v) = env.body {
+                    self.vehicle = Some((v, now));
+                }
+                continue;
+            }
+            match &env.body {
+                Message::Heartbeat(hb) => {
+                    self.peers.insert(env.src, Peer { last_heard: now, heartbeat: hb.clone() });
+                }
+                Message::Assign { term, module, task, .. } => {
+                    if *module == self.id && *term == self.election.term && self.election.coordinator == Some(env.src) {
+                        self.task = *task;
+                    }
+                }
+                Message::LoadShare { term, loads } => {
+                    if *term == self.election.term {
+                        let mine = loads.iter().find(|(m, _)| *m == self.id).map(|(_, f)| f64::from(*f)).unwrap_or(0.0);
+                        self.load_ff = (mine, now);
+                    }
+                }
+                Message::Emergency { term, .. } => {
+                    if *term >= self.election.term {
+                        self.emergency = true;
+                    }
+                }
+                Message::Coordinator { vehicle, .. } => {
+                    if let Some(v) = vehicle {
+                        if self.vehicle.is_none_or(|(_, t)| now.saturating_sub(t) > 200_000) {
+                            self.vehicle = Some((*v, now));
+                        }
+                    }
+                    out_msgs.extend(self.election.on_message(env.src, &env.body, now));
+                }
+                _ => out_msgs.extend(self.election.on_message(env.src, &env.body, now)),
+            }
+        }
+        if self.emergency {
+            self.task = Task::Emergency;
+        }
+
+        let heard = self.heard(now);
+        let quorum = self.election.quorum();
+        let (msgs, beat) = self.election.tick(now, heard.len() + 1 >= quorum);
+        out_msgs.extend(msgs);
+
+        let graph = view::build_graph(self.id, &own.task, &own.faces, &self.peers, now, self.cfg.member_timeout);
+        let vehicle = self.vehicle.filter(|(_, t)| now.saturating_sub(*t) < 1_000_000).map(|(v, _)| v);
+        let vp = self.cfg.vehicle.zip(vehicle);
+
+        if beat {
+            let own_status = ModuleStatus { task: own.task, phase: own.phase, energy: own.energy, healthy: own.healthy };
+            let msgs = self.coordinator.step(&CoordinatorInput {
+                term: self.election.term,
+                now,
+                member_timeout: self.cfg.member_timeout,
+                own: (self.id, own_status),
+                peers: &self.peers,
+                graph: &graph,
+                layout: &self.cfg.layout,
+                frame: &self.cfg.frame,
+                vehicle: vp,
+                module: &self.cfg.module,
+                planner: self.cfg.planner,
+            });
+            for m in &msgs {
+                match m {
+                    Message::Assign { module, task, .. } if *module == self.id => self.task = *task,
+                    Message::LoadShare { loads, .. } => {
+                        let mine = loads.iter().find(|(id, _)| *id == self.id).map(|(_, f)| f64::from(*f)).unwrap_or(0.0);
+                        self.load_ff = (mine, now);
+                    }
+                    Message::Emergency { .. } => {
+                        self.emergency = true;
+                        self.task = Task::Emergency;
+                    }
+                    _ => {}
+                }
+            }
+            out_msgs.extend(msgs);
+        }
+
+        if now >= self.next_heartbeat {
+            self.next_heartbeat = now + self.cfg.heartbeat_period;
+            out_msgs.push(Message::Heartbeat(Heartbeat {
+                term: self.election.term,
+                role: self.election.role,
+                coordinator: self.election.coordinator,
+                task: own.task,
+                phase: own.phase,
+                position: own.position.cast::<f32>(),
+                velocity: own.velocity.cast::<f32>(),
+                yaw: own.yaw as f32,
+                energy: own.energy as f32,
+                healthy: own.healthy,
+                rotor_faults: own.rotor_faults,
+                faces: own.faces,
+                heard: heard.clone(),
+            }));
+        }
+
+        let departure_ok = view::may_depart(
+            self.id,
+            &DepartureCheck {
+                graph: &graph,
+                peers: &self.peers,
+                vehicle: vp,
+                frame: &self.cfg.frame,
+                module: &self.cfg.module,
+                planner: &self.cfg.planner,
+            },
+        );
+        let load_ff = if now.saturating_sub(self.load_ff.1) < 500_000 { self.load_ff.0 } else { 0.0 };
+        let outputs = SwarmOutputs {
+            task: self.task,
+            frame: self.cfg.frame,
+            vehicle,
+            load_ff,
+            emergency: self.emergency,
+            releasing: view::releasing_neighbors(self.id, &self.peers),
+            departure_ok,
+            role: self.election.role,
+            term: self.election.term,
+            coordinator: self.election.coordinator,
+            heard,
+            occupied: graph.modules().filter_map(|m| graph.slot(m)).collect(),
+            notes: if beat { self.coordinator.notes.clone() } else { Vec::new() },
+        };
+        let envs = out_msgs.into_iter().map(|m| self.envelope(now, m)).collect();
+        (outputs, envs)
+    }
+
+    /// Latest heartbeat of every peer (for the drone controller and telemetry).
+    pub fn peers(&self) -> &BTreeMap<ModuleId, Peer> {
+        &self.peers
+    }
+}

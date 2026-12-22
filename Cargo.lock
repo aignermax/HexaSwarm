@@ -365,6 +365,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "hexa-swarm"
+version = "0.1.0"
+dependencies = [
+ "hexa-core",
+ "hexa-hal",
+ "hexa-proto",
+ "nalgebra 0.34.2",
+ "serde",
+]
+
+[[package]]
 name = "indexmap"
 version = "2.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

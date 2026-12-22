@@ -1,0 +1,13 @@
+[package]
+name = "hexa-swarm"
+description = "HexaSwarm distributed swarm agent: membership, coordinator election and failover, partition handling, formation coordination"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hexa-core.workspace = true
+hexa-proto.workspace = true
+hexa-hal.workspace = true
+nalgebra.workspace = true
+serde.workspace = true

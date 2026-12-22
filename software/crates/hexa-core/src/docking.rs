@@ -118,7 +118,8 @@ impl DockLimits {
             lock_timeout: 0.5,
             verify_time: 0.25,
             unload_timeout: 2.0,
-            unlock_timeout: 0.5,
+            // Receptacle faces wait for the neighbour's probe to retract (heartbeat + latch travel).
+            unlock_timeout: 2.0,
             max_retries: 3,
         }
     }
