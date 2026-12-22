@@ -301,7 +301,9 @@ impl DockMachine {
             }
             Fault => match intent {
                 DockIntent::Reset if s.seated && s.latch_closed => Verify,
-                DockIntent::Reset if !s.seated => Free,
+                // Seated but the lock slipped: wait for the plunger to snap in again.
+                DockIntent::Reset if s.seated => Lock,
+                DockIntent::Reset => Free,
                 DockIntent::Release if s.seated => Unlock,
                 _ => Fault,
             },

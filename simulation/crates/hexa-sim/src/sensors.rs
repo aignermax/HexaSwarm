@@ -127,7 +127,8 @@ pub fn dock_raw(
     let m = rotation.inverse() * (l.moment * sign);
     let q = cfg.force_quantum;
     DockFaceRaw {
-        seated: (l.gap - dock_gap).abs() < SEAT_TOLERANCE * 1.5 && l.lateral < SEAT_LATERAL * 1.5,
+        // The seat switch rides on the compliant insert: a latched probe always reads seated.
+        seated: l.latched || ((l.gap - dock_gap).abs() < SEAT_TOLERANCE * 1.5 && l.lateral < SEAT_LATERAL * 1.5),
         latch_closed: l.latched,
         force: (f + gauss3(rng, cfg.force_sigma)).map(|v| quantize(v, q)),
         moment: (m + gauss3(rng, cfg.force_sigma * 0.02)).map(|v| quantize(v, q * 0.01)),

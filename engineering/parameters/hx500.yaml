@@ -70,9 +70,9 @@ docking:
   pin_diameter:     {value: 0.010, unit: m, kind: decision}
   cone_half_angle_deg: {value: 30, unit: deg, kind: decision}
   latch_retention_force: {value: 400.0, unit: N, kind: decision, note: "per face, spring-held bolt, passive"}
-  stiffness_translational: {value: 2.0e5, unit: N/m, kind: assumed, range: [5.0e4, 1.0e6], note: "per face, to be measured"}
+  stiffness_translational: {value: 2.0e4, unit: N/m, kind: decision, range: [1.0e4, 5.0e4], note: "per face, set by a compliant float of the receptacle insert (±1 mm, preloaded springs); a rigid lock over-constrains closed hex loops: in simulation S03 a 1 mm misfit pulled locks open at >3 kN. To be measured."}
   stiffness_rotational:    {value: 3.0e2, unit: N*m/rad, kind: assumed, range: [5.0e1, 2.0e3]}
-  damping_ratio:    {value: 0.10, unit: "-", kind: assumed}
+  damping_ratio:    {value: 0.70, unit: "-", kind: decision, note: "elastomer damping in the float"}
   force_limit:      {value: 300.0, unit: N, kind: decision, note: "per face, above it the joint is treated as failed"}
   moment_limit:     {value: 8.0, unit: N*m, kind: decision}
   dock_mass:        {value: 0.025, unit: kg, kind: assumed, note: "per face, probe or receptacle incl. latch"}

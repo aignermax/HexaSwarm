@@ -60,6 +60,10 @@ impl ModuleSoftware {
         self.drone.start_docked();
     }
 
+    pub fn debug_line(&self) -> Option<String> {
+        self.drone.debug_line()
+    }
+
     pub fn telemetry(&self) -> &Telemetry {
         &self.telemetry
     }
@@ -114,6 +118,7 @@ impl ModuleSoftware {
             releasing: out.releasing.clone(),
             departure_ok: out.departure_ok.is_ok(),
             occupied: out.occupied.clone(),
+            occupants: out.occupants.clone(),
         };
         let report = self.drone.step(hal, &directive, dt);
         for e in &envelopes {

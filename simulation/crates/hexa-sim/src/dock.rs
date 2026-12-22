@@ -30,6 +30,9 @@ pub struct DockLink {
     pub latched: bool,
     /// Lock destroyed (overload or injected failure): it never latches again.
     pub broken: bool,
+    /// The lock just slipped open under tension; it re-latches only after the faces unseat and seat again.
+    #[serde(default)]
+    pub slipped: bool,
     pub gap: f64,
     pub lateral: f64,
     pub angle: f64,
@@ -60,6 +63,8 @@ pub struct DockStiffness {
     pub c_t: f64,
     pub c_r: f64,
     pub latch_retention: f64,
+    /// Damping ratio of the latched joint.
+    pub zeta: f64,
     pub capture_radius: f64,
     pub flat_to_flat: f64,
     pub dock_gap: f64,
@@ -112,7 +117,10 @@ pub fn link_forces(
     link.angle = angle;
 
     let seated = (gap - s.dock_gap).abs() < SEAT_TOLERANCE && link.lateral < SEAT_LATERAL;
-    if !link.latched && !link.broken && seated && plunger_forward {
+    if link.slipped && !seated {
+        link.slipped = false;
+    }
+    if !link.latched && !link.broken && !link.slipped && seated && plunger_forward {
         link.latched = true;
     }
     if link.latched && !plunger_forward {
@@ -126,10 +134,10 @@ pub fn link_forces(
         rel.scaled_axis()
     };
     let axial_err = gap - s.dock_gap;
-    let (mut force, torque) = if link.latched {
-        let e = lateral + n * axial_err;
-        let f = e * s.k_t + dv * s.c_t;
-        (f, rot_err * s.k_r + dw * s.c_r)
+    // A latched link is a rigid joint solved by the physics engine (see `SimWorld`); only the
+    // unlatched cone contact is a force law.
+    let (force, torque) = if link.latched {
+        (Vector3::zeros(), Vector3::zeros())
     } else {
         // Cone guidance: lateral and angular centring, axial contact in compression only.
         let k = CONE_RATIO;
@@ -139,12 +147,6 @@ pub fn link_forces(
         }
         (f, rot_err * (s.k_r * k) + dw * (s.c_r * k.sqrt()))
     };
-    // Tension beyond the retention force shears the lock.
-    if link.latched && force.dot(&n) > s.latch_retention {
-        link.latched = false;
-        link.broken = true;
-        force = Vector3::zeros();
-    }
     link.force = force;
     link.moment = torque;
     LinkForce { force, at_a: g.anchor_a, at_b: g.anchor_b, torque }
@@ -175,6 +177,7 @@ mod tests {
             c_t: 140.0,
             c_r: 2.0,
             latch_retention: 400.0,
+            zeta: 0.7,
             capture_radius: 0.012,
             flat_to_flat: 0.5,
             dock_gap: 0.004,
@@ -197,6 +200,7 @@ mod tests {
             receptacle: ModuleId(1),
             latched: false,
             broken: false,
+            slipped: false,
             gap: 1.0,
             lateral: 0.0,
             angle: 0.0,
@@ -230,16 +234,11 @@ mod tests {
     }
 
     #[test]
-    fn tension_over_retention_breaks_the_lock() {
+    fn an_injected_broken_lock_never_latches_again() {
         let s = stiff();
-        let a = at(0.0, 0.0);
-        let mut l = link();
-        link_forces(&mut l, &a, &at(0.504, 0.0), &s, true);
-        assert!(l.latched);
-        link_forces(&mut l, &a, &at(0.504 + 0.0025, 0.0), &s, true); // 500 N tension
-        assert!(l.broken && !l.latched);
-        link_forces(&mut l, &a, &at(0.504, 0.0), &s, true);
-        assert!(!l.latched, "a broken lock never latches again");
+        let mut l = DockLink { broken: true, ..link() };
+        link_forces(&mut l, &at(0.0, 0.0), &at(0.504, 0.0), &s, true);
+        assert!(!l.latched);
     }
 
     #[test]

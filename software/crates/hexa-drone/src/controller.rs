@@ -1,7 +1,7 @@
 //! Task execution of one module: climb, transit on the side lane, approach and dock with visual
 //! correction, hold the slot with load feed-forward, release and withdraw, return and land.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use hexa_core::docking::{DockLimits, DockState};
 use hexa_core::formation::{Phase, Task};
@@ -13,7 +13,8 @@ use hexa_hal::{FlightCommand, ModuleHal, NavState};
 use nalgebra::{Vector2, Vector3};
 use serde::{Deserialize, Serialize};
 
-use crate::faces::{FaceView, Faces};
+use crate::faces::Faces;
+use crate::insertion::{Insertion, InsertionConfig, Outcome, Pocket};
 use crate::path::{self, Carrot};
 
 /// What the swarm layer wants from this module (mapped from `hexa-swarm` by the composition root).
@@ -26,6 +27,8 @@ pub struct Directive {
     pub releasing: BTreeSet<ModuleId>,
     pub departure_ok: bool,
     pub occupied: BTreeSet<Axial>,
+    /// Module occupying each slot (to reject fiducial sightings of the wrong neighbour).
+    pub occupants: BTreeMap<Axial, ModuleId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -42,8 +45,8 @@ pub struct DroneConfig {
     pub dock_timeout: f64,
     /// Lattice-plane y of the road centreline; side lanes run on either side of it.
     pub lane_center_y: f64,
-    /// Extra height used to cross from one side of the road to the other (m).
-    pub cross_height: f64,
+    /// Distance ahead of the structure's front where modules change sides (m).
+    pub cross_ahead: f64,
 }
 
 impl DroneConfig {
@@ -59,7 +62,7 @@ impl DroneConfig {
             release_timeout: 10.0,
             dock_timeout: 25.0,
             lane_center_y: 0.504 * 3f64.sqrt() / 4.0,
-            cross_height: 0.4,
+            cross_ahead: 0.8,
         }
     }
 }
@@ -107,6 +110,8 @@ pub struct DroneController {
     goal: Option<Axial>,
     /// False until the first task has been started.
     started: bool,
+    insertion: Option<Insertion>,
+    yaw_ref: f64,
 }
 
 impl DroneController {
@@ -125,7 +130,16 @@ impl DroneController {
             bias: Vector3::zeros(),
             goal: None,
             started: false,
+            insertion: None,
+            yaw_ref: 0.0,
         }
+    }
+
+    /// Human-readable state of the final approach (telemetry, traces).
+    pub fn debug_line(&self) -> Option<String> {
+        self.insertion.as_ref().map(|i| {
+            format!("{:?} bias=({:.3},{:.3},{:.3}) yaw={:.3} mis={:?} retries={} d={:?}", i.phase, i.bias.x, i.bias.y, i.bias.z, i.yaw_ref, i.misalignment, i.retries, i.last.iter().map(|(f, p, d)| format!("f{f}:M{p:02}({:.3},{:.3},{:.3})", d.x, d.y, d.z)).collect::<Vec<_>>())
+        })
     }
 
     pub fn stage(&self) -> Stage {
@@ -134,7 +148,7 @@ impl DroneController {
 
     /// Starts in the air at a slot (pre-assembled scenarios).
     pub fn start_docked(&mut self) {
-        self.stage = Stage::Docking;
+        self.stage = Stage::Docked;
         self.goal = self.task.target_slot();
         self.started = true;
     }
@@ -162,10 +176,19 @@ impl DroneController {
         };
         let mut wps = Vec::new();
         if (local_p.y - c) * side < 0.0 {
-            // Wrong side of the road: cross above the deck, then descend into the lane.
-            let zc = z + self.cfg.cross_height;
-            wps.push(at(local_p.x, local_p.y, zc));
-            wps.push(at(local_p.x, lane_y, zc));
+            // Wrong side of the road: change sides ahead of the structure, never above it
+            // (the rotor wake would push docked modules down).
+            let own_lane = if side > 0.0 { local_p.y.min(c - self.cfg.lane_offset) } else { local_p.y.max(c + self.cfg.lane_offset) };
+            let front = d.occupied.iter().map(|a| a.to_xy(d.frame.pitch).0).fold(f64::MIN, f64::max);
+            let x_cross = if d.occupied.is_empty() { local_p.x } else { front + self.cfg.cross_ahead };
+            wps.push(at(local_p.x, own_lane, z));
+            wps.push(at(x_cross, own_lane, z));
+            wps.push(at(x_cross, lane_y, z));
+            wps.push(at(local_t.x, lane_y, z));
+            wps.push(at(local_t.x, local_t.y, z));
+            self.carrot = Some(Carrot::new(nav.position, wps, self.cfg.transit_speed));
+            self.set_stage(Stage::Transit);
+            return;
         }
         wps.push(at(local_p.x, lane_y, z));
         wps.push(at(local_t.x, lane_y, z));
@@ -235,30 +258,30 @@ impl DroneController {
         d.frame.slot_world(slot) + self.bias
     }
 
-    /// Updates the visual bias from faces that see a docked neighbour.
-    fn update_bias(&mut self, nav: &NavState, views: &[FaceView; 6], d: &Directive, slot: Axial, alpha: f64) {
-        let mut sum = Vector3::zeros();
-        let mut n = 0.0;
-        for f in Face::ALL {
-            let Some(o) = views[f.index() as usize].observation else { continue };
-            if !d.occupied.contains(&slot.neighbor(f)) {
-                continue;
-            }
-            let (nx, ny) = f.normal();
-            let e = o.offset - Vector3::new(nx, ny, 0.0) * self.params.geometry.dock_gap;
-            let implied = nav.position + nav.attitude * e;
-            sum += implied - d.frame.slot_world(slot);
-            n += 1.0;
-        }
-        if n > 0.0 {
-            self.bias += (sum / n - self.bias) * alpha;
-        }
+    /// Faces of `slot` that face an occupied neighbour.
+    fn target_faces(d: &Directive, slot: Axial) -> BTreeSet<Face> {
+        Face::ALL.into_iter().filter(|f| d.occupied.contains(&slot.neighbor(*f))).collect()
+    }
+
+    fn out_world(&self, d: &Directive, slot: Axial) -> Vector3<f64> {
+        let o = path::outward(slot, &d.occupied, self.side_of(d, slot));
+        d.frame.local_to_world(o) - d.frame.origin
     }
 
     pub fn step(&mut self, hal: &mut impl ModuleHal, d: &Directive, dt: f64) -> DroneReport {
         let nav = hal.nav();
         let raw = Face::ALL.map(|f| hal.dock(f));
-        let views = self.faces.view(&hal.relative(), &raw);
+        // With a slot in view, a face may only see the module that occupies the neighbouring
+        // slot; cameras also see modules further away through gaps in the structure.
+        let relative: Vec<_> = hal
+            .relative()
+            .into_iter()
+            .filter(|o| match self.goal {
+                Some(slot) => d.occupants.get(&slot.neighbor(o.face)).is_none_or(|m| *m == o.partner),
+                None => true,
+            })
+            .collect();
+        let views = self.faces.view(&relative, &raw);
         let motors = hal.motors();
         let battery = hal.battery();
         self.stage_time += dt;
@@ -284,7 +307,7 @@ impl DroneController {
                 release.insert(f);
             }
         }
-        let yaw = 0.0;
+        let yaw = self.yaw_ref;
         let hold = |p: Vector3<f64>, v: Vector3<f64>, ff: f64| FlightCommand::Position { position: p, velocity: v, accel: Vector3::zeros(), yaw, thrust_ff: ff };
 
         let cmd = match self.stage {
@@ -304,8 +327,7 @@ impl DroneController {
                         }
                         (Stage::Withdraw, _) => self.after_withdraw(&nav, d),
                         (Stage::Transit, Some(slot)) => {
-                            let out = path::outward(slot, &d.occupied, self.side_of(d, slot));
-                            let pre = d.frame.slot_world(slot) + d.frame.local_to_world(out * 0.05) - d.frame.origin;
+                            let pre = d.frame.slot_world(slot) + self.out_world(d, slot) * 0.10;
                             self.carrot = Some(Carrot::new(nav.position, vec![pre], self.cfg.approach_speed * 2.0));
                             self.set_stage(Stage::Approach);
                         }
@@ -317,36 +339,50 @@ impl DroneController {
             }
             Stage::Approach => {
                 let slot = self.goal.expect("approach has a goal");
-                self.update_bias(&nav, &views, d, slot, 0.05);
-                engage.extend(visible.iter().copied());
                 let (p, v) = self.carrot.as_mut().map(|c| c.advance(dt)).unwrap_or((nav.position, Vector3::zeros()));
-                let close = Face::ALL.into_iter().any(|f| !matches!(self.faces.state(f), DockState::Free | DockState::Approach));
-                if close || self.carrot.as_ref().is_some_and(Carrot::finished) {
-                    self.set_stage(Stage::Docking);
-                }
-                hold(p + self.bias, v, 0.0)
-            }
-            Stage::Docking | Stage::Docked => {
-                let slot = self.goal.expect("docking has a goal");
-                self.update_bias(&nav, &views, d, slot, if self.stage == Stage::Docking { 0.05 } else { 0.01 });
-                engage.extend(visible.iter().copied().filter(|f| !release.contains(f)));
-                let lb = self.faces.load_bearing_count();
-                let pending = visible.iter().any(|f| !release.contains(f) && !self.faces.state(*f).is_load_bearing());
-                let mut target = self.slot_target(d, slot);
-                if self.stage == Stage::Docking {
-                    // Press 3 mm into the seat so the cones close the last gap.
-                    let out = path::outward(slot, &d.occupied, self.side_of(d, slot));
-                    target -= d.frame.local_to_world(out * 0.003) - d.frame.origin;
-                    if !pending && (lb > 0 || visible.is_empty()) {
+                if self.carrot.as_ref().is_none_or(Carrot::finished) && (nav.position - p).norm() < 0.03 {
+                    if Self::target_faces(d, slot).is_empty() {
+                        // First module of a structure: nothing to dock to.
                         self.set_stage(Stage::Docked);
-                    } else if self.stage_time > self.cfg.dock_timeout {
-                        self.phase = Phase::Failed;
+                    } else {
+                        self.insertion = Some(Insertion::new(InsertionConfig::default(), self.yaw_ref));
+                        self.set_stage(Stage::Docking);
                     }
                 }
-                if self.stage == Stage::Docked && matches!(self.task, Task::Join { .. } | Task::Recycle { .. }) {
+                hold(p, v, 0.0)
+            }
+            Stage::Docking => {
+                let slot = self.goal.expect("docking has a goal");
+                let targets = Self::target_faces(d, slot);
+                engage.extend(targets.iter().copied().filter(|f| visible.contains(f)));
+                let all_bearing = !targets.is_empty() && targets.iter().all(|f| self.faces.state(*f).is_load_bearing());
+                let pocket = Pocket { slot_world: d.frame.slot_world(slot), out: self.out_world(d, slot), targets: &targets, dock_gap: self.params.geometry.dock_gap, all_bearing };
+                let ins = self.insertion.get_or_insert_with(|| Insertion::new(InsertionConfig::default(), 0.0));
+                let (target, yaw_t, outcome) = ins.step(&nav, &views, &pocket, dt);
+                let (bias, yaw_ref) = (ins.bias, ins.yaw_ref);
+                self.yaw_ref = yaw_t;
+                match outcome {
+                    Outcome::Seated => {
+                        self.bias = bias;
+                        self.yaw_ref = yaw_ref;
+                        self.insertion = None;
+                        self.set_stage(Stage::Docked);
+                    }
+                    Outcome::Failed => self.phase = Phase::Failed,
+                    Outcome::Continue => {}
+                }
+                FlightCommand::Position { position: target, velocity: Vector3::zeros(), accel: Vector3::zeros(), yaw: yaw_t, thrust_ff: 0.0 }
+            }
+            Stage::Docked => {
+                let slot = self.goal.expect("docked has a goal");
+                // The structure is anchored by every module holding its absolute slot; following
+                // the neighbours here would be circular and let the platform drift.
+                self.bias *= 1.0 - (dt / 3.0).min(1.0);
+                engage.extend(visible.iter().copied().filter(|f| !release.contains(f)));
+                if matches!(self.task, Task::Join { .. } | Task::Recycle { .. }) {
                     self.phase = Phase::Complete;
                 }
-                hold(target, Vector3::zeros(), d.load_ff)
+                hold(self.slot_target(d, slot), Vector3::zeros(), d.load_ff)
             }
             Stage::Releasing => {
                 let hold_here = hold(nav.position, Vector3::zeros(), 0.0);

@@ -22,7 +22,7 @@ pub fn sample(s: &mut Session) {
             m.max_link_moment = m.max_link_moment.max(l.moment.norm());
         }
     }
-    m.links_broken = w.links.iter().filter(|l| l.broken).count();
+    m.links_broken = w.links.iter().filter(|l| l.broken).count() + w.link_overloads;
     m.max_latched_links = m.max_latched_links.max(latched);
     m.latched_links_end = latched;
 

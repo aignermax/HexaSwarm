@@ -169,6 +169,7 @@ impl Session {
             }
             self.drive(dt);
             self.observe_software();
+            crate::debug::trace(self);
         }
         self.world.step();
         self.steps += 1;

@@ -6,6 +6,7 @@
 
 pub mod catalog;
 pub mod common;
+pub mod debug;
 pub mod driver;
 pub mod metrics;
 pub mod overlay;

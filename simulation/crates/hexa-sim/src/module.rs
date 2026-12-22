@@ -75,6 +75,8 @@ pub struct SimModule {
     /// Thrust factor from ground effect and downwash of modules above (1 = none).
     pub inflow_factor: f64,
     pub extra_down_force: f64,
+    /// Externally applied force (tests, scripted pushes), world frame (N).
+    pub external_force: Vector3<f64>,
 }
 
 /// Hexagonal prism collider, slightly undersized so a docked pair (4 mm gap) never touches.
@@ -141,6 +143,7 @@ impl SimModule {
             power_mode: PowerMode::Normal,
             inflow_factor: 1.0,
             extra_down_force: 0.0,
+            external_force: Vector3::zeros(),
         }
     }
 

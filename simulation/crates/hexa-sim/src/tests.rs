@@ -26,9 +26,9 @@ pub fn params() -> ModuleParams {
         dock: DockParams {
             capture_radius: 0.012,
             capture_angle: 0.087,
-            stiffness_translational: 2e5,
+            stiffness_translational: 2e4,
             stiffness_rotational: 300.0,
-            damping_ratio: 0.1,
+            damping_ratio: 0.7,
             force_limit: 300.0,
             moment_limit: 8.0,
             latch_retention: 400.0,
@@ -198,4 +198,23 @@ fn joint_reaction_is_read_as_force_on_the_first_body() {
     let i = w.physics.impulse_joints.get(h).expect("joint").impulses;
     let fz = i[2] * w.physics.integration_parameters.num_solver_iterations as f64 / w.cfg.dt;
     assert!((fz + 2.0 * 9.80665).abs() < 0.2, "hanging 2 kg pulls the fixed body down: {fz}");
+}
+
+#[test]
+fn tension_above_retention_pulls_the_lock_open() {
+    let mut w = SimWorld::new(SimConfig { sensors: SensorConfig::ideal(), ..SimConfig::default() });
+    let pitch = 0.504;
+    let (pa, pb) = (Vector3::new(0.0, 0.0, 1.0), Vector3::new(pitch, 0.0, 1.0));
+    w.add_module(ModuleId(0), params(), pa, 0.0, 1.0);
+    w.add_module(ModuleId(1), params(), pb, 0.0, 1.0);
+    w.modules[0].command = hold(pa);
+    w.modules[1].command = hold(pb);
+    w.run_for(0.3);
+    assert!(w.links.iter().any(|l| l.latched));
+    // Pulling both modules apart with 600 N each puts ~600 N of tension on the lock.
+    w.modules[0].external_force = Vector3::new(-600.0, 0.0, 0.0);
+    w.modules[1].external_force = Vector3::new(600.0, 0.0, 0.0);
+    w.run_for(0.2);
+    assert!(w.link_overloads >= 1, "600 N tension exceeds the 400 N retention");
+    assert!(!w.links.iter().any(|l| l.latched));
 }

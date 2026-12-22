@@ -61,6 +61,8 @@ pub struct SwarmOutputs {
     pub heard: Vec<ModuleId>,
     /// Slots occupied by modules according to the latest heartbeats (including our own).
     pub occupied: BTreeSet<Axial>,
+    /// Which module occupies each of those slots.
+    pub occupants: BTreeMap<Axial, ModuleId>,
     pub notes: Vec<String>,
 }
 
@@ -245,6 +247,7 @@ impl SwarmAgent {
             coordinator: self.election.coordinator,
             heard,
             occupied: graph.modules().filter_map(|m| graph.slot(m)).collect(),
+            occupants: graph.modules().filter_map(|m| graph.slot(m).map(|s| (s, m))).collect(),
             notes: if beat { self.coordinator.notes.clone() } else { Vec::new() },
         };
         let envs = out_msgs.into_iter().map(|m| self.envelope(now, m)).collect();

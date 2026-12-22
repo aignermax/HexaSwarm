@@ -29,7 +29,9 @@ pub struct SimWorld {
     pub(crate) index: BTreeMap<ModuleId, usize>,
     pub links: Vec<DockLink>,
     /// Latched links are rigid joints solved implicitly by the physics engine (keyed by probe, face).
-    pub(crate) link_joints: BTreeMap<(ModuleId, u8), ImpulseJointHandle>,
+    pub(crate) link_joints: BTreeMap<(ModuleId, u8), (ImpulseJointHandle, f64)>,
+    /// Latched links pulled apart by tension above the retention force (lock slipped, not destroyed).
+    pub link_overloads: usize,
     pub vehicle: Option<SimVehicle>,
     pub network: SimNetwork,
     pub statics: Vec<StaticBox>,
@@ -69,6 +71,7 @@ impl SimWorld {
             statics: Vec::new(),
             payloads: Vec::new(),
             link_joints: BTreeMap::new(),
+            link_overloads: 0,
             events: Vec::new(),
             rng,
             net_rng,
@@ -166,6 +169,7 @@ impl SimWorld {
             c_t: 2.0 * d.damping_ratio.max(0.3) * (d.stiffness_translational * m_eff).sqrt(),
             c_r: 2.0 * d.damping_ratio.max(0.3) * (d.stiffness_rotational * i_eff).sqrt(),
             latch_retention: d.latch_retention,
+            zeta: d.damping_ratio,
             capture_radius: d.capture_radius,
             flat_to_flat: p.geometry.flat_to_flat,
             dock_gap: p.geometry.dock_gap,
@@ -253,7 +257,7 @@ impl SimWorld {
             let body = &mut self.physics.bodies[m.body];
             body.reset_forces(true);
             body.reset_torques(true);
-            body.add_force(to_rapier(&(drag - Vector3::new(0.0, 0.0, m.extra_down_force))), true);
+            body.add_force(to_rapier(&(drag - Vector3::new(0.0, 0.0, m.extra_down_force) + m.external_force)), true);
             m.apply_rotor_forces(body);
         }
     }
@@ -295,6 +299,7 @@ impl SimWorld {
                             receptacle: pj,
                             latched: false,
                             broken: false,
+                            slipped: false,
                             gap: 1.0,
                             lateral: 1.0,
                             angle: 0.0,
@@ -321,7 +326,10 @@ impl SimWorld {
             if l.latched {
                 // Rigid lock: an implicit fixed joint between the two face anchors. Its reaction
                 // (from the previous solve) is the link load used for sensing and breakage.
-                if let Some(h) = self.link_joints.get(&key) {
+                let mut settling = true;
+                if let Some((h, since)) = self.link_joints.get(&key) {
+                    // The first 50 ms after the plunger snaps in carry the seating impulse.
+                    settling = t - since < 0.05;
                     if let Some(j) = self.physics.impulse_joints.get(*h) {
                         let i = j.impulses;
                         let rot = states[ia].rotation;
@@ -331,9 +339,19 @@ impl SimWorld {
                 } else {
                     let (nx, ny) = l.probe_face.normal();
                     let n = Vector3::new(nx, ny, 0.0) * half;
-                    let joint = FixedJointBuilder::new().local_anchor1(to_rapier(&n)).local_anchor2(to_rapier(&-n)).contacts_enabled(false).build();
+                    // Implicit spring with the dock's stiffness: natural frequency of one module
+                    // against its neighbour (effective mass m/2).
+                    let m_eff = self.modules[ia].params.mass / 2.0;
+                    let hz = (stiff.k_t / m_eff).sqrt() / std::f64::consts::TAU;
+                    let softness = SpringCoefficients::new(hz, stiff.zeta);
+                    let joint = FixedJointBuilder::new()
+                        .local_anchor1(to_rapier(&n))
+                        .local_anchor2(to_rapier(&-n))
+                        .contacts_enabled(false)
+                        .softness(softness)
+                        .build();
                     let h = self.physics.impulse_joints.insert(ha, hb, joint, true);
-                    self.link_joints.insert(key, h);
+                    self.link_joints.insert(key, (h, t));
                     l.force = Vector3::zeros();
                     l.moment = Vector3::zeros();
                 }
@@ -341,9 +359,13 @@ impl SimWorld {
                     let (nx, ny) = l.probe_face.normal();
                     Vector3::new(nx, ny, 0.0)
                 };
-                if l.force.dot(&n) > stiff.latch_retention {
+                if !settling && l.force.dot(&n) > stiff.latch_retention {
+                    // Tension pulls the balls out of their seat: the lock slips open. It may
+                    // re-latch once the faces are seated again.
                     l.latched = false;
-                    l.broken = true;
+                    l.slipped = true;
+                    self.link_overloads += 1;
+                    self.events.push(format!("t={t:.3} dock {}:{} -> {} PULLED OUT ({:.0} N)", l.probe, l.probe_face.index(), l.receptacle, l.force.dot(&n)));
                 }
             } else {
                 self.physics.bodies[ha].add_force_at_point(to_rapier(&lf.force), to_rapier(&lf.at_a), true);
@@ -352,7 +374,7 @@ impl SimWorld {
                 self.physics.bodies[hb].add_torque(to_rapier(&-lf.torque), true);
             }
             if !l.latched {
-                if let Some(h) = self.link_joints.remove(&key) {
+                if let Some((h, _)) = self.link_joints.remove(&key) {
                     self.physics.impulse_joints.remove(h, true);
                 }
             }
