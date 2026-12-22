@@ -1,0 +1,19 @@
+[package]
+name = "hexa-sim"
+description = "HexaSwarm physics simulation: rigid-body modules driven by rotor forces, compliant docks, raycast vehicle, sensor and network models. Implements hexa-hal for SIL."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hexa-core.workspace = true
+hexa-proto.workspace = true
+hexa-hal.workspace = true
+hexa-flight.workspace = true
+nalgebra.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rand.workspace = true
+rand_chacha.workspace = true
+rand_distr.workspace = true
+rapier3d-f64.workspace = true
