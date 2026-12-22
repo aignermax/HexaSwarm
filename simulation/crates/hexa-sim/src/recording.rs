@@ -50,6 +50,9 @@ pub struct Frame {
     /// Comm links heard within the membership timeout (software overlay).
     pub comms: Vec<(u16, u16)>,
     pub events: Vec<String>,
+    /// Loose payload boxes: centre, quaternion (x, y, z, w), half extents.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub payloads: Vec<[f32; 10]>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

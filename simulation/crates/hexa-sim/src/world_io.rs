@@ -205,6 +205,15 @@ impl SimWorld {
                 wheels,
             }
         });
-        Frame { t: self.time, modules, links, vehicle, comms: Vec::new(), events: self.take_events() }
+        let payloads = self
+            .payloads
+            .iter()
+            .map(|(b, h)| {
+                let s = self.body_state(*b);
+                let (p, q) = (s.position, s.rotation);
+                [p.x, p.y, p.z, q.i, q.j, q.k, q.w, h.x, h.y, h.z].map(|v| v as f32)
+            })
+            .collect();
+        Frame { t: self.time, modules, links, vehicle, comms: Vec::new(), events: self.take_events(), payloads }
     }
 }

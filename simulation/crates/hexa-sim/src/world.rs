@@ -28,9 +28,13 @@ pub struct SimWorld {
     pub modules: Vec<SimModule>,
     pub(crate) index: BTreeMap<ModuleId, usize>,
     pub links: Vec<DockLink>,
+    /// Latched links are rigid joints solved implicitly by the physics engine (keyed by probe, face).
+    pub(crate) link_joints: BTreeMap<(ModuleId, u8), ImpulseJointHandle>,
     pub vehicle: Option<SimVehicle>,
     pub network: SimNetwork,
     pub statics: Vec<StaticBox>,
+    /// Loose rigid payload boxes (body, half extents).
+    pub payloads: Vec<(RigidBodyHandle, Vector3<f64>)>,
     /// Physical events since the last call to `take_events` (latching, breakage, faults).
     pub(crate) events: Vec<String>,
     pub(crate) rng: ChaCha8Rng,
@@ -63,6 +67,8 @@ impl SimWorld {
             vehicle: None,
             network,
             statics: Vec::new(),
+            payloads: Vec::new(),
+            link_joints: BTreeMap::new(),
             events: Vec::new(),
             rng,
             net_rng,
@@ -76,7 +82,15 @@ impl SimWorld {
     }
 
     pub fn add_module(&mut self, id: ModuleId, params: ModuleParams, position: Vector3<f64>, yaw: f64, energy: f64) {
-        let m = SimModule::spawn(&mut self.physics, id, params, position, yaw, energy);
+        let airborne = position.z > params.geometry.body_height;
+        let hover = params.weight() / params.geometry.rotor_count as f64;
+        let mut m = SimModule::spawn(&mut self.physics, id, params, position, yaw, energy);
+        if airborne {
+            // Spawned in flight: motors already spinning at hover, holding position.
+            m.rotor_cmd = [hover; 6];
+            m.rotor_thrust = [hover; 6];
+            m.command = FlightCommand::Position { position, velocity: Vector3::zeros(), accel: Vector3::zeros(), yaw, thrust_ff: 0.0 };
+        }
         self.index.insert(id, self.modules.len());
         self.modules.push(m);
     }
@@ -98,6 +112,15 @@ impl SimWorld {
         self.statics.push(StaticBox { center: center.into(), half: half.into() });
     }
 
+    /// Loose rigid box of `mass` kg (payload test weights).
+    pub fn add_dynamic_box(&mut self, center: Vector3<f64>, half: Vector3<f64>, mass: f64) {
+        let body = self.physics.insert_body(RigidBodyBuilder::dynamic().translation(to_rapier(&center)).build());
+        let volume = 8.0 * half.x * half.y * half.z;
+        let c = ColliderBuilder::cuboid(half.x, half.y, half.z).density(mass / volume).friction(0.8).build();
+        self.physics.insert_collider(c, Some(body));
+        self.payloads.push((body, half));
+    }
+
     pub fn module(&self, id: ModuleId) -> Option<&SimModule> {
         self.index.get(&id).map(|i| &self.modules[*i])
     }
@@ -110,7 +133,7 @@ impl SimWorld {
         std::mem::take(&mut self.events)
     }
 
-    pub(crate) fn body_state(&self, h: RigidBodyHandle) -> BodyState {
+    pub fn body_state(&self, h: RigidBodyHandle) -> BodyState {
         let b = &self.physics.bodies[h];
         BodyState {
             position: from_rapier(b.translation()),
@@ -284,21 +307,59 @@ impl SimWorld {
         }
 
         let t = self.time;
+        // The solver reports the impulse of its last substep.
+        let impulse_to_force = self.physics.integration_parameters.num_solver_iterations as f64 / self.cfg.dt;
+        let half = pitch / 2.0;
         let mut links = std::mem::take(&mut self.links);
         for l in &mut links {
             let (ia, ib) = (self.index[&l.probe], self.index[&l.receptacle]);
             let forward = self.modules[ia].latch_position[l.probe_face.index() as usize] > 0.9;
             let was = (l.latched, l.broken);
-            let (f, at, tq) = dock::link_forces(l, &states[ia], &states[ib], &stiff, forward);
+            let lf = dock::link_forces(l, &states[ia], &states[ib], &stiff, forward);
+            let (ha, hb) = (self.modules[ia].body, self.modules[ib].body);
+            let key = (l.probe, l.probe_face.index());
+            if l.latched {
+                // Rigid lock: an implicit fixed joint between the two face anchors. Its reaction
+                // (from the previous solve) is the link load used for sensing and breakage.
+                if let Some(h) = self.link_joints.get(&key) {
+                    if let Some(j) = self.physics.impulse_joints.get(*h) {
+                        let i = j.impulses;
+                        let rot = states[ia].rotation;
+                        l.force = rot * Vector3::new(i[0], i[1], i[2]) * impulse_to_force;
+                        l.moment = rot * Vector3::new(i[3], i[4], i[5]) * impulse_to_force;
+                    }
+                } else {
+                    let (nx, ny) = l.probe_face.normal();
+                    let n = Vector3::new(nx, ny, 0.0) * half;
+                    let joint = FixedJointBuilder::new().local_anchor1(to_rapier(&n)).local_anchor2(to_rapier(&-n)).contacts_enabled(false).build();
+                    let h = self.physics.impulse_joints.insert(ha, hb, joint, true);
+                    self.link_joints.insert(key, h);
+                    l.force = Vector3::zeros();
+                    l.moment = Vector3::zeros();
+                }
+                let n = states[ia].rotation * {
+                    let (nx, ny) = l.probe_face.normal();
+                    Vector3::new(nx, ny, 0.0)
+                };
+                if l.force.dot(&n) > stiff.latch_retention {
+                    l.latched = false;
+                    l.broken = true;
+                }
+            } else {
+                self.physics.bodies[ha].add_force_at_point(to_rapier(&lf.force), to_rapier(&lf.at_a), true);
+                self.physics.bodies[ha].add_torque(to_rapier(&lf.torque), true);
+                self.physics.bodies[hb].add_force_at_point(to_rapier(&-lf.force), to_rapier(&lf.at_b), true);
+                self.physics.bodies[hb].add_torque(to_rapier(&-lf.torque), true);
+            }
+            if !l.latched {
+                if let Some(h) = self.link_joints.remove(&key) {
+                    self.physics.impulse_joints.remove(h, true);
+                }
+            }
             if (l.latched, l.broken) != was {
                 let what = if l.broken { "BROKE" } else if l.latched { "latched" } else { "unlatched" };
                 self.events.push(format!("t={t:.3} dock {}:{} -> {} {what}", l.probe, l.probe_face.index(), l.receptacle));
             }
-            let (ha, hb) = (self.modules[ia].body, self.modules[ib].body);
-            self.physics.bodies[ha].add_force_at_point(to_rapier(&f), to_rapier(&at), true);
-            self.physics.bodies[ha].add_torque(to_rapier(&tq), true);
-            self.physics.bodies[hb].add_force_at_point(to_rapier(&-f), to_rapier(&at), true);
-            self.physics.bodies[hb].add_torque(to_rapier(&-tq), true);
         }
         links.retain(|l| !dock::is_separated(l));
         self.links = links;

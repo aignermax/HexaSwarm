@@ -140,3 +140,62 @@ fn vehicle_drives_and_brakes_on_the_ground() {
     assert!(w.vehicle_state().unwrap().speed.abs() < 0.05);
 }
 
+
+#[test]
+fn docked_platform_holds_under_independent_flight_controllers() {
+    use hexa_core::Axial;
+    // Eight independently controlled modules, rigidly latched, with noisy sensors.
+    let mut w = world();
+    let pitch = 0.504;
+    let cells = [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1), (3, 0), (3, 1)];
+    for (k, (q, r)) in cells.iter().enumerate() {
+        let (x, y) = Axial::new(*q, *r - 0).to_xy(pitch);
+        let p = Vector3::new(x, y, 1.0);
+        w.add_module(ModuleId(k as u16), params(), p, 0.0, 1.0);
+        w.modules[k].command = hold(p);
+    }
+    for _ in 0..50 {
+        w.run_for(0.1);
+        let fmax = w.links.iter().map(|l| l.force.norm()).fold(0.0, f64::max);
+        let mmax = w.links.iter().map(|l| l.moment.norm()).fold(0.0, f64::max);
+        assert!(fmax < 50.0 && mmax < 5.0, "t={:.1} Fmax={fmax:.1} Mmax={mmax:.2}", w.time);
+    }
+    assert_eq!(w.links.len(), 13);
+    assert!(w.links.iter().all(|l| l.latched && !l.broken));
+}
+
+#[test]
+fn latched_link_reports_the_weight_of_a_hanging_neighbour() {
+    let mut w = SimWorld::new(SimConfig { sensors: SensorConfig::ideal(), ..SimConfig::default() });
+    let pitch = 0.504;
+    let (pa, pb) = (Vector3::new(0.0, 0.0, 1.0), Vector3::new(pitch, 0.0, 1.0));
+    w.add_module(ModuleId(0), params(), pa, 0.0, 1.0);
+    w.add_module(ModuleId(1), params(), pb, 0.0, 1.0);
+    w.modules[0].command = hold(pa);
+    w.modules[1].command = hold(pb);
+    w.run_for(0.5);
+    // Module 1 stops its rotors: module 0 (probe side, face 0) must carry it through the lock.
+    w.modules[1].rotor_failed = [true; 6];
+    w.run_for(0.3);
+    let l = w.links.iter().find(|l| l.probe == ModuleId(0)).expect("linked");
+    let weight = 2.4 * 9.80665;
+    assert!(l.latched);
+    // The pair sinks (one module cannot lift both), so the shear is below the full weight.
+    assert!(l.force.z < -0.2 * weight && l.force.z > -1.2 * weight, "probe is pulled down by the hanging module: {:?}", l.force);
+}
+
+#[test]
+fn joint_reaction_is_read_as_force_on_the_first_body() {
+    // Guards the impulse-to-force conversion of latched links against engine changes.
+    use rapier3d_f64::prelude::*;
+    let mut w = SimWorld::new(SimConfig::default());
+    let a = w.physics.insert_body(RigidBodyBuilder::fixed().translation(Vector::new(0.0, 0.0, 5.0)).build());
+    let b = w.physics.insert_body(RigidBodyBuilder::dynamic().translation(Vector::new(0.5, 0.0, 5.0)).build());
+    w.physics.insert_collider(ColliderBuilder::ball(0.1).mass(2.0).build(), Some(b));
+    let j = FixedJointBuilder::new().local_anchor1(Vector::new(0.25, 0.0, 0.0)).local_anchor2(Vector::new(-0.25, 0.0, 0.0)).build();
+    let h = w.physics.impulse_joints.insert(a, b, j, true);
+    w.run_for(0.2);
+    let i = w.physics.impulse_joints.get(h).expect("joint").impulses;
+    let fz = i[2] * w.physics.integration_parameters.num_solver_iterations as f64 / w.cfg.dt;
+    assert!((fz + 2.0 * 9.80665).abs() < 0.2, "hanging 2 kg pulls the fixed body down: {fz}");
+}

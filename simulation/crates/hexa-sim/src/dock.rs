@@ -65,36 +65,48 @@ pub struct DockStiffness {
     pub dock_gap: f64,
 }
 
-/// Geometry of a face pair: (gap, lateral offset vector, angle, contact point, normal), world frame.
-pub fn face_geometry(a: &BodyState, face: Face, b: &BodyState, s: &DockStiffness) -> (f64, Vector3<f64>, f64, Vector3<f64>, Vector3<f64>) {
+/// Geometry of a face pair, world frame. The two anchors are body-fixed points at the middle of
+/// the nominal gap: on the probe face of `a` and on the receptacle face of `b`. Measuring the
+/// offset between body-fixed anchors (not between body centres) keeps the link force
+/// conservative when the bodies rotate.
+pub struct FacePair {
+    pub gap: f64,
+    pub lateral: Vector3<f64>,
+    pub angle: f64,
+    pub anchor_a: Vector3<f64>,
+    pub anchor_b: Vector3<f64>,
+    pub normal: Vector3<f64>,
+}
+
+pub fn face_geometry(a: &BodyState, face: Face, b: &BodyState, s: &DockStiffness) -> FacePair {
     let (nx, ny) = face.normal();
-    let n = a.rotation * Vector3::new(nx, ny, 0.0);
-    let pitch = s.flat_to_flat + s.dock_gap;
-    let e = (b.position - a.position) - n * pitch;
-    let gap = s.dock_gap + e.dot(&n);
-    let lateral = e - n * e.dot(&n);
+    let n_local = Vector3::new(nx, ny, 0.0);
+    let half = (s.flat_to_flat + s.dock_gap) / 2.0;
+    let n = a.rotation * n_local;
+    let anchor_a = a.position + n * half;
+    let anchor_b = b.position - b.rotation * n_local * half;
+    let e = anchor_b - anchor_a;
     let rel = a.rotation.inverse() * b.rotation;
-    let angle = rel.angle();
-    let contact = a.position + n * (s.flat_to_flat / 2.0 + gap / 2.0);
-    (gap, lateral, angle, contact, n)
+    FacePair { gap: s.dock_gap + e.dot(&n), lateral: e - n * e.dot(&n), angle: rel.angle(), anchor_a, anchor_b, normal: n }
 }
 
 /// Is a free pair close enough for the cone to engage?
 pub fn can_engage(a: &BodyState, face: Face, b: &BodyState, s: &DockStiffness) -> bool {
-    let (gap, lateral, angle, _, _) = face_geometry(a, face, b, s);
+    let g = face_geometry(a, face, b, s);
+    let (gap, lateral, angle) = (g.gap, g.lateral, g.angle);
     gap < PROBE_LENGTH && gap > -0.01 && lateral.norm() < s.capture_radius * 1.5 && angle < 0.15
 }
 
-/// Forces of one link for this step: returns (force on probe body, application point, torque on
-/// probe body). The receptacle body receives the opposite. Updates the link's measurements.
+/// Forces of one link for this step. Updates the link's measurements.
 pub fn link_forces(
     link: &mut DockLink,
     a: &BodyState,
     b: &BodyState,
     s: &DockStiffness,
     plunger_forward: bool,
-) -> (Vector3<f64>, Vector3<f64>, Vector3<f64>) {
-    let (gap, lateral, angle, contact, n) = face_geometry(a, link.probe_face, b, s);
+) -> LinkForce {
+    let g = face_geometry(a, link.probe_face, b, s);
+    let (gap, lateral, angle, n) = (g.gap, g.lateral, g.angle, g.normal);
     link.gap = gap;
     link.lateral = lateral.norm();
     link.angle = angle;
@@ -107,7 +119,7 @@ pub fn link_forces(
         link.latched = false;
     }
 
-    let dv = b.point_velocity(&contact) - a.point_velocity(&contact);
+    let dv = b.point_velocity(&g.anchor_b) - a.point_velocity(&g.anchor_a);
     let dw = b.angular_velocity - a.angular_velocity;
     let rot_err = {
         let rel = b.rotation * a.rotation.inverse();
@@ -135,7 +147,16 @@ pub fn link_forces(
     }
     link.force = force;
     link.moment = torque;
-    (force, contact, torque)
+    LinkForce { force, at_a: g.anchor_a, at_b: g.anchor_b, torque }
+}
+
+/// Force on the probe body at `at_a` and pure torque on it; the receptacle body receives the
+/// opposite force at `at_b` and the opposite torque.
+pub struct LinkForce {
+    pub force: Vector3<f64>,
+    pub at_a: Vector3<f64>,
+    pub at_b: Vector3<f64>,
+    pub torque: Vector3<f64>,
 }
 
 /// Is the link finished (probe fully withdrawn)?
@@ -189,7 +210,7 @@ mod tests {
         let s = stiff();
         let (a, b) = (at(0.0, 0.0), at(0.504, 0.0));
         let mut l = link();
-        let (f, _, t) = link_forces(&mut l, &a, &b, &s, true);
+        let LinkForce { force: f, torque: t, .. } = link_forces(&mut l, &a, &b, &s, true);
         assert!((l.gap - 0.004).abs() < 1e-12);
         assert!(l.latched);
         assert!(f.norm() < 1e-9 && t.norm() < 1e-9);
@@ -200,11 +221,11 @@ mod tests {
         let s = stiff();
         let a = at(0.0, 0.0);
         let mut l = link();
-        let (f, _, _) = link_forces(&mut l, &a, &at(0.51, 0.005), &s, true);
+        let f = link_forces(&mut l, &a, &at(0.51, 0.005), &s, true).force;
         assert!(!l.latched, "not seated");
         assert!(f.y > 0.0, "pulls probe towards the receptacle axis");
         assert!(f.x.abs() < 1e-9, "no axial tension before latching");
-        let (f, _, _) = link_forces(&mut l, &a, &at(0.502, 0.0), &s, false);
+        let f = link_forces(&mut l, &a, &at(0.502, 0.0), &s, false).force;
         assert!(f.x < 0.0 && !l.latched, "faces pressed together push the probe module back");
     }
 

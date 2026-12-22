@@ -1,0 +1,19 @@
+[package]
+name = "hexa-scenarios"
+description = "HexaSwarm scenario runner (composition root): builds the simulated world, runs one ModuleSoftware per module through its own SimHal, checks acceptance criteria, writes recordings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hexa-core.workspace = true
+hexa-proto.workspace = true
+hexa-hal.workspace = true
+hexa-swarm.workspace = true
+hexa-drone.workspace = true
+hexa-node = { path = "../../../software/crates/hexa-node" }
+hexa-sim.workspace = true
+nalgebra.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml = "0.9"
