@@ -1,6 +1,6 @@
 # HX-500 electrical analysis: pack, mass closure, endurance, cost
 
-Status: preliminary, revision A. Code: `engineering/hexaswarm_eng/electrical/`; numbers from
+Status: preliminary, revision B. Code: `engineering/hexaswarm_eng/electrical/`; numbers from
 `engineering/generated/results.json` (`electrical`). Labels as in `propulsion.md`.
 
 ## 1. Pack model
@@ -53,19 +53,19 @@ Hover power grows with mass as `m^1.5`, battery energy only linearly, so enduran
 
 | P | module mass | T/W | hover power | hover time to reserve |
 |---|---|---|---|---|
-| 1 | 2.53 kg | 2.87 | 576 W | 5.8 min |
-| 2 | 3.03 kg | 2.40 | 748 W | 9.3 min |
-| **3** | **3.52 kg** | **2.06** | **936 W** | **11.3 min** |
-| 4 | 4.02 kg | 1.81 | 1 136 W | 12.5 min |
-| 8 | 6.00 kg | 1.21 | 2 061 W | 13.8 min (maximum) |
-| 12 | 7.98 kg | 0.91 | 3 155 W | 13.5 min |
+| 1 | 2.53 kg | 2.93 | 559 W | 6.0 min |
+| 2 | 3.03 kg | 2.45 | 727 W | 9.6 min |
+| **3** | **3.52 kg** | **2.11** | **909 W** | **11.7 min** |
+| 4 | 4.02 kg | 1.85 | 1 104 W | 12.9 min |
+| 8 | 6.00 kg | 1.24 | 2 002 W | 14.3 min (maximum) |
+| 12 | 7.98 kg | 0.93 | 3 064 W | 14.0 min |
 
 Adding battery beyond P ≈ 8 reduces endurance, and from P = 11 the module cannot lift itself.
 REQ-PROP-002 (T/W ≥ 2) caps P at 3, which is therefore the design.
 
 Continuous closure (battery mass for a target hover time, fixed-point iteration until the
-change is below 0.1 %): 5 min → 0.35 kg battery, 2.39 kg module (converged in 7 iterations);
-10 min → 1.00 kg, 3.03 kg; 20 min → **no closure** (above the 13.8 min maximum).
+change is below 0.1 %): 5 min → 0.34 kg battery, 2.37 kg module (converged in 7 iterations);
+10 min → 0.94 kg, 2.98 kg; 20 min → **no closure** (above the 14.3 min maximum).
 
 ![endurance vs parallel count](../figures/endurance_vs_parallel.png)
 
@@ -73,10 +73,10 @@ change is below 0.1 %): 5 min → 0.35 kg battery, 2.39 kg module (converged in 
 
 | case | hover time to 20 % reserve |
 |---|---|
-| free module, new pack | **11.3 min** |
-| same, end of life (80 % capacity) | 9.0 min |
-| cell resistance 10 / 22 mΩ | 11.5 / 11.0 min |
-| docked, carrying 1/7 of the car | 9.3 min |
+| free module, new pack | **11.7 min** |
+| same, end of life (80 % capacity) | 9.3 min |
+| cell resistance 10 / 22 mΩ | 11.9 / 11.3 min |
+| docked, carrying 1/7 of the car (T/W 1.85) | 9.6 min |
 
 REQ-ELEC-002 (≥ 5 min) is met with margin in every case (calculated).
 
@@ -84,16 +84,16 @@ REQ-ELEC-002 (≥ 5 min) is met with margin in every case (calculated).
 
 | condition | battery power | pack current at reserve SOC | limit |
 |---|---|---|---|
-| hover | 936 W | 46 A | 135 A |
-| 2 g manoeuvre | 2 619 W | **154 A** | 135 A |
-| 2 g manoeuvre, full charge | 2 619 W | 121 A | 135 A |
+| hover | 909 W | 45 A | 135 A |
+| 2 g manoeuvre | 2 543 W | **148 A** | 135 A |
+| 2 g manoeuvre, full charge | 2 543 W | 117 A | 135 A |
 | full throttle (all rotors at T_max) | – | 164 A | 135 A |
 
-**REQ-ELEC-004 is violated by 14 % for a 2 g manoeuvre near the reserve** (sag lowers the
-voltage). No parallel count fixes both requirements: P = 4 still misses the current narrowly (181 A against 180 A)
-but drops T/W to 1.81. Mitigation adopted as a recommendation for the flight software: limit
+**REQ-ELEC-004 is violated by 9 % for a 2 g manoeuvre near the reserve** (sag lowers the
+voltage). No parallel count fixes both requirements: P = 4 meets the current (175 A against
+180 A) but drops T/W to 1.85, below REQ-PROP-002. Mitigation adopted as a recommendation for the flight software: limit
 the commanded collective so the pack current stays ≤ P × 45 A; at reserve SOC this allows
-**1.87 g** (calculated), at full charge the full 2 g. Requirement change proposed: REQ-ELEC-004
+**1.91 g** (calculated), at full charge the full 2 g. Requirement change proposed: REQ-ELEC-004
 "2 g at SOC ≥ 50 %, ≥ 1.8 g down to reserve". Full throttle exceeds the continuous rating at
 any SOC and is a transient only.
 
@@ -106,16 +106,16 @@ power divided by vehicle speed (1.5 m/s, software limit):
 
 | platform | power | energy per km of road advanced |
 |---|---|---|
-| 7 modules + car | 7.9 kW | 1.46 kWh/km |
-| 19 modules + car | 19.6 kW | 3.63 kWh/km |
+| 7 modules + car | 7.7 kW | 1.42 kWh/km |
+| 19 modules + car | 19.1 kW | 3.53 kWh/km |
 
 Operating cost per module flight (assumed: 0.30 EUR/kWh, charger 90 %, cell 6 EUR, 500 cycles):
-electricity 0.06 EUR, battery wear 0.22 EUR (78 % of the total), 1.48 EUR per module flight hour.
-For the 7-module platform: about 2.0 EUR per km of road. Battery wear, not electricity,
+electricity 0.06 EUR, battery wear 0.22 EUR (78 % of the total), 1.43 EUR per module flight hour.
+For the 7-module platform: about 1.9 EUR per km of road. Battery wear, not electricity,
 dominates the running cost.
 
 ## 7. Open issues
 
 1. Measured P45B resistance and OCV curve (replace assumed curve).
 2. Pulse current rating of the P45B for the 2 g transient.
-3. Thermal behaviour of an 18-cell pack at 46 A continuous in an enclosed module.
+3. Thermal behaviour of an 18-cell pack at 45 A continuous in an enclosed module.

@@ -1,6 +1,6 @@
 # HX-500 structural analysis: deck, frame, docked platform, fatigue, vibration
 
-Status: preliminary, revision A. Code: `engineering/hexaswarm_eng/mechanical/`; numbers from
+Status: preliminary, revision B. Code: `engineering/hexaswarm_eng/mechanical/`; numbers from
 `engineering/generated/results.json` (`structure`). All results **calculated**; material data
 **documented** (ASM 6061-T6: E = 68.9 GPa, G = 26 GPa, R_p0.2 = 276 MPa, R_m = 310 MPa,
 fatigue strength 96.5 MPa at 5·10⁸ cycles) or **assumed** (printed polymers, sections, joint
@@ -25,8 +25,8 @@ deck depth 12 → 6 mm would still give a utilisation of about 0.33 (deflection 
 
 ## 2. Module frame
 
-Arm (6061 tube 15×15×1 mm) as a cantilever at the installed maximum rotor thrust 11.9 N:
-root moment 2.0 N·m, stress 8.2 MPa (4.5 % of the allowable), tip deflection 0.15 mm. In the
+Arm (6061 tube 15×15×1 mm) as a cantilever at the installed maximum rotor thrust 12.1 N:
+root moment 2.1 N·m, stress 8.4 MPa (4.6 % of the allowable), tip deflection 0.15 mm. In the
 platform FE below, the largest von Mises stress in any arm or rim member under the dynamic
 vehicle load is 4.9 MPa (7 modules) and 5.9 MPa (19 modules), 3 % of the allowable.
 Bending and torsion of the frame do not limit the demonstrator; stiffness does (section 6).
@@ -51,7 +51,7 @@ Thrust allocation strategies:
 
 ### Moving vehicle (1:10 car, 2.5 kg, quasi-static, 41 positions along the centre line)
 
-| platform | strategy, load factor | max joint shear | max joint moment | max deflection | max rotor thrust (11.9 N available) |
+| platform | strategy, load factor | max joint shear | max joint moment | max deflection | max rotor thrust (12.1 N available) |
 |---|---|---|---|---|---|
 | 7 modules | rigid, ×1 | 5.4 N | 0.85 N·m | 1.0 mm | 7.4 N |
 | 7 modules | rigid, ×2 | 10.8 N | 1.69 N·m | 2.0 mm | 9.1 N |
@@ -78,9 +78,9 @@ for that.
 | modules under the car body without thrust (inflow blocked, `propulsion.md` §4) | 13.9 N / 1.93 N·m / 2.7 mm / 8.1 N | 13.9 N / 2.65 N·m / 7.2 mm / 6.5 N |
 
 REQ-SYS-004 single-fault tolerance holds structurally in every case. In the 7-module platform
-a lost module drives the remaining rotors to 11.6 N of 11.9 N available (98 %): **a 7-module
+a lost module drives the remaining rotors to 11.6 N of 12.1 N available (96 %): **a 7-module
 platform with a car has essentially no thrust margin left after a module failure**; 19 modules
-keep 35 % margin.
+keep 36 % margin.
 
 ## 4. Dock pin fatigue
 
