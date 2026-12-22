@@ -45,3 +45,14 @@ def test_helicopter_disk_loading_from_documented_data():
     h = comparison.helicopter(load(), "ch47f", "CH-47F")
     assert h.disk_loading == pytest.approx(24494 * 9.80665 / 520.0)
     assert math.isfinite(h.wake_velocity)
+
+
+def test_transit_time_accounts_for_moving_front():
+    inp = fullscale.Inputs.from_params(load())
+    lay = fullscale.layout(inp)
+    t_tr = (inp.dock_time + (lay.length + inp.extra_path) / inp.v_module) / (1.0 - inp.v_car / inp.v_module)
+    rate = inp.v_car * lay.n_platform / lay.length
+    assert lay.n_transit == math.ceil(rate * t_tr)
+    # A slower module cannot catch up with the front at all.
+    with pytest.raises(ValueError):
+        fullscale.layout(inp.with_(v_module=inp.v_car))

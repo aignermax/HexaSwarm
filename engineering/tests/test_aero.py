@@ -86,3 +86,16 @@ def test_motor_copper_loss_and_continuous_limit():
     assert pt.copper_loss == pytest.approx(pt.current**2 * motor.resistance)
     t = max_continuous_thrust(motor, prop, 1.225, 0.6)
     assert operating_point(motor, prop, t, 1.225, 0.6).copper_loss == pytest.approx(10.0, rel=1e-4)
+
+
+def test_grating_loss_scales_with_square_of_area_ratio():
+    k, fm = 0.65, 0.6
+    full = deck.hover_power_factor(k, fm) - 1.0
+    assert deck.hover_power_factor(k, fm, 0.5) - 1.0 == pytest.approx(full * 0.25)
+    assert deck.hover_power_factor(k, fm, 1.0) == pytest.approx(1.0 + k * fm / 4.0)
+
+
+def test_ground_effect_power_is_inverse_of_thrust_gain():
+    # Image-rotor model: equal thrust needs 1 - (R/4z)^2 of the power (z = R -> 15/16).
+    assert float(interference.ground_effect_power_ratio(1.0)) == pytest.approx(15 / 16)
+    assert float(interference.ground_effect_power_ratio(100.0)) == pytest.approx(1.0, abs=1e-4)

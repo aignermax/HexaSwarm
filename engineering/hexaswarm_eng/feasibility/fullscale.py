@@ -88,6 +88,7 @@ class Inputs:
     wheel_load: float
     contact_radius: float
     duct_radius_ratio: float
+    grating_area_ratio: float
 
     @classmethod
     def from_params(cls, p: Params, **over: object) -> "Inputs":
@@ -134,6 +135,7 @@ class Inputs:
             wheel_load=float(p("full_scale.vehicle_mass")) * float(p("environment.g")) / 4.0 * float(p(fs + "dynamic_factor")),
             contact_radius=deck_grating.contact_radius(float(p(fs + "tyre_width")), float(p(fs + "tyre_contact_length"))),
             duct_radius_ratio=lay.duct_radius / lay.flat_to_flat,
+            grating_area_ratio=lay.disk_to_duct_area_ratio,
         )
         v.update(over)
         return cls(**v)  # type: ignore[arg-type]
@@ -148,7 +150,7 @@ class Inputs:
 
     @property
     def deck_factor(self) -> float:
-        return deck.hover_power_factor(deck.k_thin_sharp(self.open_area), self.fm)
+        return deck.hover_power_factor(deck.k_thin_sharp(self.open_area), self.fm, self.grating_area_ratio)
 
     def deck_mass(self) -> float:
         """Grating mass of one module carrying the dynamic wheel load [kg] (inf if impossible)."""
@@ -200,7 +202,11 @@ def layout(inp: Inputs, module_mass: float = 0.0) -> Layout:
     n_tr = 0
     if inp.recycle:
         rate = inp.v_car * n_p / length
-        t_tr = inp.dock_time + (length + inp.extra_path) / inp.v_module
+        # The landing slot moves ahead with the car: a module flying back at v_module closes on it
+        # at v_module - v_car, so the flight leg stretches by 1 / (1 - v_car / v_module).
+        if inp.v_module <= inp.v_car:
+            raise ValueError("module transit speed must exceed the crossing speed")
+        t_tr = (inp.dock_time + (length + inp.extra_path) / inp.v_module) / (1.0 - inp.v_car / inp.v_module)
         n_tr = math.ceil(rate * t_tr)
     return Layout(length, width, n_p, n_tr, rotor_area, a_hex, covered)
 

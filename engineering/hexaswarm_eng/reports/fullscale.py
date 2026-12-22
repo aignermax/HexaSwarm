@@ -151,7 +151,8 @@ def _cost(p: Params, out: dict[str, Any]) -> dict[str, Any]:
             continue
         e_cell = float(r["inputs"]["e_cell"])
         n = r["layout"]["n_platform"] + r["layout"]["n_transit"]
-        p_peak = r["platform_power"] / r["layout"]["n_platform"] * float(p("full_scale_model.drive_efficiency")) * float(p("full_scale_model.thrust_to_weight")) ** 1.5
+        n_lift = r["layout"]["rotor_area"] / (float(r["inputs"]["phi"]) * r["layout"]["module_area"])
+        p_peak = r["platform_power"] / n_lift * float(p("full_scale_model.drive_efficiency")) * float(p("full_scale_model.thrust_to_weight")) ** 1.5
         kwh = r["battery_mass_module"] * e_cell / (1 + float(p("full_scale_model.pack_overhead_fraction"))) / 1000
         c = cost.full_scale_module(p, p_peak, kwh, r["structure_mass_module"])
         res[e] = {"modules": n, "module_eur": c.__dict__, "swarm_eur": {k: v * n for k, v in c.__dict__.items()}}

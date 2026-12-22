@@ -52,7 +52,7 @@ battery:
   series:           {value: 6, unit: "-", kind: decision}
   parallel:         {value: 3, unit: "-", kind: decision, note: "set by the mass closure (documentation/engineering/electrical.md): 6S3P keeps T/W >= 2 and gives the longest endurance that does"}
   pack_overhead_fraction: {value: 0.18, unit: "-", kind: assumed, range: [0.12, 0.25], note: "BMS, wiring, holder, wrap"}
-  usable_fraction:  {value: 0.80, unit: "-", kind: assumed, range: [0.70, 0.85], note: "reserve + end-of-life fade"}
+  usable_fraction:  {value: 0.80, unit: "-", kind: assumed, range: [0.70, 0.85], note: "depth-of-discharge window of the pack; the reserve (reserve_fraction) and end-of-life fade (battery_model.capacity_at_end_of_life) are applied separately"}
   reserve_fraction: {value: 0.20, unit: "-", kind: decision, source: "REQ-ELEC-003 emergency reserve"}
 
 avionics:

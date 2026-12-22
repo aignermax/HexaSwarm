@@ -37,17 +37,22 @@ def k_borda_carnot(open_area: float) -> float:
     return (1.0 / open_area - 1.0) ** 2
 
 
-def hover_power_factor(k: float, fm: float) -> float:
-    """Multiplier on hover shaft power caused by an inlet loss ``K``: ``1 + K FM / 4``."""
-    return 1.0 + k * fm / 4.0
+def hover_power_factor(k: float, fm: float, area_ratio: float = 1.0) -> float:
+    """Multiplier on hover shaft power caused by an inlet loss ``K``: ``1 + K FM a^2 / 4``.
+
+    ``a = A_disk / A_grating`` (rotor disk area over the grating area the inflow passes, here the
+    duct mouth). The through-flow velocity is ``v_h a``, so the loss ``K 1/2 rho (v_h a)^2`` per unit
+    volume flow scales with ``a^2``; ``a = 1`` is a grating exactly the size of the disk.
+    """
+    return 1.0 + k * fm * area_ratio**2 / 4.0
 
 
-def thrust_ratio_at_constant_power(k: float, fm: float) -> float:
+def thrust_ratio_at_constant_power(k: float, fm: float, area_ratio: float = 1.0) -> float:
     """Thrust with grating / thrust without, at equal shaft power.
 
-    From ``P ~ T^1.5 (1/FM + K/4)``: ``T_K/T_0 = (1 + K FM/4)^(-2/3)``.
+    From ``P ~ T^1.5 (1/FM + K a^2/4)``: ``T_K/T_0 = (1 + K FM a^2/4)^(-2/3)``.
     """
-    return hover_power_factor(k, fm) ** (-2.0 / 3.0)
+    return hover_power_factor(k, fm, area_ratio) ** (-2.0 / 3.0)
 
 
 @dataclass(frozen=True)
@@ -130,17 +135,18 @@ def vehicle_cover(
     return VehicleCover(area, q, gap, v_gap, dp, disk_loading, dp / disk_loading, dp * area)
 
 
-def deck_loss_summary(open_area: float, fm: float) -> dict[str, float]:
+def deck_loss_summary(open_area: float, fm: float, area_ratio: float = 1.0) -> dict[str, float]:
     """Loss coefficients, power factors and thrust ratios for both bounds."""
     k_hi = k_thin_sharp(open_area)
     k_lo = k_borda_carnot(open_area)
     return {
         "open_area": open_area,
+        "disk_to_grating_area_ratio": area_ratio,
         "k_thin_sharp": k_hi,
         "k_borda_carnot": k_lo,
-        "power_factor_design": hover_power_factor(k_hi, fm),
-        "power_factor_lower": hover_power_factor(k_lo, fm),
-        "thrust_ratio_design": thrust_ratio_at_constant_power(k_hi, fm),
-        "thrust_ratio_lower": thrust_ratio_at_constant_power(k_lo, fm),
+        "power_factor_design": hover_power_factor(k_hi, fm, area_ratio),
+        "power_factor_lower": hover_power_factor(k_lo, fm, area_ratio),
+        "thrust_ratio_design": thrust_ratio_at_constant_power(k_hi, fm, area_ratio),
+        "thrust_ratio_lower": thrust_ratio_at_constant_power(k_lo, fm, area_ratio),
     }
 

@@ -26,8 +26,12 @@ def ground_effect_ratio(z_over_r: np.ndarray | float) -> np.ndarray:
 
 
 def ground_effect_power_ratio(z_over_r: np.ndarray | float) -> np.ndarray:
-    """Power ratio at constant thrust, ``P_IGE/P_OGE = (T_OGE/T_IGE)^1.5`` (momentum scaling)."""
-    return ground_effect_ratio(z_over_r) ** -1.5
+    """Power ratio at constant thrust, ``P_IGE/P_OGE = 1 - (R/4z)^2 = T_OGE/T_IGE``.
+
+    The image-rotor model behind Cheeseman-Bennett lowers the induced velocity by the factor
+    ``1 - (R/4z)^2`` at the same thrust; induced power ``T v_i`` falls by the same factor.
+    """
+    return 1.0 / ground_effect_ratio(z_over_r)
 
 
 def upper_module_wake_loss(

@@ -62,10 +62,16 @@ class MotorPoint:
     electrical_power: float
 
 
-def operating_point(motor: Motor, prop: Propeller, thrust: float, rho: float, fm: float) -> MotorPoint:
-    """Motor state for a static rotor thrust (shaft power from momentum theory and FM)."""
+def operating_point(motor: Motor, prop: Propeller, thrust: float, rho: float, fm: float,
+                    power_factor: float = 1.0) -> MotorPoint:
+    """Motor state for a static rotor thrust.
+
+    Shaft power from momentum theory and FM, times ``power_factor`` (deck grating loss). The RPM
+    is the open-propeller RPM for that thrust; the small RPM rise behind the grating is neglected,
+    which slightly overstates torque and therefore copper loss (conservative).
+    """
     rpm = prop.rpm_for_thrust(thrust, rho)
-    shaft = momentum.shaft_power_hover(thrust, rho, prop.area, fm)
+    shaft = momentum.shaft_power_hover(thrust, rho, prop.area, fm) * power_factor
     omega = rpm * 2.0 * math.pi / 60.0
     torque = shaft / omega
     current = torque / motor.kt + motor.no_load_current
@@ -74,12 +80,12 @@ def operating_point(motor: Motor, prop: Propeller, thrust: float, rho: float, fm
     return MotorPoint(thrust, rpm, torque, shaft, current, voltage, p_cu, voltage * current)
 
 
-def max_continuous_thrust(motor: Motor, prop: Propeller, rho: float, fm: float) -> float:
+def max_continuous_thrust(motor: Motor, prop: Propeller, rho: float, fm: float, power_factor: float = 1.0) -> float:
     """Thrust at which the copper loss reaches the continuous dissipation limit [N]."""
     t_hi = prop.thrust_max(rho)
 
     def excess(t: float) -> float:
-        return operating_point(motor, prop, t, rho, fm).copper_loss - motor.copper_loss_limit
+        return operating_point(motor, prop, t, rho, fm, power_factor).copper_loss - motor.copper_loss_limit
 
     if excess(t_hi) <= 0.0:
         return t_hi

@@ -31,17 +31,17 @@ def build(p: Params) -> dict[str, Any]:
     lo_c, hi_c = p.range("propeller.ct_correction")
     t_open = prop.thrust_max(rho)
     t_open_rng = (Propeller.from_params(p, lo_c).thrust_max(rho), Propeller.from_params(p, hi_c).thrust_max(rho))
-    inst_ratio = deck.thrust_ratio_at_constant_power(cfg.deck_k, cfg.fm)
+    inst_ratio = deck.thrust_ratio_at_constant_power(cfg.deck_k, cfg.fm, cfg.grating_area_ratio)
     t_inst = t_open * inst_ratio
     t_inst_rng = (t_open_rng[0] * inst_ratio, t_open_rng[1] * inst_ratio)
 
-    mp_hover = operating_point(motor, prop, hp_empty.thrust_per_rotor, rho, cfg.fm)
-    mp_max = operating_point(motor, prop, t_open, rho, cfg.fm)
+    mp_hover = operating_point(motor, prop, hp_empty.thrust_per_rotor, rho, cfg.fm, cfg.deck_factor)
+    mp_max = operating_point(motor, prop, t_open, rho, cfg.fm, cfg.deck_factor)
     r_lo, r_hi = p.range("motor.winding_resistance")
     l_lo, l_hi = p.range("motor.copper_loss_limit_continuous")
-    t_cont = max_continuous_thrust(motor, prop, rho, cfg.fm)
-    t_cont_rng = (max_continuous_thrust(Motor.from_params(p, r_hi, l_lo), prop, rho, cfg.fm),
-                  max_continuous_thrust(Motor.from_params(p, r_lo, l_hi), prop, rho, cfg.fm))
+    t_cont = max_continuous_thrust(motor, prop, rho, cfg.fm, cfg.deck_factor)
+    t_cont_rng = (max_continuous_thrust(Motor.from_params(p, r_hi, l_lo), prop, rho, cfg.fm, cfg.deck_factor),
+                  max_continuous_thrust(Motor.from_params(p, r_lo, l_hi), prop, rho, cfg.fm, cfg.deck_factor))
     v_sag = float(p("battery.series")) * float(p("battery_model.cell_voltage_empty_operational"))
 
     tyre = deck.tyre_blockage(prop.area, cfg.open_area, cfg.fm, float(p("vehicle_demo.tyre_width")),
@@ -73,7 +73,7 @@ def build(p: Params) -> dict[str, Any]:
         "hover_loaded_7": hp_loaded.__dict__,
         "module_thrust_max_N": max_thrust_installed(cfg, prop),
         "thrust_to_weight_empty": max_thrust_installed(cfg, prop) / (m_empty * cfg.g),
-        "deck": {"at_0.62": deck.deck_loss_summary(0.62, cfg.fm), "at_design": deck.deck_loss_summary(cfg.open_area, cfg.fm)},
+        "deck": {"at_0.62": deck.deck_loss_summary(0.62, cfg.fm, cfg.grating_area_ratio), "at_design": deck.deck_loss_summary(cfg.open_area, cfg.fm, cfg.grating_area_ratio)},
         "tyre_blockage": tyre.__dict__,
         "vehicle_cover_demo": cover_demo.__dict__,
         "motor": {
@@ -114,8 +114,8 @@ def _figures(p: Params, prop: Propeller, cfg: PropulsionConfig, motor: Motor, hp
 
     f = np.linspace(0.45, 0.85, 60)
     fig, ax = style.figure(7, 4)
-    ax.plot(f, [deck.hover_power_factor(deck.k_thin_sharp(x), cfg.fm) for x in f], color=style.SERIES[0], label="thin sharp-edged plate (Idelchik), design")
-    ax.plot(f, [deck.hover_power_factor(deck.k_borda_carnot(x), cfg.fm) for x in f], color=style.SERIES[1], label="jet expansion only (Borda-Carnot), lower bound")
+    ax.plot(f, [deck.hover_power_factor(deck.k_thin_sharp(x), cfg.fm, cfg.grating_area_ratio) for x in f], color=style.SERIES[0], label="thin sharp-edged plate (Idelchik), design")
+    ax.plot(f, [deck.hover_power_factor(deck.k_borda_carnot(x), cfg.fm, cfg.grating_area_ratio) for x in f], color=style.SERIES[1], label="jet expansion only (Borda-Carnot), lower bound")
     for x, name in ((0.62, "previous 0.62"), (cfg.open_area, f"decision {cfg.open_area:.2f}")):
         ax.axvline(x, color=style.LIMIT, lw=1, ls=":")
         ax.text(x, 1.02, f" {name}", fontsize=8, color=style.TEXT_2, rotation=90, va="bottom")
@@ -142,7 +142,7 @@ def _figures(p: Params, prop: Propeller, cfg: PropulsionConfig, motor: Motor, hp
     fig, ax = style.figure(7, 4)
     for k, (r, lab) in enumerate(((p.range("motor.winding_resistance")[0], "R min"), (motor.resistance, "R nominal"), (p.range("motor.winding_resistance")[1], "R max"))):
         m = Motor.from_params(p, r)
-        ax.plot(t, [operating_point(m, prop, x, rho, cfg.fm).copper_loss for x in t], color=style.SERIES[k], label=f"{lab} = {r * 1000:.0f} mOhm")
+        ax.plot(t, [operating_point(m, prop, x, rho, cfg.fm, cfg.deck_factor).copper_loss for x in t], color=style.SERIES[k], label=f"{lab} = {r * 1000:.0f} mOhm")
     lo, hi = p.range("motor.copper_loss_limit_continuous")
     ax.axhspan(lo, hi, color=style.SERIES[7], alpha=0.12, lw=0, label="assumed continuous loss limit")
     ax.axvline(hp.thrust_per_rotor, color=style.LIMIT, lw=1, ls=":")

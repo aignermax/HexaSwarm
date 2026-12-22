@@ -3,12 +3,13 @@
 Power chain (hover, per rotor):
 
 ``P_shaft = T^1.5 / (sqrt(2 rho A) FM)``                       momentum theory
-``P_aero  = P_shaft (1 + K FM/4) r_n^-1.5``                    deck grating loss, neighbours
+``P_aero  = P_shaft (1 + K FM a^2/4) r_n^-1.5``                deck grating loss, neighbours
 ``P_elec  = P_aero / (eta_motor eta_esc)``                    drive losses
 ``P_batt  = n_rotor P_elec + P_avionics``
 
 ``r_n`` is the thrust ratio at constant power for a rotor among docked neighbours
-(assumed band, ``aero_interference.neighbour_thrust_ratio``), 1.0 for a free module.
+(assumed band, ``aero_interference.neighbour_thrust_ratio``), 1.0 for a free module; ``a`` is
+the rotor disk area over the duct-mouth (grating) area.
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ class PropulsionConfig:
     rotor_count: int
     avionics_power: float
     neighbour_ratio: float
+    grating_area_ratio: float
 
     @classmethod
     def from_params(cls, p: Params, **overrides: float) -> "PropulsionConfig":
@@ -47,6 +49,7 @@ class PropulsionConfig:
             rotor_count=int(p("geometry.rotor_count")),
             avionics_power=float(p("avionics.avionics_power")),
             neighbour_ratio=1.0,
+            grating_area_ratio=ModuleLayout.from_params(p).disk_to_duct_area_ratio,
         )
         values.update(overrides)
         return cls(**values)  # type: ignore[arg-type]
@@ -57,7 +60,7 @@ class PropulsionConfig:
 
     @property
     def deck_factor(self) -> float:
-        return deck.hover_power_factor(self.deck_k, self.fm)
+        return deck.hover_power_factor(self.deck_k, self.fm, self.grating_area_ratio)
 
 
 @dataclass(frozen=True)
@@ -99,9 +102,9 @@ def max_thrust_installed(cfg: PropulsionConfig, prop: Propeller) -> float:
     """Module thrust at the rotor RPM limit, including the grating loss.
 
     At the RPM limit the shaft power is fixed; the grating lowers thrust at that power by
-    ``(1 + K FM/4)^(-2/3)`` (:func:`deck.thrust_ratio_at_constant_power`).
+    ``(1 + K FM a^2/4)^(-2/3)`` (:func:`deck.thrust_ratio_at_constant_power`).
     """
-    ratio = deck.thrust_ratio_at_constant_power(cfg.deck_k, cfg.fm) * cfg.neighbour_ratio
+    ratio = deck.thrust_ratio_at_constant_power(cfg.deck_k, cfg.fm, cfg.grating_area_ratio) * cfg.neighbour_ratio
     return cfg.rotor_count * prop.thrust_max(cfg.rho) * ratio
 
 

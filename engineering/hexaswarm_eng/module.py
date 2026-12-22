@@ -73,6 +73,11 @@ class ModuleLayout:
     def duct_radius(self) -> float:
         return self.rotor_diameter / 2.0 + self.tip_clearance
 
+    @property
+    def disk_to_duct_area_ratio(self) -> float:
+        """Rotor disk area over duct-mouth area; the grating spans the duct mouth."""
+        return (self.rotor_diameter / 2.0 / self.duct_radius) ** 2
+
     def rim_segment_length(self) -> float:
         """Distance rotor node to adjacent face node (30 deg apart)."""
         r, a = self.rotor_radius_position, self.apothem
