@@ -1,0 +1,96 @@
+# HX-500 demonstrator module: the single source of truth for parameters shared by
+# CAD (engineering/cad), analysis (engineering/*), simulation (simulation/) and docs.
+#
+# Every value carries a `kind`:
+#   documented  - taken from a cited datasheet, standard or textbook (see `source`)
+#   assumed     - engineering assumption; `range` gives the uncertainty band used in sweeps
+#   derived     - computed elsewhere; the generator that writes it is named in `source`
+#   decision    - a design choice; the ADR or requirement that justifies it is named
+# SI units throughout (m, kg, s, N, W, Pa, V, A, J). Angles in degrees only where named *_deg.
+
+meta:
+  id: HX-500
+  status: preliminary design, NOT reviewed, NOT manufacturing-released, NOT flight-qualified
+  revision: A
+
+environment:
+  g:            {value: 9.80665, unit: m/s^2, kind: documented, source: "ISO 80000-3 standard gravity"}
+  air_density:  {value: 1.225,   unit: kg/m^3, kind: documented, source: "ISA sea level, ISO 2533"}
+  air_density_range: {value: [1.00, 1.30], unit: kg/m^3, kind: assumed, note: "hot/high to cold day"}
+
+geometry:
+  flat_to_flat:     {value: 0.500, unit: m, kind: decision, source: "ADR-0003, REQ-MECH-001"}
+  body_height:      {value: 0.085, unit: m, kind: decision, note: "deck top to bottom guard"}
+  deck_thickness:   {value: 0.012, unit: m, kind: decision, note: "grating depth incl. face sheet"}
+  dock_gap:         {value: 0.004, unit: m, kind: decision, note: "nominal face-to-face gap when locked"}
+  rotor_count:      {value: 6, unit: "-", kind: decision, source: "ADR-0003 (hexarotor: single rotor failure tolerant)"}
+  rotor_diameter:   {value: 0.1524, unit: m, kind: decision, note: "6 inch propeller"}
+  rotor_radius_position: {value: 0.170, unit: m, kind: decision, note: "rotor axis distance from module centre, on vertex directions"}
+  rotor_tip_clearance_min: {value: 0.008, unit: m, kind: assumed, note: "to duct wall / neighbouring disk"}
+
+deck:
+  open_area_ratio:  {value: 0.62, unit: "-", kind: decision, range: [0.45, 0.75], note: "hex-cell grating over rotor disks"}
+  # Pressure loss coefficient of a thin perforated plate / grating, Idelchik-type correlation
+  # K = (1 + 0.707*sqrt(1-f) - f)^2 / f^2 (sharp-edged, thin) evaluated in engineering/aerodynamic.
+  loss_model:       {value: "idelchik_thin_sharp", kind: assumed}
+
+propulsion:
+  figure_of_merit:  {value: 0.60, unit: "-", kind: assumed, range: [0.50, 0.70], source: "small-scale rotors, Leishman 'Principles of Helicopter Aerodynamics' 2nd ed. ch. 2; Bohorquez 2006"}
+  motor_efficiency: {value: 0.82, unit: "-", kind: assumed, range: [0.75, 0.88], note: "BLDC 2207-class at hover load"}
+  esc_efficiency:   {value: 0.95, unit: "-", kind: assumed, range: [0.92, 0.97]}
+  motor_time_constant: {value: 0.040, unit: s, kind: assumed, range: [0.02, 0.08], note: "first-order thrust lag"}
+  thrust_to_weight_min: {value: 2.0, unit: "-", kind: decision, source: "REQ-PROP-002"}
+  motor_mass:       {value: 0.033, unit: kg, kind: assumed, range: [0.028, 0.040], note: "2207 class incl. bolts"}
+  propeller_mass:   {value: 0.006, unit: kg, kind: assumed}
+
+battery:
+  cell:             {value: "Molicel INR-21700-P45B", kind: decision}
+  cell_capacity:    {value: 4.5,   unit: Ah, kind: documented, source: "Molicel P45B datasheet"}
+  cell_voltage_nominal: {value: 3.6, unit: V, kind: documented, source: "Molicel P45B datasheet"}
+  cell_current_continuous: {value: 45.0, unit: A, kind: documented, source: "Molicel P45B datasheet"}
+  cell_mass:        {value: 0.070, unit: kg, kind: documented, source: "Molicel P45B datasheet (approx.)"}
+  series:           {value: 6, unit: "-", kind: decision}
+  parallel:         {value: 2, unit: "-", kind: decision, note: "revisited by mass closure (engineering/electrical)"}
+  pack_overhead_fraction: {value: 0.18, unit: "-", kind: assumed, range: [0.12, 0.25], note: "BMS, wiring, holder, wrap"}
+  usable_fraction:  {value: 0.80, unit: "-", kind: assumed, range: [0.70, 0.85], note: "reserve + end-of-life fade"}
+  reserve_fraction: {value: 0.20, unit: "-", kind: decision, source: "REQ-ELEC-003 emergency reserve"}
+
+avionics:
+  flight_controller: {value: "Holybro Pixhawk 6C Mini running PX4", kind: decision, source: "ADR-0002"}
+  companion_computer: {value: "Raspberry Pi Compute Module 5 on minimal carrier", kind: decision, source: "ADR-0002"}
+  avionics_mass:    {value: 0.120, unit: kg, kind: assumed, range: [0.09, 0.16], note: "FC + CM5 + carrier + radio + UWB + camera"}
+  esc_mass:         {value: 0.040, unit: kg, kind: assumed, note: "2x 4-in-1 ESC, 4 of 8 channels unused, or 6 single ESCs"}
+  wiring_mass:      {value: 0.060, unit: kg, kind: assumed}
+
+docking:
+  faces:            {value: 6, unit: "-", kind: decision, note: "faces 0,2,4 carry probes; 1,3,5 carry receptacles"}
+  capture_radius:   {value: 0.012, unit: m, kind: decision, note: "cone mouth radius minus pin radius: lateral capture range"}
+  pin_diameter:     {value: 0.010, unit: m, kind: decision}
+  cone_half_angle_deg: {value: 30, unit: deg, kind: decision}
+  latch_retention_force: {value: 400.0, unit: N, kind: decision, note: "per face, spring-held bolt, passive"}
+  stiffness_translational: {value: 2.0e5, unit: N/m, kind: assumed, range: [5.0e4, 1.0e6], note: "per face, to be measured"}
+  stiffness_rotational:    {value: 3.0e2, unit: N*m/rad, kind: assumed, range: [5.0e1, 2.0e3]}
+  damping_ratio:    {value: 0.10, unit: "-", kind: assumed}
+  force_limit:      {value: 300.0, unit: N, kind: decision, note: "per face, above it the joint is treated as failed"}
+  moment_limit:     {value: 8.0, unit: N*m, kind: decision}
+  dock_mass:        {value: 0.025, unit: kg, kind: assumed, note: "per face, probe or receptacle incl. latch"}
+
+materials:
+  al6061_t6:  {density: 2700, youngs_modulus: 68.9e9, yield_strength: 276e6, fatigue_strength_5e8: 96.5e6, kind: documented, source: "ASM Aerospace Specification Metals, 6061-T6"}
+  al5083_h111: {density: 2660, youngs_modulus: 70.3e9, yield_strength: 145e6, kind: documented, source: "ASM / EN 485-2 typical"}
+  petg_printed: {density: 1270, youngs_modulus: 1.8e9, yield_strength: 35e6, kind: assumed, range_yield: [25e6, 45e6], note: "FDM, layer-direction dependent"}
+  pa12_cf_printed: {density: 1150, youngs_modulus: 4.0e9, yield_strength: 50e6, kind: assumed, range_yield: [35e6, 65e6]}
+  cfrp_quasi_iso: {density: 1550, youngs_modulus: 50e9, yield_strength: 500e6, kind: assumed, note: "plate, quasi-isotropic"}
+
+payload:
+  demonstrator_vehicle: {value: "1:10 RC car, 4WD, ~2.5 kg", kind: decision}
+  vehicle_mass:     {value: 2.5, unit: kg, kind: assumed, range: [1.5, 3.5]}
+  vehicle_wheelbase: {value: 0.26, unit: m, kind: assumed}
+  vehicle_track:    {value: 0.20, unit: m, kind: assumed}
+  vehicle_cg_height: {value: 0.06, unit: m, kind: assumed}
+  vehicle_max_speed: {value: 1.5, unit: m/s, kind: decision, note: "limited by software on the demonstrator"}
+
+full_scale:
+  vehicle_mass:     {value: 1800, unit: kg, kind: decision, source: "mission statement"}
+  vehicle_wheelbase: {value: 2.70, unit: m, kind: assumed}
+  vehicle_track:    {value: 1.55, unit: m, kind: assumed}

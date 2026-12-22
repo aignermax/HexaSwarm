@@ -1,0 +1,10 @@
+target/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+/visualization/pkg/
+/animations/frames/
+.claude/settings.local.json
+*.log
