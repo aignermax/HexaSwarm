@@ -79,6 +79,15 @@ def build(p: Params) -> dict[str, Any]:
             "wear_share": cost_wear / (cost_energy + cost_wear),
         },
     }
+    # REQ-ELEC-004 detail: 2 g current at full charge, and the load factor the pack allows at reserve
+    cfg = PropulsionConfig.from_params(p)
+    out["manoeuvre_current_full_soc"] = pack.pack_current(design.manoeuvre_power, 1.0)
+    lo, hi = 1.0, float(p("battery_model.manoeuvre_load_factor"))
+    for _ in range(50):
+        mid = 0.5 * (lo + hi)
+        i = pack.pack_current(hover_point(cfg, prop, design.module_mass, mid).battery_power, soc_end)
+        lo, hi = (mid, hi) if i == i and i <= pack.current_limit else (lo, mid)
+    out["max_load_factor_at_reserve"] = lo
     out["figures"] = _figures(p, rows_empty, rows_loaded, dis, design)
     return out
 

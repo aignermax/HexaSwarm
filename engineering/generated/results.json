@@ -872,6 +872,8 @@
    "per_km_7_eur": 1.9728264343229744,
    "wear_share": 0.7763975155279504
   },
+  "manoeuvre_current_full_soc": 121.48639580571893,
+  "max_load_factor_at_reserve": 1.8735623633663279,
   "figures": [
    "documentation/figures/endurance_vs_parallel.png",
    "documentation/figures/current_and_discharge.png"
