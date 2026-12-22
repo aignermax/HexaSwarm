@@ -22,8 +22,9 @@ export const ALLOWED_HEXA_DEPS = {
   "hexa-hal": ["hexa-core", "hexa-proto"],
   "hexa-drone": ["hexa-core", "hexa-proto", "hexa-hal"],
   "hexa-swarm": ["hexa-core", "hexa-proto", "hexa-hal"],
+  "hexa-flight": ["hexa-core", "hexa-hal"],
   "hexa-hal-px4": ["hexa-core", "hexa-proto", "hexa-hal"],
-  "hexa-sim": ["hexa-core", "hexa-proto", "hexa-hal"],
+  "hexa-sim": ["hexa-core", "hexa-proto", "hexa-hal", "hexa-flight"],
   // composition roots
   "hexa-node": "*",
   "hexa-scenarios": "*",
@@ -37,6 +38,7 @@ export const FORBIDDEN_EXTERNAL = {
   "hexa-hal": ["rapier3d"],
   "hexa-drone": ["rapier3d", "tokio"],
   "hexa-swarm": ["rapier3d", "tokio"],
+  "hexa-flight": ["rapier3d", "tokio"],
 };
 
 // Source-level patterns forbidden per crate (catches path deps or re-exports slipping through).

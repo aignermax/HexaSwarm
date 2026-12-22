@@ -18,6 +18,10 @@ pub struct ModuleGeometry {
     pub rotor_diameter: f64,
     /// Distance of the rotor axes from the module centre, on vertex directions (m).
     pub rotor_radius_position: f64,
+    /// Spin of rotor i: +1 counter-clockwise seen from above, -1 clockwise. HX-500 uses PPNNPN,
+    /// which keeps full control margin after 4 of 6 single rotor failures (alternating PNPNPN
+    /// keeps none); see `hexa-flight` allocation tests and ADR-0003.
+    pub rotor_spin_pattern: Vec<f64>,
 }
 
 impl ModuleGeometry {
@@ -42,10 +46,10 @@ impl ModuleGeometry {
         Vector3::new(self.rotor_radius_position * a.cos(), self.rotor_radius_position * a.sin(), 0.0)
     }
 
-    /// +1 for counter-clockwise seen from above (even rotors), -1 otherwise.
+    /// +1 for counter-clockwise seen from above, -1 otherwise.
     /// The reaction torque on the body has the opposite sign.
     pub fn rotor_spin(&self, i: usize) -> f64 {
-        if i % 2 == 0 { 1.0 } else { -1.0 }
+        self.rotor_spin_pattern[i]
     }
 
     /// Centre of the dock face in the body frame.
@@ -165,6 +169,7 @@ pub(crate) mod fixtures {
                 rotor_count: 6,
                 rotor_diameter: 0.1524,
                 rotor_radius_position: 0.17,
+                rotor_spin_pattern: vec![1.0, 1.0, -1.0, -1.0, 1.0, -1.0],
             },
             mass: 2.4,
             com: Vector3::zeros(),
@@ -206,11 +211,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rotors_sit_on_vertex_directions_and_alternate_spin() {
+    fn rotors_sit_on_vertex_directions_and_spins_balance() {
         let g = fixtures::module().geometry;
         let p = g.rotor_position(0);
         assert!((p.y.atan2(p.x) - 30f64.to_radians()).abs() < 1e-12);
-        assert_eq!(g.rotor_spin(0), -g.rotor_spin(1));
         let net: f64 = (0..6).map(|i| g.rotor_spin(i)).sum();
         assert_eq!(net, 0.0);
     }

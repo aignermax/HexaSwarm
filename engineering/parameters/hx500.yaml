@@ -26,6 +26,7 @@ geometry:
   rotor_count:      {value: 6, unit: "-", kind: decision, source: "ADR-0003 (hexarotor: single rotor failure tolerant)"}
   rotor_diameter:   {value: 0.1524, unit: m, kind: decision, note: "6 inch propeller"}
   rotor_radius_position: {value: 0.170, unit: m, kind: decision, note: "rotor axis distance from module centre, on vertex directions"}
+  rotor_spin_pattern: {value: [1, 1, -1, -1, 1, -1], unit: "-", kind: decision, source: "ADR-0003 addendum; hexa-flight allocation tests", note: "PPNNPN, +1 = CCW seen from above; keeps control margin after 4 of 6 single rotor failures"}
   rotor_tip_clearance_min: {value: 0.008, unit: m, kind: assumed, note: "to duct wall / neighbouring disk"}
 
 deck:

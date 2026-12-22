@@ -1,0 +1,181 @@
+//! Cascaded multirotor controller, structured like PX4's `mc_pos_control` → `mc_att_control`
+//! → `mc_rate_control` → control allocation.
+
+use hexa_core::params::ModuleParams;
+use hexa_hal::{FlightCommand, NavState};
+use nalgebra::{Matrix3, Rotation3, UnitQuaternion, Vector3, Vector4};
+use serde::{Deserialize, Serialize};
+
+use crate::allocation::{Allocation, Allocator};
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Gains {
+    pub pos_p: Vector3<f64>,
+    pub vel_p: Vector3<f64>,
+    pub vel_i: Vector3<f64>,
+    pub vel_i_limit: f64,
+    pub att_p: Vector3<f64>,
+    pub rate_p: Vector3<f64>,
+    pub rate_i: Vector3<f64>,
+    pub rate_d: Vector3<f64>,
+    pub max_tilt: f64,
+    pub max_speed_xy: f64,
+    pub max_speed_z: f64,
+    pub max_accel: f64,
+}
+
+impl Default for Gains {
+    /// Gains for a single HX-500 module; chosen for ≈ 2 Hz position and ≈ 6 Hz attitude bandwidth,
+    /// well below the 4 Hz motor lag pole (τ = 0.04 s) only on the outer loops.
+    fn default() -> Self {
+        Self {
+            pos_p: Vector3::new(1.4, 1.4, 1.8),
+            vel_p: Vector3::new(2.8, 2.8, 4.0),
+            vel_i: Vector3::new(0.8, 0.8, 2.0),
+            vel_i_limit: 4.0,
+            att_p: Vector3::new(7.0, 7.0, 3.0),
+            rate_p: Vector3::new(14.0, 14.0, 6.0),
+            rate_i: Vector3::new(4.0, 4.0, 1.0),
+            rate_d: Vector3::new(0.25, 0.25, 0.0),
+            max_tilt: 30f64.to_radians(),
+            max_speed_xy: 3.0,
+            max_speed_z: 1.5,
+            max_accel: 6.0,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct FlightController {
+    gains: Gains,
+    mass: f64,
+    gravity: f64,
+    inertia: Matrix3<f64>,
+    allocator: Allocator,
+    vel_int: Vector3<f64>,
+    rate_int: Vector3<f64>,
+    prev_rate_err: Vector3<f64>,
+    land_hold: Option<Vector3<f64>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FlightOutput {
+    pub allocation: Allocation,
+    pub attitude_setpoint: UnitQuaternion<f64>,
+    pub collective: f64,
+}
+
+impl FlightController {
+    pub fn new(p: &ModuleParams, gains: Gains) -> Self {
+        Self {
+            gains,
+            mass: p.mass,
+            gravity: p.gravity,
+            inertia: p.inertia,
+            allocator: Allocator::new(p),
+            vel_int: Vector3::zeros(),
+            rate_int: Vector3::zeros(),
+            prev_rate_err: Vector3::zeros(),
+            land_hold: None,
+        }
+    }
+
+    pub fn set_failed_rotors(&mut self, failed: [bool; 6]) {
+        self.allocator.set_failed(failed);
+    }
+
+    pub fn reset(&mut self) {
+        self.vel_int = Vector3::zeros();
+        self.rate_int = Vector3::zeros();
+        self.prev_rate_err = Vector3::zeros();
+        self.land_hold = None;
+    }
+
+    pub fn update(&mut self, cmd: &FlightCommand, nav: &NavState, dt: f64) -> FlightOutput {
+        let g = &self.gains;
+        let (pos_sp, vel_ff, acc_ff, yaw, thrust_ff, mode_land) = match *cmd {
+            FlightCommand::Disarm => {
+                self.reset();
+                return FlightOutput {
+                    allocation: self.allocator.allocate(Vector4::zeros()),
+                    attitude_setpoint: nav.attitude,
+                    collective: 0.0,
+                };
+            }
+            FlightCommand::Position { position, velocity, accel, yaw, thrust_ff } => {
+                self.land_hold = None;
+                (position, velocity, accel, yaw, thrust_ff, None)
+            }
+            FlightCommand::Land { descent_rate } => {
+                let hold = *self.land_hold.get_or_insert(nav.position);
+                let yaw = nav.attitude.euler_angles().2;
+                (hold, Vector3::zeros(), Vector3::zeros(), yaw, 0.0, Some(descent_rate))
+            }
+        };
+
+        // Position → velocity setpoint.
+        let mut vel_sp = g.pos_p.component_mul(&(pos_sp - nav.position)) + vel_ff;
+        if let Some(rate) = mode_land {
+            vel_sp.z = -rate.abs();
+        }
+        let xy = vel_sp.xy();
+        if xy.norm() > g.max_speed_xy {
+            let s = g.max_speed_xy / xy.norm();
+            vel_sp.x *= s;
+            vel_sp.y *= s;
+        }
+        vel_sp.z = vel_sp.z.clamp(-g.max_speed_z, g.max_speed_z);
+
+        // Velocity → acceleration setpoint (PI with anti-windup clamp).
+        let vel_err = vel_sp - nav.velocity;
+        self.vel_int += g.vel_i.component_mul(&vel_err) * dt;
+        self.vel_int = self.vel_int.map(|v| v.clamp(-g.vel_i_limit, g.vel_i_limit));
+        let mut acc_sp = g.vel_p.component_mul(&vel_err) + self.vel_int + acc_ff;
+        let h = acc_sp.xy();
+        if h.norm() > g.max_accel {
+            let s = g.max_accel / h.norm();
+            acc_sp.x *= s;
+            acc_sp.y *= s;
+        }
+
+        // Thrust vector, tilt limited.
+        let mut f = (acc_sp + Vector3::new(0.0, 0.0, self.gravity)) * self.mass + Vector3::new(0.0, 0.0, thrust_ff);
+        f.z = f.z.max(0.1 * self.mass * self.gravity);
+        let max_h = f.z * g.max_tilt.tan();
+        if f.xy().norm() > max_h {
+            let s = max_h / f.xy().norm();
+            f.x *= s;
+            f.y *= s;
+        }
+        let att_sp = attitude_from_thrust(&f, yaw);
+        let z_body = nav.attitude * Vector3::z();
+        let collective = f.dot(&z_body).max(0.0);
+
+        // Attitude → rate setpoint (quaternion error, body frame).
+        let q_err = nav.attitude.inverse() * att_sp;
+        let sign = if q_err.w >= 0.0 { 1.0 } else { -1.0 };
+        let rate_sp = g.att_p.component_mul(&(q_err.imag() * 2.0 * sign));
+
+        // Rate → torque (PID + gyroscopic compensation).
+        let rate_err = rate_sp - nav.angular_rate;
+        self.rate_int += g.rate_i.component_mul(&rate_err) * dt;
+        self.rate_int = self.rate_int.map(|v| v.clamp(-3.0, 3.0));
+        let d = (rate_err - self.prev_rate_err) / dt.max(1e-6);
+        self.prev_rate_err = rate_err;
+        let alpha = g.rate_p.component_mul(&rate_err) + self.rate_int + g.rate_d.component_mul(&d);
+        let w = nav.angular_rate;
+        let torque = self.inertia * alpha + w.cross(&(self.inertia * w));
+
+        let allocation = self.allocator.allocate(Vector4::new(collective, torque.x, torque.y, torque.z));
+        FlightOutput { allocation, attitude_setpoint: att_sp, collective }
+    }
+}
+
+/// Attitude whose body z axis points along `f` with heading `yaw`.
+pub fn attitude_from_thrust(f: &Vector3<f64>, yaw: f64) -> UnitQuaternion<f64> {
+    let z = f.normalize();
+    let x_c = Vector3::new(yaw.cos(), yaw.sin(), 0.0);
+    let y = z.cross(&x_c).normalize();
+    let x = y.cross(&z);
+    UnitQuaternion::from_rotation_matrix(&Rotation3::from_matrix_unchecked(Matrix3::from_columns(&[x, y, z])))
+}

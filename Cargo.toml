@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["software/crates/hexa-core"]
+members = ["software/crates/hexa-core", "software/crates/hexa-proto", "software/crates/hexa-hal", "software/crates/hexa-flight"]
 
 [workspace.package]
 version = "0.1.0"

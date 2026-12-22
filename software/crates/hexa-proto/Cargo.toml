@@ -1,0 +1,12 @@
+[package]
+name = "hexa-proto"
+description = "HexaSwarm inter-module message protocol (postcard over UDP / mesh radio)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hexa-core.workspace = true
+nalgebra.workspace = true
+serde.workspace = true
+postcard.workspace = true
