@@ -51,7 +51,7 @@ Two configurations are distinguished:
 | REQ-ELEC-001 | Mass closure | battery, structure, propulsion masses mutually consistent (iteration converged < 0.1 %) | A |
 | REQ-ELEC-002 | Hover endurance | demonstrator module ≥ 5 min hover to reserve (calculated) | A |
 | REQ-ELEC-003 | Emergency reserve | 20 % of usable energy reserved; module departs for exchange before reaching it | V, S18, S19 |
-| REQ-ELEC-004 | Current within cell limits | hover and 2 g manoeuvre current ≤ cell continuous rating × parallel count | A |
+| REQ-ELEC-004 | Current within cell limits | hover and manoeuvre current ≤ cell continuous rating × parallel count. Status 2026-12-23, calculated for 6S2P: hover 49 A against 90 A is met; a 2 g manoeuvre (142 A at full charge) is not, so the flight software caps the load factor at `battery_model.load_factor_cap` = 1.40 (the pack model allows 1.41 g at the reserve). Open: the cap is not yet in `hexa-flight` | A |
 
 ## Software (SW)
 

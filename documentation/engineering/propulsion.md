@@ -38,10 +38,14 @@ The installed value multiplies by the grating thrust ratio at constant power
 
 ## 2. Hover operating points (calculated)
 
+> **2026-12-23:** module mass 3.59 kg with 6S2P and the CAD rev A3 dock mass (0.118 kg per
+> face; the first analysis assumed 0.025 kg). 6S2P keeps T/W at 2.02 (`electrical.md`
+> section 3). All values below are calculated.
+
 | Case | mass | T/rotor | rpm | v_h | disk loading | battery power |
 |---|---|---|---|---|---|---|
-| free module, empty, 6S3P | 3.52 kg | 5.85 N | 17 190 | 11.4 m/s | 321 N/m² | **929 W** |
-| docked in a 7-module platform carrying 1/7 of the car, neighbour factor 0.97 | 3.88 kg | 6.44 N | 18 290 | 12.0 m/s | 353 N/m² | 1 121 W |
+| free module, empty, 6S2P | 3.59 kg | 5.95 N | 17 340 | 11.5 m/s | 326 N/m² | **954 W** |
+| docked in a 7-module platform carrying 1/7 of the car, neighbour factor 0.97 | 3.94 kg | 6.54 N | 18 440 | 12.1 m/s | 359 N/m² | 1 148 W |
 
 Power chain: `P_batt = 6 · P_shaft · (1 + K FM a²/4) · r_n^−1.5 / (η_motor η_esc) + P_avionics`
 with η_motor = 0.82, η_esc = 0.95, P_avionics = 15 W (all assumed).
@@ -50,11 +54,12 @@ with η_motor = 0.82, η_esc = 0.95, P_avionics = 15 W (all assumed).
   their sideways parts cancel. In hover the module gets cos 10° = 0.985 of the rotor thrust
   vertically; at full thrust 0.974, because the drag torque along the tilted axes must be
   trimmed (LP, `level_thrust_factor`).
-* Thrust-to-weight of the empty module: 70.9 N / (3.52 kg · g) = **2.05** (REQ-PROP-002 ≥ 2.0: met, small margin; with the low end of the C_T range it drops to 1.82).
-* Docked with 1/7 of the car (3.88 kg, neighbour factor 0.97): T/W **1.81**, below 2.0. REQ-PROP-002
-  is read as a free-module requirement; the loaded platform keeps 81 % thrust margin.
+* Thrust-to-weight of the empty module: 70.9 N / (3.59 kg · g) = **2.02**. REQ-PROP-002
+  (≥ 2.0) is met, with about 0.03 kg of mass margin (`electrical.md` section 3).
+* Docked with 1/7 of the car (3.94 kg, neighbour factor 0.97): T/W **1.78**. REQ-PROP-002
+  is read as a free-module requirement; the loaded platform keeps 78 % thrust margin.
 * Yaw reaction torque per thrust at hover: Q/T = 0.0106 m.
-* Rotor 1P = 284 Hz, blade-pass frequency = 569 Hz at hover.
+* Rotor 1P = 289 Hz, blade-pass frequency = 578 Hz at hover.
 * Motor time constant: 0.04 s (assumed, 0.02–0.08 s), passed to the simulation unchanged.
 
 ## 3. Deck grating pressure loss
@@ -98,9 +103,9 @@ Suction under the body `Δp = 1.5 · ρ v_gap²/2` (sharp gap entry).
 
 | | demonstrator (1:10 car, 20 mm clearance) | full scale (4.6 × 1.8 m car, 0.15 m clearance) |
 |---|---|---|
-| gap velocity | 20 m/s | 59 m/s |
+| gap velocity | 21 m/s | 59 m/s |
 | suction / disk loading | **1.10** | **1.78** |
-| download on the car | 32 N = 1.3 × car weight | 27 kN = 1.5 × car weight |
+| download on the car | 33 N = 1.3 × car weight | 27 kN = 1.5 × car weight |
 
 A ratio above 1 means the covered rotors cannot draw their inflow at all; their modules carry
 no thrust and the car is sucked onto the deck. The model ignores 3-D flow under the body and
@@ -138,9 +143,9 @@ copper-loss limit (40 W, 25–60 W) is assumed, as no manufacturer publishes it.
 
 | | hover | max (25 000 rpm) |
 |---|---|---|
-| current per motor | 13.4 A | 27.9 A (below the 45–57 A peak rating) |
-| copper loss | 9.9 W | 42.9 W |
-| terminal voltage needed | 10.5 V | 15.8 V |
+| current per motor | 13.8 A | 27.9 A (below the 45–57 A peak rating) |
+| copper loss | 10.5 W | 42.9 W |
+| terminal voltage needed | 10.7 V | 15.8 V |
 
 Shaft power includes the grating factor (the motor drives the grating loss too); the RPM is
 the open-propeller RPM for the same thrust, which slightly overstates torque (conservative).

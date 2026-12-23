@@ -23,7 +23,7 @@ def test_upright_rotors_cannot_push_sideways_and_tolerate_four_failures():
 
 def test_design_cant_pushes_sideways_level_and_keeps_four_failures():
     r = rotors(DESIGN_CANT)
-    # Both pack options of the HX-500: 6S3P 3.52 kg, 6S2P 3.59 kg with the rev A3 dock.
+    # 3.52 kg: the earlier 6S3P estimate; 3.59 kg: the 6S2P design with the CAD rev A3 dock.
     for m in (3.52, 3.59):
         w = m * 9.80665
         assert lateral_authority(r, w) > 2.5

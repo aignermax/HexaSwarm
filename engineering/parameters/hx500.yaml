@@ -52,7 +52,7 @@ battery:
   cell_current_continuous: {value: 45.0, unit: A, kind: documented, source: "Molicel P45B datasheet"}
   cell_mass:        {value: 0.070, unit: kg, kind: documented, source: "Molicel P45B datasheet (approx.)"}
   series:           {value: 6, unit: "-", kind: decision}
-  parallel:         {value: 3, unit: "-", kind: decision, note: "set by the mass closure (documentation/engineering/electrical.md): 6S3P keeps T/W >= 2 and gives the longest endurance that does"}
+  parallel:         {value: 2, unit: "-", kind: decision, note: "decision 2026-12-23 (revised the same day): 6S2P (12 cells). With the CAD rev A3 dock mass (docking.dock_mass) 6S3P gives 4.08 kg and T/W 1.77 and keeps full control after only 2 of 6 rotor failures; 6S2P meets REQ-PROP-002 (T/W >= 2) and REQ-ELEC-002 (>= 5 min), calculated in engineering/generated/results.json. Thrust margin and rotor-out tolerance (REQ-SYS-004, REQ-PROP-003) outweigh endurance. The 90 A continuous limit is held in software by a load-factor cap (electrical.md section 5). The CAD bay still holds a 3-layer pack; the 2-layer pack is held down by hatch posts on foam pads (cad.core.hold_down_*)"}
   pack_overhead_fraction: {value: 0.18, unit: "-", kind: assumed, range: [0.12, 0.25], note: "BMS, wiring, holder, wrap"}
   usable_fraction:  {value: 0.80, unit: "-", kind: assumed, range: [0.70, 0.85], note: "depth-of-discharge window of the pack; the reserve (reserve_fraction) and end-of-life fade (battery_model.capacity_at_end_of_life) are applied separately"}
   reserve_fraction: {value: 0.20, unit: "-", kind: decision, source: "REQ-ELEC-003 emergency reserve"}
@@ -74,12 +74,12 @@ docking:
   ejector_force:    {value: 8.0, unit: N, kind: decision, note: "cam on the latch actuator pushes the probe out while the bolt is retracted: a seated probe has 0.3 mm play, so a multirotor (which must tilt to push sideways) cannot back out on its own without dragging its neighbour (found in S09)"}
   ejector_stroke:   {value: 0.006, unit: m, kind: decision, note: "beyond it the cone has opened 4.2 mm of clearance at 35°, enough to tilt and fly"}
   latch_retention_force: {value: 400.0, unit: N, kind: decision, note: "per face, spring-held bolt, passive"}
-  stiffness_translational: {value: 2.0e4, unit: N/m, kind: decision, range: [1.0e4, 5.0e4], note: "per face, set by a compliant float of the receptacle insert (±1 mm, preloaded springs); a rigid lock over-constrains closed hex loops: in simulation S03 a 1 mm misfit pulled locks open at >3 kN. To be measured."}
+  stiffness_translational: {value: 2.0e4, unit: N/m, kind: decision, range: [1.0e4, 5.0e4], source: "simulation S03; documentation/adr/0006-dock-joint-model.md (simulated pass at 1e4-5e4 N/m)", note: "per face, set by the compliant float of the receptacle insert (+-1 mm on 8 PU pads ~25 Shore A, CAD estimate 2.0e4-2.1e4 N/m +-30 %, documentation/mechanical/docking_concepts.md); a rigid lock over-constrains closed hex loops: in simulation S03 a 1 mm misfit pulled locks open at >3 kN. To be measured."}
   stiffness_rotational:    {value: 3.0e2, unit: N*m/rad, kind: assumed, range: [5.0e1, 2.0e3]}
-  damping_ratio:    {value: 0.70, unit: "-", kind: decision, note: "elastomer damping in the float"}
+  damping_ratio:    {value: 0.15, unit: "-", kind: assumed, range: [0.05, 0.25], source: "documentation/adr/0006-dock-joint-model.md", note: "equivalent damping of the latched elastomer float (zeta ~ loss factor / 2, literature loss factors, not measured). ADR-0006 (simulated): the latched joint passes all 12 scenarios at k_r 50-300 N*m/rad for zeta 0.05-0.15 (and up to 0.7); k_r 2000 needs zeta >= 0.15. The capture (cone contact) damping in the simulator is clamped to zeta >= 0.3, so capture is not run at this value. See documentation/mechanical/docking_concepts.md section 4"}
   force_limit:      {value: 300.0, unit: N, kind: decision, note: "per face, above it the joint is treated as failed"}
   moment_limit:     {value: 8.0, unit: N*m, kind: decision}
-  dock_mass:        {value: 0.025, unit: kg, kind: assumed, note: "per face, probe or receptacle incl. latch"}
+  dock_mass:        {value: 0.118, unit: kg, kind: derived, range: [0.075, 0.160], source: "engineering/generated/module_mass_properties.json (CAD rev A3)", note: "per face, mean of the two face types: probe face 0.075 kg (pin, pin block, housing, dowel), receptacle face 0.160 kg (floating latch core, cone, two-piece carrier, pads, bolt, springs, stop pin, ejector plunger, latch cam, housing, servo, sensors). Dock spokes are frame mass, not included"}
 
 materials:
   al6061_t6:  {density: 2700, youngs_modulus: 68.9e9, shear_modulus: 26.0e9, poisson: 0.33, yield_strength: 276e6, ultimate_strength: 310e6, fatigue_strength_5e8: 96.5e6, kind: documented, source: "ASM Aerospace Specification Metals, 6061-T6"}
@@ -136,6 +136,7 @@ battery_model:
   cycle_life:           {value: 500, unit: cycles, kind: assumed, range: [300, 800], note: "high-rate cycling to 80 % capacity"}
   capacity_at_end_of_life: {value: 0.80, unit: "-", kind: assumed}
   manoeuvre_load_factor: {value: 2.0, unit: "-", kind: decision, source: "REQ-ELEC-004 (2 g manoeuvre)"}
+  load_factor_cap: {value: 1.40, unit: "-", kind: derived, source: "engineering/generated/results.json electrical.max_load_factor_at_reserve (1.41 for 6S2P, 90 A at the reserve)", note: "flight-software cap on the commanded load factor so the pack current stays within REQ-ELEC-004; not yet wired into hexa-flight (open)"}
 
 operations:
   electricity_price:    {value: 0.30, unit: EUR/kWh, kind: assumed, range: [0.20, 0.45]}
@@ -225,3 +226,114 @@ cost_demo:
   filament:        {value: 15.0, per_module: 1, unit: EUR, kind: assumed, range: [10.0, 25.0]}
   hardware_wiring: {value: 30.0, per_module: 1, unit: EUR, kind: assumed, range: [20.0, 50.0]}
   charger_per_module: {value: 40.0, per_module: 1, unit: EUR, kind: assumed, range: [25.0, 80.0], note: "share of a multi-port balance charger"}
+
+# =====================================================================================
+# CAD-ONLY PARAMETERS (engineering/cad). Read by the CadQuery model and the mechanical
+# hand calculations only. The simulation never reads this section: it consumes the CAD
+# results through engineering/generated/module_mass_properties.json and dock_geometry.json.
+# Frame: module body frame (origin hex centre, z = 0 at mid-height of the body, z up).
+# Rationale for the architecture: documentation/mechanical/module_design.md, ADR-0005.
+# =====================================================================================
+cad:
+  manufacturing:
+    mill_envelope_xy:   {value: [0.300, 0.300], unit: m, kind: assumed, note: "owner's 3-axis mill, usable XY travel; larger parts are split"}
+    printer_envelope:   {value: [0.256, 0.256, 0.256], unit: m, kind: assumed, note: "FDM build volume, Bambu X1/P1 class"}
+    seam_gap:           {value: 0.0005, unit: m, kind: decision, note: "gap between neighbouring pod shells / exhaust guards on the face-direction seams"}
+  mass_budget:          {value: 3.70, unit: kg, kind: derived, source: "engineering/generated/propulsion.json rotor.thrust_max_N (12.13 N) x 6 / (2 g)", note: "T/W >= 2 (REQ-PROP-002) with the propulsion analysis' maximum static thrust per rotor; checked against propulsion.json by test_cad_outputs. Thrust to be measured on a stand"}
+  frame:
+    arm_thickness:      {value: 0.003, unit: m, kind: decision, note: "6061-T6 plate, motor arm and dock spoke (bottom layer, one stock)"}
+    arm_width:          {value: 0.020, unit: m, kind: decision}
+    arm_inner_radius:   {value: 0.040, unit: m, kind: decision, note: "arm and spoke start under the hub plate (lap joint)"}
+    arm_outer_radius:   {value: 0.262, unit: m, kind: decision, note: "arm ends just outside the duct wall"}
+    motor_pad_diameter: {value: 0.044, unit: m, kind: decision, note: "round pad under the canted motor seat; covers the seat footprint, which sits 4.1 mm off the rotor axis (tangentially) for both cant signs"}
+    motor_seat_diameter: {value: 0.032, unit: m, kind: decision, note: "HX-AL-09 canted motor seat (ADR-0009): round seat under the 28.5 mm motor body"}
+    motor_seat_min_thickness: {value: 0.0035, unit: m, kind: decision, note: "seat thickness at its low edge; the 10 deg top face rises to 9.1 mm at the high edge (10 mm plate). Set so that the low-head screw heads stay inside their spot faces (engineering/cad/parts/motor_seat.py)"}
+    motor_seat_ear_x:   {value: 0.022, unit: m, kind: decision, note: "2 x M3 from below the arm into tapped holes of the seat ears, on the arm axis at rotor +-22 mm; symmetric, so one arm and one seat part serve both cant signs"}
+    motor_seat_ear_width: {value: 0.012, unit: m, kind: decision}
+    motor_seat_keep_prop_on_axis: {value: true, unit: "-", kind: decision, note: "the seat shifts the motor base tangentially by (motor height + half prop hub) x sin(cant), so the tilted propeller hub stays on the duct axis and the radial tip clearance stays geometry.rotor_tip_clearance_min; without it the tangential tip comes 4.1 mm closer to the duct wall (calculated)"}
+    spoke_width:        {value: 0.010, unit: m, kind: decision, note: "dock spoke along each face direction, same stock as the arms"}
+    spoke_outer_radius: {value: 0.248, unit: m, kind: decision}
+    hub_apothem:        {value: 0.080, unit: m, kind: decision, note: "hub plate hexagon, flats facing the rotor (vertex) directions"}
+    hub_thickness:      {value: 0.002, unit: m, kind: decision}
+    fastener_mass:      {value: 0.060, unit: kg, kind: assumed, note: "M2-M4 screws, heat-set inserts, nuts per module"}
+  pod:
+    duct_wall:          {value: 0.0010, unit: m, kind: decision, note: "2 perimeters of 0.5 mm lines (0.4 mm nozzle)"}
+    deck_skin:          {value: 0.0012, unit: m, kind: decision}
+    deck_lip:           {value: 0.0016, unit: m, kind: decision, note: "perimeter and stiffening ribs of the solid deck region, full deck depth"}
+    grating_mesh_wall:  {value: 0.0012, unit: m, kind: decision}
+    grating_mesh_depth: {value: 0.0045, unit: m, kind: decision, note: "hex mesh; cell size is derived from deck.open_area_ratio (17.6 mm flats at 0.75); 4.5 mm deep so one wall carries the wheel patch at 0.78 of the allowable (deck_calcs)"}
+    grating_rib_width:  {value: 0.0024, unit: m, kind: decision}
+    grating_rib_depth:  {value: 0.006, unit: m, kind: decision}
+    grating_rib_count:  {value: 6, unit: "-", kind: decision, note: "radial ribs per rotor"}
+    grating_ring_radius: {value: 0.050, unit: m, kind: decision, note: "intermediate ring rib, limits the worst mesh span"}
+    grating_hub_radius: {value: 0.016, unit: m, kind: decision, note: "solid disk over the motor / prop hub (no useful inflow there)"}
+    guard_thickness:    {value: 0.002, unit: m, kind: decision, note: "printed exhaust guard under each rotor"}
+    guard_cell:         {value: 0.014, unit: m, kind: decision, note: "exhaust guard hex cell flat-to-flat"}
+    tag_size:           {value: 0.036, unit: m, kind: decision, note: "AprilTag tag36h11 outer edge, one per face"}
+    tag_offset_t:       {value: 0.058, unit: m, kind: decision, note: "tag centre lateral offset from face midpoint, +t (CCW) side"}
+    camera_offset_t:    {value: -0.058, unit: m, kind: decision, note: "camera axis lateral offset from face midpoint, -t side; camera fitted on face 0 only"}
+    feature_z:          {value: 0.004, unit: m, kind: decision, note: "height of tag and camera centres"}
+  core:
+    hatch_apothem:      {value: 0.078, unit: m, kind: decision, note: "core hexagon; flats face the rotor directions"}
+    wall:               {value: 0.0016, unit: m, kind: decision}
+    tray_top_z:         {value: -0.036, unit: m, kind: decision, note: "battery tray top; the tray lies on the hub plate so a 3-layer 6S3P pack (66.5 mm) would fit under the hatch; a 6S2P pack is held down by the hatch posts (cad.core.hold_down_*)"}
+    tray_thickness:     {value: 0.0015, unit: m, kind: decision}
+    tray_rim_clearance: {value: 0.00075, unit: m, kind: decision, note: "per side, between the nominal pack and the 4 mm tray rim: 1.5 mm in all, enough for 6 cells of 21.7 mm max (+1.2 mm, assumed); the pack is held by the foam preload, not the rim"}
+    hold_down_post_diameter: {value: 0.010, unit: m, kind: decision, note: "4 PETG posts under the hatch ribs at x = +-40, y = +-20 mm; length follows the pack height (parts/core.py pack_hold_down)"}
+    hold_down_foam_free: {value: 0.003, unit: m, kind: assumed, note: "closed-cell EPDM pad, adhesive-backed, on the pack top"}
+    hold_down_foam_mass: {value: 0.0005, unit: kg, kind: assumed, note: "4 pads, about 0.1 g/cm3 closed-cell foam plus adhesive"}
+    hold_down_foam_compressed: {value: 0.002, unit: m, kind: assumed, note: "pad height with the hatch latched: 1 mm squeeze (33 %)"}
+  propulsion_cad:
+    motor_body_diameter: {value: 0.0285, unit: m, kind: assumed, note: "2207-class outrunner, typical"}
+    motor_body_height:  {value: 0.020, unit: m, kind: assumed}
+    motor_bolt_square:  {value: 0.016, unit: m, kind: assumed, note: "4 x M3 on a 16 x 16 mm square, typical 2207"}
+    prop_hub_height:    {value: 0.007, unit: m, kind: assumed}
+    motor_screw_head:   {value: [0.0055, 0.0020], unit: m, kind: documented, source: "DIN 7984 M3 low-head cap screw (head diameter, head height)", note: "motor to seat, M3x6 from below the seat; head in a 6.2 mm spot face perpendicular to the motor axis"}
+  battery_cad:
+    cell_diameter:      {value: 0.0215, unit: m, kind: assumed, note: "21700 format nominal; verify max diameter on the P45B datasheet"}
+    cell_length:        {value: 0.0705, unit: m, kind: assumed}
+    holder_wall:        {value: 0.001, unit: m, kind: assumed}
+  avionics_cad:
+    # Envelopes are for packaging only. Masses split avionics.avionics_mass (assumed fractions).
+    fc_box:             {value: [0.0533, 0.039, 0.0162], unit: m, kind: assumed, note: "Pixhawk 6C Mini envelope, verify on Holybro drawing"}
+    cm5_carrier_box:    {value: [0.065, 0.012, 0.045], unit: m, kind: assumed, note: "CM5 on minimal carrier, mounted on edge"}
+    esc_box:            {value: [0.042, 0.042, 0.008], unit: m, kind: assumed, note: "30.5 mm-pattern 4-in-1 ESC"}
+    lidar_box:          {value: [0.042, 0.015, 0.016], unit: m, kind: assumed, note: "TFmini-class downward rangefinder"}
+    uwb_box:            {value: [0.023, 0.013, 0.003], unit: m, kind: assumed, note: "DW3000 module"}
+    camera_box:         {value: [0.024, 0.024, 0.020], unit: m, kind: assumed, note: "OV9281 global-shutter board with M12 lens"}
+    mass_split:         {value: {fc: 0.040, cm5: 0.045, lidar: 0.007, uwb: 0.004, camera: 0.014, radio: 0.010}, unit: "-", kind: assumed, note: "fractions of avionics_mass x 1/0.12; sum = avionics_mass"}
+  dock:
+    primary_z:          {value: -0.004, unit: m, kind: decision, note: "probe pin axis height"}
+    pin_protrusion:     {value: 0.027, unit: m, kind: decision, note: "from the probe face plane; short so that a corner module can withdraw 30° off the pin axis (docking_concepts.md section 3.6): full diameter reaches only 0.86 mm into the 10 H8 land"}
+    pin_embed:          {value: 0.018, unit: m, kind: decision}
+    pin_bore_d:         {value: 0.005, unit: m, kind: decision, note: "lightening bore in the pin"}
+    notch_depth:        {value: 0.0025, unit: m, kind: decision, note: "latch notch, one-sided flat on the pin"}
+    latch_depth:        {value: 0.014, unit: m, kind: decision, note: "latch bolt plane, measured from the receptacle face plane; the notch must lie on the full-diameter part of the pin, in front of the land"}
+    secondary_d:        {value: 0.006, unit: m, kind: decision, note: "ISO 8734 dowel 6 x 20, anti-roll pin; runs in a horizontal groove open in t, so it stops roll (z) but not the oblique withdrawal (u, t)"}
+    secondary_protrusion: {value: 0.012, unit: m, kind: decision, note: "8 mm into the receptacle groove when docked"}
+    secondary_t:        {value: 0.030, unit: m, kind: decision, note: "probe faces +t, receptacle faces -t (mirror); clears the floating cone by 1.9 mm at the end of its oblique travel"}
+    secondary_mouth_r:  {value: 0.011, unit: m, kind: decision, note: "half height (z) of the anti-roll groove mouth; the lead-in closes at 60° from u to 4 mm (dowel radius + float)"}
+    pad_t:              {value: 0.018, unit: m, kind: decision}
+    pad_z:              {value: [-0.034, 0.026], unit: m, kind: decision}
+    pad_size:           {value: 0.008, unit: m, kind: decision}
+    housing_half_width: {value: 0.038, unit: m, kind: decision}
+    bolt_thickness:     {value: 0.003, unit: m, kind: decision}
+    bolt_travel:        {value: 0.004, unit: m, kind: decision}
+    spring_rate:        {value: 1000.0, unit: N/m, kind: assumed, note: "small compression spring, e.g. 0.5 mm wire, OD 5 mm"}
+    spring_preload:     {value: 6.0, unit: N, kind: decision}
+    servo_torque:       {value: 0.15, unit: N*m, kind: assumed, note: "9 g-class metal-gear micro servo, to be confirmed on the chosen part"}
+    servo_horn_radius:  {value: 0.00205, unit: m, kind: decision, note: "crank radius of the over-centre latch cam HX-PR-10: 180° pull 2 r = 4.1 mm >= bolt travel, dead centre holds the bolt retracted unpowered"}
+    servo_mass:         {value: 0.009, unit: kg, kind: assumed}
+    servo_box:          {value: [0.012, 0.023, 0.025], unit: m, kind: assumed, note: "(u, t, z) envelope"}
+    sensor_mass:        {value: 0.004, unit: kg, kind: assumed, note: "2 Hall sensors, magnet, strain-gauge bridge per receptacle"}
+    friction_coefficient: {value: 0.2, unit: "-", kind: assumed, range: [0.1, 0.35], note: "steel on anodised Al / PA12-CF, dry"}
+    docking_push_force: {value: 20.0, unit: N, kind: assumed, note: "axial push during capture"}
+    float_travel:       {value: 0.001, unit: m, kind: decision, note: "receptacle insert float, each axis, each direction, then metal hard stop"}
+    float_pad_lateral:  {value: [0.005, 0.005, 0.004], unit: m, kind: decision, note: "elastomer pad a x b x thickness, normals t and z (4 pads)"}
+    float_pad_axial:    {value: [0.0035, 0.0035, 0.004], unit: m, kind: decision, note: "elastomer pad, normal u (4 pads, 2 per ear)"}
+    float_pad_preload:  {value: 0.0001, unit: m, kind: decision, note: "pad pre-compression in its pocket"}
+    float_pad_shore_a:  {value: 25, unit: "Shore A", kind: assumed, range: [20, 30], note: "soft polyurethane sheet; modulus from Gent's Shore-A relation"}
+  extra_materials:
+    elastomer_pu:       {density: 1250, kind: assumed, note: "soft polyurethane pad stock; loss factor 0.1-0.5 depending on grade, not verified"}
+    stainless_1_4305:   {density: 7900, youngs_modulus: 200e9, yield_strength: 190e6, fatigue_strength: 180e6, kind: documented, source: "EN 10088-3 1.4305 annealed, Rp0.2 min; fatigue assumed 0.35 Rm", note: "fatigue value assumed"}
+    steel_dowel:        {density: 7850, kind: documented, source: "ISO 8734 hardened dowel"}

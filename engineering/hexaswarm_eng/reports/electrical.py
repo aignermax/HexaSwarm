@@ -9,6 +9,7 @@ import numpy as np
 from ..aerodynamic.propeller import Propeller
 from ..aerodynamic.system import PropulsionConfig, hover_point
 from ..electrical.closure import battery_for_endurance, evaluate, sweep_parallel
+from ..electrical.limits import max_load_factor
 from ..electrical.pack import Pack, discharge_constant_power
 from ..module import module_mass_budget
 from ..params import Params
@@ -80,14 +81,8 @@ def build(p: Params) -> dict[str, Any]:
         },
     }
     # REQ-ELEC-004 detail: 2 g current at full charge, and the load factor the pack allows at reserve
-    cfg = PropulsionConfig.from_params(p)
     out["manoeuvre_current_full_soc"] = pack.pack_current(design.manoeuvre_power, 1.0)
-    lo, hi = 1.0, float(p("battery_model.manoeuvre_load_factor"))
-    for _ in range(50):
-        mid = 0.5 * (lo + hi)
-        i = pack.pack_current(hover_point(cfg, prop, design.module_mass, mid).battery_power, soc_end)
-        lo, hi = (mid, hi) if i == i and i <= pack.current_limit else (lo, mid)
-    out["max_load_factor_at_reserve"] = lo
+    out["max_load_factor_at_reserve"] = max_load_factor(p, design.module_mass, soc_end)
     out["figures"] = _figures(p, rows_empty, rows_loaded, dis, design)
     return out
 

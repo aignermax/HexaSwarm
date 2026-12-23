@@ -8,3 +8,8 @@ node_modules/
 /animations/frames/
 .claude/settings.local.json
 *.log
+
+# CAD outputs: regenerate with `python engineering/cad/build_all.py` (CI artifact hx500-cad).
+# Nothing under out/ is committed (views, GLB, STEP, STL, DXF, drawings, reports). The data the
+# simulation and docs need is committed elsewhere: engineering/generated/*.json, bom.csv.
+/engineering/cad/out/

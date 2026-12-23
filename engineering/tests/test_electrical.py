@@ -4,6 +4,7 @@ import pytest
 
 from hexaswarm_eng.electrical import cost
 from hexaswarm_eng.electrical.closure import battery_for_endurance, evaluate, sweep_parallel
+from hexaswarm_eng.electrical.limits import max_load_factor, reserve_soc
 from hexaswarm_eng.electrical.pack import Pack, discharge_constant_power
 from hexaswarm_eng.params import load
 
@@ -54,6 +55,18 @@ def test_design_meets_thrust_to_weight_and_endurance():
     assert row.thrust_to_weight >= 2.0  # REQ-PROP-002
     assert row.endurance_s >= 300.0  # REQ-ELEC-002
     assert row.hover_current <= row.current_limit  # REQ-ELEC-004, hover part
+
+
+def test_load_factor_cap_keeps_the_current_limit_at_the_reserve():
+    """REQ-ELEC-004: the 2 g manoeuvre exceeds the 6S2P pack limit, so the flight software caps
+    the load factor (battery_model.load_factor_cap). The cap must stay at or under what the
+    pack model allows at the reserve, recomputed here from hx500.yaml."""
+    p = load()
+    pk = Pack.from_params(p)
+    mass = evaluate(p, int(p("battery.parallel"))).module_mass
+    n_max = max_load_factor(p, mass, reserve_soc(pk))
+    assert 1.0 < float(p("battery_model.load_factor_cap")) <= n_max
+    assert max_load_factor(p, mass, 1.0) >= n_max  # a full pack allows more
 
 
 def test_demonstrator_cost_range_ordered():

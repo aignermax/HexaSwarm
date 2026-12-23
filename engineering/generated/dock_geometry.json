@@ -1,0 +1,581 @@
+{
+  "source": "engineering/cad/dock_geometry.py (parts/dock.py, hx500.yaml docking + cad.dock)",
+  "status": "preliminary design values (decision/calculated), not measured",
+  "frame": "module body frame, metres; u = along the face normal, t = CCW tangent",
+  "concept": "probe pin with a 35 deg nose in a matching lead-in cone and a short 10 H8 land, spring-held latch bolt in a pin notch (passive, servo release, over-centre cam), ejector plunger, anti-roll dowel in a groove open in t, four contact pads",
+  "face_apothem_m": 0.25,
+  "dock_gap_m": 0.004,
+  "module_pitch_m": 0.504,
+  "pin_diameter_m": 0.01,
+  "pin_protrusion_m": 0.027,
+  "pin_nose_half_angle_deg": 35,
+  "cone_half_angle_deg": 35,
+  "cone_mouth_radius_m": 0.017,
+  "cone_depth_m": 0.017138,
+  "capture_radius_m": 0.012,
+  "bore_depth_m": 0.0235,
+  "bore_fit": "10 H8 bore / 10 h9 pin (ISO 286): clearance 0 .. 0.058 mm",
+  "land_engagement_m": 0.000864,
+  "oblique_withdrawal": {
+    "angle_deg": 30.0,
+    "path_m": 0.025,
+    "min_margin_m": 0.000504,
+    "float_used_m": 0.000496,
+    "kind": "calculated (profile sweep, dock_calcs.oblique_withdrawal)"
+  },
+  "ejector": {
+    "force_at_seat_N": 8.0,
+    "stroke_m": 0.006,
+    "type": "spring plunger at the bore bottom on the pin tip; bolt held retracted by an over-centre cam",
+    "kind": "decision values; spring sized by calculation, not measured"
+  },
+  "secondary": {
+    "diameter_m": 0.006,
+    "protrusion_m": 0.012,
+    "type": "dowel in a horizontal groove open in t: roll stop (z) only",
+    "groove_mouth_half_height_m": 0.011,
+    "groove_half_height_m": 0.004,
+    "t_offset_probe_m": 0.03,
+    "t_offset_receptacle_m": -0.03
+  },
+  "latch": {
+    "type": "spring-held sliding bolt rising from below into a notch on the pin underside, normally locked",
+    "depth_from_receptacle_face_m": 0.014,
+    "bolt_thickness_m": 0.003,
+    "bolt_travel_m": 0.004,
+    "spring_preload_N": 6.0,
+    "spring_rate_N_per_m": 1000.0,
+    "retention_force_required_N": 400.0,
+    "release_actuator": "9 g-class micro servo (assumed) via pull wire"
+  },
+  "pad_size_m": 0.008,
+  "pad_standoff_m": 0.0015,
+  "pad_clearance_docked_m": 0.001,
+  "float": {
+    "type": "receptacle insert (latch core + lead-in cone) on 8 bonded PU pads, metal hard stops",
+    "travel_each_axis_m": 0.001,
+    "stiffness_N_per_m": {
+      "u": 19820,
+      "t": 20853,
+      "z": 20853
+    },
+    "stiffness_kind": "calculated (Gent Shore-A relation, shape factor), +-30 %, to be measured",
+    "rotational_stiffness_within_float_Nm_per_rad": {
+      "roll": 1.08,
+      "pitch_yaw": 1.47
+    },
+    "roll_stop_rad": 0.0333,
+    "force_at_hard_stop_N": 20.9,
+    "beyond_hard_stop": "metal contact: ears in carrier slots (u), core in carrier (t, z); retention 400 N carried there",
+    "damping_ratio_elastomer_estimate": [
+      0.05,
+      0.25
+    ],
+    "damping_ratio_model": 0.15,
+    "yaml_stiffness_translational_N_per_m": 20000.0
+  },
+  "faces": [
+    {
+      "index": 0,
+      "kind": "probe",
+      "mates_with_neighbour_face": 3,
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "tangent_t": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "face_centre_m": [
+        0.25,
+        0.0,
+        0.0
+      ],
+      "primary_axis_point_m": [
+        0.25,
+        0.0,
+        -0.004
+      ],
+      "secondary_axis_point_m": [
+        0.25,
+        0.03,
+        -0.004
+      ],
+      "pads_m": [
+        [
+          0.2515,
+          -0.018,
+          -0.034
+        ],
+        [
+          0.2515,
+          -0.018,
+          0.026
+        ],
+        [
+          0.2515,
+          0.018,
+          -0.034
+        ],
+        [
+          0.2515,
+          0.018,
+          0.026
+        ]
+      ],
+      "apriltag_centre_m": [
+        0.2494,
+        0.058,
+        0.004
+      ],
+      "pin_tip_m": [
+        0.277,
+        0.0,
+        -0.004
+      ],
+      "latch_notch_m": [
+        0.2695,
+        0.0,
+        -0.0065
+      ],
+      "camera_m": [
+        0.2497,
+        -0.058,
+        0.004
+      ],
+      "camera_axis": [
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "index": 1,
+      "kind": "receptacle",
+      "mates_with_neighbour_face": 4,
+      "normal": [
+        0.5,
+        0.866025,
+        0.0
+      ],
+      "tangent_t": [
+        -0.866025,
+        0.5,
+        0.0
+      ],
+      "face_centre_m": [
+        0.125,
+        0.216506,
+        0.0
+      ],
+      "primary_axis_point_m": [
+        0.125,
+        0.216506,
+        -0.004
+      ],
+      "secondary_axis_point_m": [
+        0.150981,
+        0.201506,
+        -0.004
+      ],
+      "pads_m": [
+        [
+          0.141338,
+          0.208805,
+          -0.034
+        ],
+        [
+          0.141338,
+          0.208805,
+          0.026
+        ],
+        [
+          0.110162,
+          0.226805,
+          -0.034
+        ],
+        [
+          0.110162,
+          0.226805,
+          0.026
+        ]
+      ],
+      "apriltag_centre_m": [
+        0.074471,
+        0.244987,
+        0.004
+      ],
+      "latch_bolt_m": [
+        0.11725,
+        0.203083,
+        -0.0066
+      ],
+      "hall_latch_m": [
+        0.115,
+        0.199186,
+        -0.022
+      ],
+      "hall_pin_seated_m": [
+        0.103237,
+        0.189811,
+        -0.004
+      ],
+      "ejector_axis_point_m": [
+        0.1165,
+        0.201784,
+        -0.004
+      ],
+      "load_sensor_m": [
+        0.121264,
+        0.177036,
+        -0.016
+      ],
+      "load_sensor_type": "strain-gauge full bridge on the insert carrier wall (pull-out load beyond the float)",
+      "float_insert_centre_m": [
+        0.111425,
+        0.192994,
+        -0.004
+      ],
+      "sensors_on_floating_insert": [
+        "hall_latch",
+        "hall_pin_seated"
+      ],
+      "servo_m": [
+        0.172645,
+        0.178029,
+        -0.004
+      ]
+    },
+    {
+      "index": 2,
+      "kind": "probe",
+      "mates_with_neighbour_face": 5,
+      "normal": [
+        -0.5,
+        0.866025,
+        0.0
+      ],
+      "tangent_t": [
+        -0.866025,
+        -0.5,
+        0.0
+      ],
+      "face_centre_m": [
+        -0.125,
+        0.216506,
+        0.0
+      ],
+      "primary_axis_point_m": [
+        -0.125,
+        0.216506,
+        -0.004
+      ],
+      "secondary_axis_point_m": [
+        -0.150981,
+        0.201506,
+        -0.004
+      ],
+      "pads_m": [
+        [
+          -0.110162,
+          0.226805,
+          -0.034
+        ],
+        [
+          -0.110162,
+          0.226805,
+          0.026
+        ],
+        [
+          -0.141338,
+          0.208805,
+          -0.034
+        ],
+        [
+          -0.141338,
+          0.208805,
+          0.026
+        ]
+      ],
+      "apriltag_centre_m": [
+        -0.174929,
+        0.186987,
+        0.004
+      ],
+      "pin_tip_m": [
+        -0.1385,
+        0.239889,
+        -0.004
+      ],
+      "latch_notch_m": [
+        -0.13475,
+        0.233394,
+        -0.0065
+      ]
+    },
+    {
+      "index": 3,
+      "kind": "receptacle",
+      "mates_with_neighbour_face": 0,
+      "normal": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "tangent_t": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "face_centre_m": [
+        -0.25,
+        0.0,
+        0.0
+      ],
+      "primary_axis_point_m": [
+        -0.25,
+        0.0,
+        -0.004
+      ],
+      "secondary_axis_point_m": [
+        -0.25,
+        0.03,
+        -0.004
+      ],
+      "pads_m": [
+        [
+          -0.2515,
+          0.018,
+          -0.034
+        ],
+        [
+          -0.2515,
+          0.018,
+          0.026
+        ],
+        [
+          -0.2515,
+          -0.018,
+          -0.034
+        ],
+        [
+          -0.2515,
+          -0.018,
+          0.026
+        ]
+      ],
+      "apriltag_centre_m": [
+        -0.2494,
+        -0.058,
+        0.004
+      ],
+      "latch_bolt_m": [
+        -0.2345,
+        0.0,
+        -0.0066
+      ],
+      "hall_latch_m": [
+        -0.23,
+        0.0,
+        -0.022
+      ],
+      "hall_pin_seated_m": [
+        -0.216,
+        -0.0055,
+        -0.004
+      ],
+      "ejector_axis_point_m": [
+        -0.233,
+        0.0,
+        -0.004
+      ],
+      "load_sensor_m": [
+        -0.21395,
+        0.0165,
+        -0.016
+      ],
+      "load_sensor_type": "strain-gauge full bridge on the insert carrier wall (pull-out load beyond the float)",
+      "float_insert_centre_m": [
+        -0.22285,
+        0.0,
+        -0.004
+      ],
+      "sensors_on_floating_insert": [
+        "hall_latch",
+        "hall_pin_seated"
+      ],
+      "servo_m": [
+        -0.2405,
+        0.0605,
+        -0.004
+      ]
+    },
+    {
+      "index": 4,
+      "kind": "probe",
+      "mates_with_neighbour_face": 1,
+      "normal": [
+        -0.5,
+        -0.866025,
+        0.0
+      ],
+      "tangent_t": [
+        0.866025,
+        -0.5,
+        0.0
+      ],
+      "face_centre_m": [
+        -0.125,
+        -0.216506,
+        0.0
+      ],
+      "primary_axis_point_m": [
+        -0.125,
+        -0.216506,
+        -0.004
+      ],
+      "secondary_axis_point_m": [
+        -0.099019,
+        -0.231506,
+        -0.004
+      ],
+      "pads_m": [
+        [
+          -0.141338,
+          -0.208805,
+          -0.034
+        ],
+        [
+          -0.141338,
+          -0.208805,
+          0.026
+        ],
+        [
+          -0.110162,
+          -0.226805,
+          -0.034
+        ],
+        [
+          -0.110162,
+          -0.226805,
+          0.026
+        ]
+      ],
+      "apriltag_centre_m": [
+        -0.074471,
+        -0.244987,
+        0.004
+      ],
+      "pin_tip_m": [
+        -0.1385,
+        -0.239889,
+        -0.004
+      ],
+      "latch_notch_m": [
+        -0.13475,
+        -0.233394,
+        -0.0065
+      ]
+    },
+    {
+      "index": 5,
+      "kind": "receptacle",
+      "mates_with_neighbour_face": 2,
+      "normal": [
+        0.5,
+        -0.866025,
+        0.0
+      ],
+      "tangent_t": [
+        0.866025,
+        0.5,
+        0.0
+      ],
+      "face_centre_m": [
+        0.125,
+        -0.216506,
+        0.0
+      ],
+      "primary_axis_point_m": [
+        0.125,
+        -0.216506,
+        -0.004
+      ],
+      "secondary_axis_point_m": [
+        0.099019,
+        -0.231506,
+        -0.004
+      ],
+      "pads_m": [
+        [
+          0.110162,
+          -0.226805,
+          -0.034
+        ],
+        [
+          0.110162,
+          -0.226805,
+          0.026
+        ],
+        [
+          0.141338,
+          -0.208805,
+          -0.034
+        ],
+        [
+          0.141338,
+          -0.208805,
+          0.026
+        ]
+      ],
+      "apriltag_centre_m": [
+        0.174929,
+        -0.186987,
+        0.004
+      ],
+      "latch_bolt_m": [
+        0.11725,
+        -0.203083,
+        -0.0066
+      ],
+      "hall_latch_m": [
+        0.115,
+        -0.199186,
+        -0.022
+      ],
+      "hall_pin_seated_m": [
+        0.112763,
+        -0.184311,
+        -0.004
+      ],
+      "ejector_axis_point_m": [
+        0.1165,
+        -0.201784,
+        -0.004
+      ],
+      "load_sensor_m": [
+        0.092686,
+        -0.193536,
+        -0.016
+      ],
+      "load_sensor_type": "strain-gauge full bridge on the insert carrier wall (pull-out load beyond the float)",
+      "float_insert_centre_m": [
+        0.111425,
+        -0.192994,
+        -0.004
+      ],
+      "sensors_on_floating_insert": [
+        "hall_latch",
+        "hall_pin_seated"
+      ],
+      "servo_m": [
+        0.067855,
+        -0.238529,
+        -0.004
+      ]
+    }
+  ]
+}
