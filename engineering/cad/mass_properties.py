@@ -15,6 +15,7 @@ from OCP.GProp import GProp_GProps
 
 from assembly import MATERIALS, module
 from params import REPO
+from rounding import canonical, q
 
 OUT = REPO / "engineering" / "generated" / "module_mass_properties.json"
 
@@ -81,20 +82,20 @@ def write(path: Path = OUT):
         if key not in parts:
             parts[key] = {"name": f"{p.part_no} {p.name}", "material": MATERIALS[p.material][2]
                           if p.material != "purchased" else "purchased",
-                          "count": 0, "mass_kg": round(m, 5), "process": p.process,
+                          "count": 0, "mass_kg": q(m, 1e-5), "process": p.process,
                           "mass_source": "yaml (purchased)" if p.mass_kg is not None else "CAD volume x density"}
         parts[key]["count"] += 1
     data = {
         "source": "engineering/cad/mass_properties.py (CadQuery model engineering/cad/assembly.py)",
         "status": "preliminary, calculated from CAD; not measured",
         "frame": "module body frame: origin hex centre, z=0 mid-height of body, z up, metres",
-        "mass_kg": round(total_m, 4),
-        "com_m": [round(x, 5) for x in com],
-        "inertia_kgm2": [[round(x, 6) for x in row] for row in inertia],
+        "mass_kg": q(total_m, 1e-4),
+        "com_m": [q(x, 1e-5) for x in com],
+        "inertia_kgm2": [[q(x, 1e-6) for x in row] for row in inertia],
         "parts": list(parts.values()),
     }
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    path.write_text(json.dumps(canonical(data), indent=2) + "\n", encoding="utf-8", newline="\n")
     return data
 
 

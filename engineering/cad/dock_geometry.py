@@ -5,6 +5,7 @@ import json
 import math
 
 from params import G, REPO, is_probe_face, mm, val
+from rounding import canonical
 from parts import dock as D
 import dock_calcs as C
 import float_mount as FM
@@ -127,7 +128,7 @@ def build() -> dict:
 def write(path=OUT):
     d = build()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(d, indent=2), encoding="utf-8")
+    path.write_text(json.dumps(canonical(d), indent=2) + "\n", encoding="utf-8", newline="\n")
     return d
 
 

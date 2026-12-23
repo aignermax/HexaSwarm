@@ -65,9 +65,11 @@ jobs:
       - run: pip install -r engineering/cad/requirements.txt
       # full manufacturing set (STEP, STL, DXF, GLB, views, JSON, BOM); SolidCraft drawings are local only
       - run: python engineering/cad/build_all.py
-      # committed generated JSON and BOM must match the model: rebuild them and commit if this fails
+      # committed generated JSON and BOM must match the model: rebuild them and commit if this fails.
+      # Numbers may differ by one unit of their last digit (OpenCascade platform noise at a
+      # rounding boundary, engineering/cad/rounding.py); nothing else may change.
       - name: Generated files are up to date
-        run: git diff --exit-code -- engineering/generated engineering/manufacturing/bom.csv
+        run: python engineering/cad/check_generated.py
       # after the build, so the file checks see fresh outputs; includes the slow interference test
       - run: python -m pytest engineering/cad -q --durations=5
       - uses: actions/upload-artifact@v4
