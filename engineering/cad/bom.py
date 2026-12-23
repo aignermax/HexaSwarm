@@ -1,0 +1,107 @@
+"""Bill of materials: engineering/manufacturing/bom.csv, generated from the CAD catalogue.
+
+Quantities come from assembly.module(); masses from mass_properties; costs and supplier
+types are estimates for a prototype batch of 1-10 modules (kind: assumed), not quotes.
+"""
+from __future__ import annotations
+
+import csv
+from collections import Counter
+
+from assembly import MATERIALS, PACK_P, PACK_S, catalogue, module
+from mass_properties import part_props
+from params import REPO, spin, val
+
+OUT = REPO / "engineering" / "manufacturing" / "bom.csv"
+STATUS = "PRELIMINARY - not manufacturing-released - not flight-qualified"
+
+# unit cost EUR (estimate) and supplier type / example category. No supplier quotes.
+COST = {
+    "HX-PR-01": (28.0, "in-house FDM (PA12-CF filament, hardened nozzle)"),
+    "HX-PR-02": (4.0, "in-house FDM (PETG)"),
+    "HX-PR-03": (6.0, "in-house FDM (PETG)"),
+    "HX-PR-04": (3.0, "in-house FDM (PETG)"),
+    "HX-PR-05": (6.0, "in-house FDM (PETG)"),
+    "HX-PR-06": (0.5, "in-house FDM (PA12-CF)"),
+    "HX-PR-07": (5.0, "in-house FDM (PA12-CF)"),
+    "HX-PR-08": (5.0, "in-house FDM (PA12-CF)"),
+    "HX-PR-09": (3.0, "in-house FDM (PA12-CF)"),
+    "HX-AL-01": (14.0, "in-house CNC or online CNC service; 6061-T6 plate from a metals stockist"),
+    "HX-AL-02": (8.0, "in-house CNC; 6061-T6 plate"),
+    "HX-AL-03": (22.0, "in-house CNC; 6061-T6 plate"),
+    "HX-AL-04": (18.0, "in-house CNC; 6061-T6 block"),
+    "HX-AL-05": (28.0, "in-house CNC; 6061-T6 block, hard anodise by a finishing shop"),
+    "HX-AL-06": (4.0, "in-house CNC; 6061-T6 plate, hard anodise"),
+    "HX-AL-07": (30.0, "in-house CNC; 6061-T6 block"),
+    "HX-AL-08": (6.0, "in-house CNC; 6061-T6 plate"),
+    "HX-ST-01": (20.0, "in-house CNC (collet block); 1.4305 bright bar h9 from a metals stockist"),
+    "HX-BY-01": (0.3, "fastener distributor, ISO 8734"),
+    "HX-BY-02": (0.8, "spring catalogue distributor (stock compression spring)"),
+    "HX-BY-03": (12.0, "RC hobby retailer, 9 g metal-gear micro servo"),
+    "HX-BY-04": (15.0, "electronics distributor (Hall ICs, magnet, strain gauges + HX711-class ADC)"),
+    "HX-BY-05": (1.0, "PU sheet ~25 Shore A from a rubber stockist, cut in-house"),
+    "HX-BY-10": (30.0, "FPV retailer, 2207-class motor"),
+    "HX-BY-11": (2.0, "FPV retailer, 6 in propeller, CCW"),
+    "HX-BY-12": (2.0, "FPV retailer, 6 in propeller, CW"),
+    "HX-BY-20": (68.0 + PACK_S * PACK_P * val("battery_model.cell_cost"),  # assembly + cells
+                 "pack built from Molicel P45B cells by a battery assembler"),
+    "HX-BY-21": (180.0, "Holybro distributor"),
+    "HX-BY-22": (110.0, "Raspberry Pi distributor + carrier board"),
+    "HX-BY-23": (70.0, "FPV retailer, 4-in-1 ESC"),
+    "HX-BY-24": (25.0, "electronics distributor"),
+    "HX-BY-25": (30.0, "electronics distributor, DW3000 module"),
+    "HX-BY-26": (60.0, "Raspberry Pi distributor, global-shutter camera"),
+    "HX-BY-27": (20.0, "electronics distributor"),
+    "HX-BY-30": (15.0, "in-house harness"),
+    "HX-BY-31": (3.0, "in-house harness"),
+    "HX-BY-40": (5.0, "fastener distributor, ISO 4762 / heat-set inserts"),
+}
+# loose items without CAD geometry (mass inside the HX-BY-40 fastener allowance)
+EXTRA = [
+    ("HX-BY-41", "Socket head screw M3x25 ISO 4762 A2 (latch core to cone)", 6, "A2-70", "purchased", 0.15),
+    ("HX-BY-42", "Heat-set insert M3 (float cone)", 6, "brass", "purchased", 0.2),
+    ("HX-BY-43", "Socket head screw M4x12 ISO 4762 8.8 (carrier/pin block to spoke)", 12, "8.8 zinc", "purchased", 0.1),
+    ("HX-BY-44", "Socket head screw M2.5x8 ISO 4762 A2 (carrier cap)", 12, "A2-70", "purchased", 0.1),
+    ("HX-BY-45", "Set screw M6x0.75 (latch spring plug), drilled 1.5 for the pull wire", 3, "A2", "purchased", 0.5),
+    ("HX-BY-46", "Pull wire 0.5 mm stainless + PTFE Bowden sleeve, 150 mm", 3, "stainless / PTFE", "purchased", 1.0),
+    ("HX-BY-47", "Set screw M4x6 (probe pin anti-rotation)", 3, "A2", "purchased", 0.1),
+]
+
+
+def rows():
+    counts = Counter(i.part.part_no for i in module())
+    out = []
+    for pn, p in catalogue().items():
+        n = counts.get(pn, 0)
+        if not n:
+            continue
+        mass = part_props(p)[0]
+        cost, supplier = COST.get(pn, (0.0, "tbd"))
+        spec = MATERIALS[p.material][2] if p.material in MATERIALS else p.material
+        make = "buy" if p.process == "purchased" else "make"
+        name = p.name
+        if pn in ("HX-BY-11", "HX-BY-12"):  # PPNNPN, geometry.rotor_spin_pattern
+            rotors = [i for i in range(6) if spin(i) == (1 if pn == "HX-BY-11" else -1)]
+            name += " on rotors " + ", ".join(map(str, rotors)) + " (rotor_spin_pattern)"
+        out.append([pn, name, n, spec, p.process, round(mass * 1e3, 1), cost, supplier, make])
+    for pn, name, n, spec, proc, cost in EXTRA:
+        out.append([pn, name, n, spec, proc, "", cost, "fastener / hardware distributor", "buy"])
+    return out
+
+
+def write(path=OUT):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    r = rows()
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow([f"# {STATUS}. Generated by engineering/cad/bom.py. Costs: estimates (assumed), EUR, prototype batch."])
+        w.writerow(["part no", "name", "qty", "material/spec", "process", "mass g (each)", "unit cost EUR",
+                    "supplier type/example", "make/buy"])
+        w.writerows(r)
+    total = sum(float(x[6]) * x[2] for x in r)
+    return r, total
+
+
+if __name__ == "__main__":
+    r, total = write()
+    print(len(r), "lines, cost per module EUR", round(total, 0))
