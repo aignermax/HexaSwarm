@@ -1,0 +1,211 @@
+{
+  "solidcraft_cli": "solidcraft-cli.exe",
+  "parts": [
+    {
+      "part": "HX-PR-01",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 95.789,
+      "volume_solidcraft_cm3": 95.789,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 110.16,
+      "mass_solidcraft_g": 110.16,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-PR-02",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 10.131,
+      "volume_solidcraft_cm3": 10.131,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 12.87,
+      "mass_solidcraft_g": 12.87,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-PR-03",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 42.897,
+      "volume_solidcraft_cm3": 42.897,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 54.48,
+      "mass_solidcraft_g": 54.48,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-PR-04",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 14.028,
+      "volume_solidcraft_cm3": 14.028,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 17.82,
+      "mass_solidcraft_g": 17.82,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-PR-05",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 50.307,
+      "volume_solidcraft_cm3": 50.307,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 63.89,
+      "mass_solidcraft_g": 63.89,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-PR-06",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 0.593,
+      "volume_solidcraft_cm3": 0.593,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 0.68,
+      "mass_solidcraft_g": 0.68,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-PR-07",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 24.248,
+      "volume_solidcraft_cm3": 24.248,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 27.88,
+      "mass_solidcraft_g": 27.88,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-PR-08",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 23.446,
+      "volume_solidcraft_cm3": 23.446,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 26.96,
+      "mass_solidcraft_g": 26.96,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-PR-09",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 10.757,
+      "volume_solidcraft_cm3": 10.757,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 12.37,
+      "mass_solidcraft_g": 12.37,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-AL-01",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 10.281,
+      "volume_solidcraft_cm3": 10.281,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 27.76,
+      "mass_solidcraft_g": 27.76,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-AL-02",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 4.441,
+      "volume_solidcraft_cm3": 4.441,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 11.99,
+      "mass_solidcraft_g": 11.99,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-AL-03",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 38.53,
+      "volume_solidcraft_cm3": 38.53,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 104.03,
+      "mass_solidcraft_g": 104.03,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-AL-04",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 8.263,
+      "volume_solidcraft_cm3": 8.263,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 22.31,
+      "mass_solidcraft_g": 22.31,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-AL-05",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 8.667,
+      "volume_solidcraft_cm3": 8.667,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 23.4,
+      "mass_solidcraft_g": 23.4,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-AL-06",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 0.264,
+      "volume_solidcraft_cm3": 0.264,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 0.71,
+      "mass_solidcraft_g": 0.71,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-AL-07",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 14.263,
+      "volume_solidcraft_cm3": 14.263,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 38.51,
+      "mass_solidcraft_g": 38.51,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-AL-08",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 3.21,
+      "volume_solidcraft_cm3": 3.21,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 8.67,
+      "mass_solidcraft_g": 8.67,
+      "com_diff_mm": 0.0
+    },
+    {
+      "part": "HX-ST-01",
+      "bodies": 1,
+      "closed": true,
+      "volume_cadquery_cm3": 3.49,
+      "volume_solidcraft_cm3": 3.49,
+      "volume_rel_diff": 0.0,
+      "mass_cadquery_g": 27.57,
+      "mass_solidcraft_g": 27.57,
+      "com_diff_mm": 0.0
+    }
+  ],
+  "assembly": {
+    "file": "hx500_module.step",
+    "bodies_solidcraft": 120,
+    "instances_cadquery": 93,
+    "volume_cadquery_cm3": 1919.47,
+    "volume_solidcraft_cm3": 1919.47,
+    "volume_rel_diff": 0.0
+  }
+}

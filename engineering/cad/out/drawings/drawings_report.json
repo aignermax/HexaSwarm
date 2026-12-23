@@ -1,0 +1,62 @@
+[
+  {
+    "part": "HX-AL-01",
+    "ok": true,
+    "value": {
+      "check": 1,
+      "dims": 13,
+      "errors": []
+    },
+    "error": null
+  },
+  {
+    "part": "HX-AL-02",
+    "ok": true,
+    "value": {
+      "check": 6,
+      "dims": 11,
+      "errors": []
+    },
+    "error": null
+  },
+  {
+    "part": "HX-AL-03",
+    "ok": true,
+    "value": {
+      "check": 0,
+      "dims": 8,
+      "errors": []
+    },
+    "error": null
+  },
+  {
+    "part": "HX-AL-05",
+    "ok": true,
+    "value": {
+      "check": 1,
+      "dims": 6,
+      "errors": []
+    },
+    "error": null
+  },
+  {
+    "part": "HX-AL-07",
+    "ok": true,
+    "value": {
+      "check": 0,
+      "dims": 6,
+      "errors": []
+    },
+    "error": null
+  },
+  {
+    "part": "HX-ST-01",
+    "ok": true,
+    "value": {
+      "check": 0,
+      "dims": 3,
+      "errors": []
+    },
+    "error": null
+  }
+]
