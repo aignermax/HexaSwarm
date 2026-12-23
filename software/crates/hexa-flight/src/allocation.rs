@@ -19,9 +19,9 @@
 //!    4, 5 of the HX-500) a canted set ends up here and pushes sideways by itself (2.6-3.0 N
 //!    at hover, ADR-0009). A free module tilts against that push; in a structure, its
 //!    neighbours hold it;
-//! 4. after a failure that is not tolerated (rotors 2, 3): thrust exact, roll and pitch scaled
-//!    down as far as needed with zero yaw torque, and when not even that fits, yaw let go (the
-//!    module spins) with roll and pitch kept as far as they fit.
+//! 4. when not even zero yaw torque fits with thrust, roll and pitch (a failure that is not
+//!    tolerated, rotors 2 or 3, or a tolerated one near full thrust): yaw is let go and only
+//!    steered towards its request (the module may spin), roll and pitch scaled only if needed.
 
 use hexa_core::params::ModuleParams;
 use nalgebra::{Matrix6, Vector3, Vector6};
@@ -123,7 +123,8 @@ impl Allocator {
 
     /// Bisection for the largest Fz that is feasible with zero roll and pitch torque, yaw and
     /// lateral force only minimised. With canted rotors this is below `t_max` × rotors
-    /// (ADR-0009); clamping a request to it keeps roll and pitch control at full throttle.
+    /// (ADR-0009). Clamping a request to it keeps a feasible solution; roll and pitch authority
+    /// still fades to zero as the request approaches it.
     fn level_fz_max(&self) -> f64 {
         let usable = self.failed.iter().filter(|f| !**f).count() as f64;
         let feasible = |fz: f64| self.redistribute(&THRUST_RP, &LATERAL_YAW, Vector6::new(0.0, 0.0, fz, 0.0, 0.0, 0.0)).1 < FEASIBLE;
@@ -186,8 +187,14 @@ impl Allocator {
             let null = keep * (Matrix6::identity() - ph * bh) * keep;
             // Soft target: the step along the null space that best meets the soft rows.
             let bs = sm * b_free;
-            let step =
-                if soft.iter().any(|x| *x > 0.0) { null * pseudo_inverse(&(bs * null)) * (sm * rest - bs * tf) } else { Vector6::zeros() };
+            // A null space of numerical noise only (trace ~1e-14) must not be inverted into an
+            // O(1) step: the pseudo-inverse's cutoff is relative.
+            let has_null = null.trace() > 0.5;
+            let step = if has_null && soft.iter().any(|x| *x > 0.0) {
+                null * pseudo_inverse(&(bs * null)) * (sm * rest - bs * tf)
+            } else {
+                Vector6::zeros()
+            };
             if null.trace().round() as i64 == 1 {
                 // One free direction v (one rotor out, four hard rows): every solution of the
                 // hard rows is t + a·v. Take the a nearest the soft target that keeps all free
@@ -215,7 +222,7 @@ impl Allocator {
                         break;
                     }
                 }
-            } else if soft.iter().any(|x| *x > 0.0) {
+            } else if has_null && soft.iter().any(|x| *x > 0.0) {
                 // Move towards the soft target only as far as the bounds allow (line search).
                 let mut alpha: f64 = 1.0;
                 for &i in &free {
@@ -283,14 +290,13 @@ impl Allocator {
                 (0.0, 1.0, yaw, t)
             } else if let Some((yaw, t)) = self.best_scale(loose, |k| with(0.0, 0.0, w[3], w[4], w[5] * k)) {
                 (0.0, 1.0, yaw, t)
-            } else if let Some((rp, t)) = self.best_scale(loose, |k| with(0.0, 0.0, w[3] * k, w[4] * k, 0.0)) {
-                (0.0, rp, 0.0, t)
             } else {
-                // Not even zero yaw torque can be held with this thrust (rotor 2 or 3 out): let
-                // yaw go (the module spins) and keep thrust and as much roll and pitch as fits.
-                // `fz_max` guarantees that zero roll and pitch torque is feasible here.
+                // Not even zero yaw torque fits with roll and pitch (a failure that is not
+                // tolerated, or a tolerated one near full thrust): yaw goes before roll and
+                // pitch. Yaw is only steered towards its request; the module may spin.
                 let spin = (&THRUST_RP, &LATERAL_YAW);
-                let rp = self.best_scale(spin, |k| with(0.0, 0.0, w[3] * k, w[4] * k, 0.0));
+                let rp = self.best_scale(spin, |k| with(0.0, 0.0, w[3] * k, w[4] * k, w[5]));
+                // `fz_max` guarantees that zero roll and pitch torque is feasible here.
                 let (rp, t) = rp.unwrap_or_else(|| (0.0, self.redistribute(&THRUST_RP, &LATERAL_YAW, with(0.0, 0.0, 0.0, 0.0, 0.0)).0));
                 (0.0, rp, 0.0, t)
             };

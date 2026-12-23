@@ -82,11 +82,16 @@ The loads the deck has to resist are small against 2.6 N per module. These estim
   3. only when that fails too, which happens after any single rotor failure, it meets thrust
      and the torques exactly and *minimises* the sideways force in the null space that is left.
      This works for the tolerated failures (rotors 0, 1, 4, 5);
-  4. after a failure that is not tolerated (rotors 2, 3), it keeps the thrust and scales down
-     roll and pitch with zero yaw torque. Above about 92 % of the hover thrust, not even zero
-     yaw torque fits, so it lets yaw go (the module spins) and keeps thrust, roll and pitch as
-     far as they fit. It never delivers more thrust than requested; an earlier version did,
-     by up to 28 %, which the second PR review found.
+  4. when not even zero yaw torque fits together with thrust, roll and pitch, it lets yaw go and
+     keeps thrust, then roll and pitch, as far as they fit. Yaw is only steered towards its
+     request, and the module may spin. This happens after a failure that is not tolerated
+     (rotors 2, 3), and after a tolerated one near full thrust (above about 1.8 × hover).
+     With rotor 2 or 3 out, zero yaw torque fits only up to about 92 % of the hover thrust.
+
+  The allocator never delivers more thrust than requested. Earlier versions did, by up to
+  50 % after a rotor 2 or 3 failure, and gave up roll and pitch before yaw; the PR reviews
+  found both. The tests compare it with the LP optimum: roll and pitch match it within
+  2.4·10⁻⁴.
 
   With one rotor out, that null space is one-dimensional, and the allocator solves it exactly:
   it takes the interval of the line that keeps every rotor in bounds. The bound-pinning
@@ -121,7 +126,7 @@ The loads the deck has to resist are small against 2.6 N per module. These estim
   `engineering/generated` and the engineering documents are updated.
 - **Rotor-failure tolerance.** The set of tolerated single failures changes from {0, 1, 2, 3}
   to {0, 1, 4, 5}. After a tolerated failure the module must accept a stray sideways push of
-  about 3 N (|Fx| + |Fy|; 2.6–3.0 N as a vector at 3.52 kg). S16 fails rotor 0, which is
+  2.6–3.0 N (the vector the allocator minimises; the table gives the |Fx| + |Fy| optimum). S16 fails rotor 0, which is
   tolerated by both sets.
 - **The spin pattern changes** (PPNNPN to PPNPNN). This replaces the choice in the ADR-0003
   addendum. On the hardware it means swapping the propeller handedness and motor direction of

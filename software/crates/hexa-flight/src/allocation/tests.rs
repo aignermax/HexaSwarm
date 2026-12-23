@@ -163,3 +163,20 @@ fn an_untolerated_failure_never_overshoots_thrust_or_kicks_the_attitude() {
         }
     }
 }
+
+#[test]
+fn roll_and_pitch_survive_where_an_lp_keeps_them() {
+    // Review findings, LP values from scipy over the same geometry (2.4 kg fixture):
+    // rotors 0 and 3 out, Fz 19.66 N: full roll and pitch with zero yaw is feasible
+    // (t = [0, 9.29, 0.72, 0, 8.98, 0.98]); a null space of rounding noise used to break it.
+    let p = params_canted();
+    let mut a = Allocator::new(&p);
+    a.set_failed([true, false, false, true, false, false]);
+    let r = a.allocate(Wrench::vertical(19.66, Vector3::new(0.027, -0.04, 0.0)));
+    assert!(r.rp_scale > 0.99, "rp {}", r.rp_scale);
+    // Rotor 0 out near its thrust limit: yaw goes before roll and pitch (rp used to be 0.03
+    // at 41.4 N and 0.72 at 42.0 N).
+    a.set_failed([true, false, false, false, false, false]);
+    let r = a.allocate(Wrench::vertical(41.0, Vector3::new(0.1, 0.1, 0.05)));
+    assert!(r.rp_scale > 0.5, "rp {}", r.rp_scale);
+}
