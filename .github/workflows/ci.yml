@@ -20,7 +20,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -r engineering/requirements.txt
-      - run: python -m pytest engineering -q
+      # engineering/cad needs CadQuery and runs in the cad job
+      - run: python -m pytest engineering -q --ignore=engineering/cad
 
   rust:
     runs-on: ubuntu-latest
@@ -49,3 +50,25 @@ jobs:
         with:
           name: scenario-results
           path: scenario-results
+
+  cad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: engineering/cad/requirements.txt
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglu1-mesa libxrender1
+      - run: pip install -r engineering/cad/requirements.txt
+      # full manufacturing set (STEP, STL, DXF, GLB, views, JSON, BOM); SolidCraft drawings are local only
+      - run: python engineering/cad/build_all.py
+      # after the build, so the file checks see fresh outputs; includes the slow interference test
+      - run: python -m pytest engineering/cad -q --durations=5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hx500-cad
+          path: engineering/cad/out/
+          if-no-files-found: error
