@@ -1,6 +1,6 @@
 //! The stages in contact with the structure: final insertion, holding a slot, and release.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use hexa_core::Face;
 use hexa_core::docking::DockState;
@@ -22,6 +22,19 @@ fn position(target: Vector3<f64>, yaw: f64, thrust_ff: f64) -> FlightCommand {
 }
 
 impl DroneController {
+    /// World position of each neighbour face seen on `faces` (from the face cameras).
+    pub(super) fn neighbour_anchors(&self, nav: &NavState, views: &[FaceView; 6], faces: &BTreeSet<Face>) -> BTreeMap<Face, Vector3<f64>> {
+        let half = self.params.geometry.flat_to_flat / 2.0;
+        faces
+            .iter()
+            .filter_map(|f| {
+                let o = views[f.index() as usize].observation.as_ref()?;
+                let (nx, ny) = f.normal();
+                Some((*f, nav.position + nav.attitude * (Vector3::new(nx, ny, 0.0) * half + o.offset)))
+            })
+            .collect()
+    }
+
     /// Slot target of a docked module: the slot turned with the structure (see `platform`).
     fn slot_hold(&self, nav: &NavState, d: &Directive, slot: hexa_core::Axial) -> Vector3<f64> {
         let yaw_error = nav.attitude.euler_angles().2 - d.frame.yaw;
@@ -80,7 +93,7 @@ impl DroneController {
         // Every face that saw a partner backs away with its bolt retracted, so a probe that
         // touches a cone on the way out does not latch.
         let near: BTreeSet<Face> = Face::ALL.into_iter().filter(|f| self.faces.partner(*f).is_some()).collect();
-        self.withdraw_from = Some((None, near));
+        self.withdraw_from = Some((BTreeMap::new(), near));
         self.set_stage(Stage::Withdraw);
         position(nav.position, d.frame.yaw, 0.0)
     }
@@ -156,7 +169,7 @@ impl DroneController {
                 path::staging(&d.frame, from, &occ, self.side_of(d, from), self.cfg.withdraw_distance) - d.frame.slot_world(from)
             });
             self.carrot = Some(Carrot::new(nav.position, vec![nav.position + away], 0.05));
-            self.withdraw_from = Some((self.neighbour_anchor(nav, views, &engaged), engaged));
+            self.withdraw_from = Some((self.neighbour_anchors(nav, views, &engaged), engaged));
             self.set_stage(Stage::Withdraw);
         }
         hold

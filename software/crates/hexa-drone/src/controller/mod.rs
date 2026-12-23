@@ -13,7 +13,7 @@ use hexa_hal::{FlightCommand, FlightProfile, ModuleHal, NavState};
 use nalgebra::{Vector2, Vector3};
 use serde::{Deserialize, Serialize};
 
-use crate::faces::{FaceView, Faces};
+use crate::faces::Faces;
 use crate::insertion::{Insertion, InsertionConfig};
 use crate::path::{self, Carrot};
 use crate::platform;
@@ -34,6 +34,9 @@ pub struct Directive {
     pub occupants: BTreeMap<Axial, ModuleId>,
 }
 
+/// Where each neighbour face was first seen while backing out, and the faces that must come clear.
+type Withdrawal = (BTreeMap<Face, Vector3<f64>>, BTreeSet<Face>);
+
 /// Face gap (m) beyond which a probe is out of its 20 mm cone and the module may fly sideways.
 const WITHDRAW_CLEAR: f64 = 0.03;
 /// Longest back-out before moving on regardless (a neighbour that cannot be seen any more).
@@ -46,7 +49,8 @@ pub struct DroneConfig {
     pub lane_offset: f64,
     pub staging_distance: f64,
     /// How far a released module backs out of its slot before it turns away (m): enough to pull
-    /// its probes clear (probe length / cos 30° plus margin), short enough to stay clear of an
+    /// its probes clear (probe length / cos 30°, the angle between the withdrawal bisector and
+    /// each probe axis of a two-face module, plus margin), short enough to stay clear of an
     /// abutment or of structure behind it.
     pub withdraw_distance: f64,
     pub transit_speed: f64,
@@ -120,10 +124,9 @@ pub struct DroneController {
     stage: Stage,
     phase: Phase,
     carrot: Option<Carrot>,
-    /// Backing out of a structure: where the neighbours' faces were when the module started
-    /// (mean, world frame; taken at the first sighting when unknown) and which faces must come
-    /// clear.
-    withdraw_from: Option<(Option<Vector3<f64>>, BTreeSet<Face>)>,
+    /// Backing out of a structure: which faces must come clear, and where each neighbour face
+    /// was (world frame) when it was first seen during the withdrawal.
+    withdraw_from: Option<Withdrawal>,
     stage_time: f64,
     /// Low-passed offset between where the neighbours say we are and the nominal slot.
     bias: Vector3<f64>,
@@ -278,20 +281,6 @@ impl DroneController {
         }
     }
 
-    /// Mean world position of the neighbour faces seen on `faces` (from the face cameras).
-    fn neighbour_anchor(&self, nav: &NavState, views: &[FaceView; 6], faces: &BTreeSet<Face>) -> Option<Vector3<f64>> {
-        let half = self.params.geometry.flat_to_flat / 2.0;
-        let seen: Vec<Vector3<f64>> = faces
-            .iter()
-            .filter_map(|f| {
-                let o = views[f.index() as usize].observation.as_ref()?;
-                let (nx, ny) = f.normal();
-                Some(nav.position + nav.attitude * (Vector3::new(nx, ny, 0.0) * half + o.offset))
-            })
-            .collect();
-        (!seen.is_empty()).then(|| seen.iter().sum::<Vector3<f64>>() / seen.len() as f64)
-    }
-
     fn after_withdraw(&mut self, nav: &NavState, d: &Directive) {
         self.withdraw_from = None;
         match self.goal {
@@ -326,11 +315,16 @@ impl DroneController {
         let nav = hal.nav();
         let raw = Face::ALL.map(|f| hal.dock(f));
         // With a slot in view, a face may only see the module that occupies the neighbouring
-        // slot; cameras also see modules further away through gaps in the structure.
+        // slot; cameras also see modules further away through gaps in the structure. A module
+        // backing out of its slot is still surrounded by that slot's neighbours.
+        let around = match (self.stage, self.task) {
+            (Stage::Releasing | Stage::Withdraw, Task::Recycle { from, .. }) => Some(from),
+            _ => self.goal,
+        };
         let relative: Vec<_> = hal
             .relative()
             .into_iter()
-            .filter(|o| match self.goal {
+            .filter(|o| match around {
                 Some(slot) => d.occupants.get(&slot.neighbor(o.face)).is_none_or(|m| *m == o.partner),
                 None => true,
             })
@@ -392,15 +386,21 @@ impl DroneController {
                 let carrot_done = self.carrot.as_ref().is_none_or(Carrot::finished);
                 let mut done = carrot_done && (nav.position - p).norm() < 0.08;
                 if self.stage == Stage::Withdraw
-                    && let Some((start, faces)) = self.withdraw_from.clone()
+                    && let Some((mut start, faces)) = self.withdraw_from.clone()
                 {
                     // Back out relative to the neighbours, which move with the structure, and
-                    // finish when every probe is out of its cone.
-                    if let Some(now) = self.neighbour_anchor(&nav, &views, &faces) {
-                        match start {
-                            Some(start) => p += now - start,
-                            None => self.withdraw_from = Some((Some(now), faces.clone())),
+                    // finish when every probe is out of its cone. Each face is compared with its
+                    // own first sighting, so a face dropping out of view does not move the mean.
+                    let now = self.neighbour_anchors(&nav, &views, &faces);
+                    let moved: Vec<Vector3<f64>> = now.iter().filter_map(|(f, n)| start.get(f).map(|s| n - s)).collect();
+                    if !moved.is_empty() {
+                        p += moved.iter().sum::<Vector3<f64>>() / moved.len() as f64;
+                    }
+                    if now.keys().any(|f| !start.contains_key(f)) {
+                        for (f, n) in now {
+                            start.entry(f).or_insert(n);
                         }
+                        self.withdraw_from = Some((start, faces.clone()));
                     }
                     let clear = faces.iter().all(|f| {
                         let s = &views[f.index() as usize].sensing;

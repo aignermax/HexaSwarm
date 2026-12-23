@@ -109,7 +109,8 @@ impl FlightController {
     /// offset from the module's slot, and a free module would fly that offset back into its
     /// neighbours.
     pub fn set_profile(&mut self, p: &FlightProfile) {
-        let leaving = *p == FlightProfile::FREE && self.vertical_gain_scale != FlightProfile::FREE.vertical_gain_scale;
+        let was_free = self.vertical_gain_scale == FlightProfile::FREE.vertical_gain_scale && self.effective_inertia == self.inertia;
+        let leaving = *p == FlightProfile::FREE && !was_free;
         if leaving {
             self.vel_int.x = 0.0;
             self.vel_int.y = 0.0;

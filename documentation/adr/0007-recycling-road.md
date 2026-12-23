@@ -43,7 +43,10 @@ S09:
 - **Seated whenever every target face bears load**, in any insertion phase.
 - **Movement authority.** The coordinator publishes the station up to which every cell is
   ready. A cell is ready when a module is present, no face is unloading, unlocking or
-  departing, and the module has enough load-bearing neighbours. The vehicle proceeds only while
+  departing, and the module has enough load-bearing neighbours. A module that has not been heard from counts
+  only by its heard neighbours' faces that report a load-bearing link to it. That covers a
+  radio loss (S14, S15), but not a module that dropped out: once that happens, those
+  neighbours' faces fault. The vehicle proceeds only while
   `front + v²/2a + margin` stays below that station, and only while the grant is fresh (1 s).
   How the message reaches the vehicle is not modelled yet; the runner reads it from telemetry.
 - **Deck offset.** Wheel positions, eligibility and the authority are shifted by the deck's

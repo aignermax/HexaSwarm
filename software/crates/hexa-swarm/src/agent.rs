@@ -308,7 +308,13 @@ impl SwarmAgent {
                     .iter()
                     .map(|w| self.cfg.layout.station_of(self.cfg.frame.world_to_local(w)))
                     .fold(f64::MIN, f64::max);
-                let granted = movement_authority(&self.cfg.layout, &graph, front, self.cfg.planner.min_wheel_links);
+                let silent: BTreeSet<ModuleId> = self
+                    .peers
+                    .iter()
+                    .filter(|(_, p)| now.saturating_sub(p.last_heard) > self.cfg.member_timeout)
+                    .map(|(id, _)| *id)
+                    .collect();
+                let granted = movement_authority(&self.cfg.layout, &graph, front, self.cfg.planner.min_wheel_links, &silent);
                 Some(authority_on_deck(&self.cfg.layout, granted, offset))
             }
             _ => None,

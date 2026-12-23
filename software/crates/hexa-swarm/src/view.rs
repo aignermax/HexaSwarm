@@ -69,11 +69,13 @@ pub fn releasing_neighbors(me: ModuleId, peers: &BTreeMap<ModuleId, Peer>) -> BT
         .iter()
         .filter(|(_, p)| p.heartbeat.task.is_departing())
         .filter(|(_, p)| {
-            // A module backing out of a failed docking wants no probe of ours to catch it,
-            // whatever state its own face reached.
+            // A module backing out of a failed docking wants no probe of ours to catch it on a
+            // face that has not latched. A failed module whose face is latched stays in the
+            // structure (a departure re-check failed) and keeps that link.
             let aborting = p.heartbeat.phase == Phase::Failed;
             p.heartbeat.faces.iter().any(|f| {
-                f.partner == Some(me) && (aborting || matches!(f.state, DockState::Unload | DockState::Unlock | DockState::Depart))
+                f.partner == Some(me)
+                    && (matches!(f.state, DockState::Unload | DockState::Unlock | DockState::Depart) || (aborting && !f.state.is_latched()))
             })
         })
         .map(|(id, _)| *id)
@@ -157,5 +159,13 @@ mod tests {
         assert!(releasing_neighbors(ModuleId(1), &recycling(Phase::Failed, DockState::Capture)).contains(&ModuleId(2)));
         assert!(releasing_neighbors(ModuleId(1), &recycling(Phase::InProgress, DockState::Capture)).is_empty());
         assert!(releasing_neighbors(ModuleId(1), &recycling(Phase::InProgress, DockState::Unlock)).contains(&ModuleId(2)));
+    }
+
+    #[test]
+    fn a_failed_module_still_latched_keeps_its_links() {
+        // Its departure re-check failed: the planner keeps it in the structure.
+        for state in [DockState::LoadBearing, DockState::Lock, DockState::Verify] {
+            assert!(releasing_neighbors(ModuleId(1), &recycling(Phase::Failed, state)).is_empty(), "{state:?}");
+        }
     }
 }

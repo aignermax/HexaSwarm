@@ -21,8 +21,8 @@ pub const SEAT_LATERAL: f64 = 0.002;
 pub const LATCH_TRAVEL_TIME: f64 = 0.15;
 /// Stiffness of the cone guidance relative to the locked stiffness.
 const CONE_RATIO: f64 = 0.15;
-/// Radial play of the seated probe in its bore (m), from the module drawing: an unlatched
-/// probe tilts this far over its length before it bears on the bore.
+/// Radial play of the seated probe in its bore (m), assumed (the fit of the CAD draft, not
+/// measured): an unlatched probe tilts this far over its length before it bears on the bore.
 pub const PROBE_FLOAT: f64 = 0.0003;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
