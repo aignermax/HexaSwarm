@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<!--
+  Messages PX4 uses that the common.xml bundled with pymavlink 2.4.50 lacks.
+  Typed from the upstream mavlink/mavlink common.xml definitions as remembered; *assumed*, not
+  checked against the upstream file in this repository. CRC_EXTRA does not depend on extension
+  fields, so SET_ATTITUDE_TARGET keeps CRC_EXTRA 49 from pymavlink's own common.xml.
+-->
+<mavlink>
+  <version>3</version>
+  <dialect>0</dialect>
+  <messages>
+    <message id="82" name="SET_ATTITUDE_TARGET">
+      <description>Sets a desired vehicle attitude.</description>
+      <field type="uint32_t" name="time_boot_ms" units="ms">Timestamp (time since system boot).</field>
+      <field type="uint8_t" name="target_system">System ID</field>
+      <field type="uint8_t" name="target_component">Component ID</field>
+      <field type="uint8_t" name="type_mask">Bitmap to indicate which dimensions should be ignored by the vehicle.</field>
+      <field type="float[4]" name="q">Attitude quaternion (w, x, y, z order, zero-rotation is 1, 0, 0, 0)</field>
+      <field type="float" name="body_roll_rate" units="rad/s">Body roll rate</field>
+      <field type="float" name="body_pitch_rate" units="rad/s">Body pitch rate</field>
+      <field type="float" name="body_yaw_rate" units="rad/s">Body yaw rate</field>
+      <field type="float" name="thrust">Collective thrust, normalized to 0 .. 1</field>
+      <extensions/>
+      <field type="float[3]" name="thrust_body">3D thrust setpoint in the body NED frame, normalized to -1 .. 1</field>
+    </message>
+    <message id="291" name="ESC_STATUS">
+      <description>ESC information for higher rate streaming.</description>
+      <field type="uint8_t" name="index">Index of the first ESC in this message.</field>
+      <field type="uint64_t" name="time_usec" units="us">Timestamp.</field>
+      <field type="int32_t[4]" name="rpm" units="rpm">Reported motor RPM from each ESC (negative for reverse rotation).</field>
+      <field type="float[4]" name="voltage" units="V">Voltage measured from each ESC.</field>
+      <field type="float[4]" name="current" units="A">Current measured from each ESC.</field>
+    </message>
+  </messages>
+</mavlink>

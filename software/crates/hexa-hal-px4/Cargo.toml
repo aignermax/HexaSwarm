@@ -1,0 +1,27 @@
+[package]
+name = "hexa-hal-px4"
+description = "HexaSwarm HAL adapter for PX4 over MAVLink v2: frame conversion, codec, offboard link state machine, ModuleHal implementation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["std"]
+# Real transports (UDP to PX4 SITL). The library core needs no OS calls.
+std = []
+
+[dependencies]
+hexa-core.workspace = true
+hexa-hal.workspace = true
+nalgebra.workspace = true
+
+[dev-dependencies]
+hexa-core = { workspace = true, features = ["fixtures"] }
+hexa-node.workspace = true
+hexa-swarm.workspace = true
+hexa-drone.workspace = true
+
+[[bin]]
+name = "px4-sitl-link"
+path = "src/bin/px4_sitl_link.rs"
+required-features = ["std"]
