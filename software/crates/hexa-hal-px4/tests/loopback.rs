@@ -260,5 +260,16 @@ mod nav_loss {
         // Past NAV_LOSS_LAND_S: the module asks PX4 to land.
         run(200, &mut hal, &mut px4, &mut sw);
         assert!(px4.command_ids().iter().filter(|c| **c == MAV_CMD_NAV_LAND).count() > lands_before, "lands after losing navigation");
+        assert_eq!(sw.telemetry().phase, hexa_core::formation::Phase::Failed, "committed to the landing");
+        // Navigation returns: the module keeps landing, and nothing asks PX4 to take off again.
+        let commands_before = px4.commands.len();
+        px4.nav_streaming = true;
+        run(400, &mut hal, &mut px4, &mut sw);
+        let relaunch = px4.commands[commands_before..]
+            .iter()
+            .filter(|(_, c)| c.command == MAV_CMD_DO_SET_MODE || (c.command == MAV_CMD_COMPONENT_ARM_DISARM && c.params[0] == 1.0))
+            .count();
+        assert_eq!(relaunch, 0, "no offboard or arm request after a nav-loss landing: {:?}", px4.command_ids());
+        assert!(!px4.offboard, "PX4 stays out of offboard");
     }
 }

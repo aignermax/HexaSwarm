@@ -3,14 +3,20 @@
 //!
 //! - It makes no new decision: no stage change and no latch command, so a docked module stays
 //!   latched and nothing is released on stale data.
-//! - It repeats the last flight command, so the flight controller keeps its setpoint.
-//! - It reports itself unhealthy, so the swarm stops assigning it tasks and does not count on it.
-//! - A free-flying module whose navigation stays invalid for `NAV_LOSS_LAND_S` lands slowly. A
-//!   docked one keeps holding: the structure carries it, and landing out of a deck would tear it.
+//! - It repeats the last flight command (position target, without velocity and acceleration
+//!   feed-forward), so the flight controller keeps its setpoint.
+//! - A free module reports itself unhealthy, so the swarm stops assigning it tasks. A docked one
+//!   (engaged on any face) does not: that would send it on an exchange after a short glitch.
+//! - A free-flying module whose navigation stays invalid for `NAV_LOSS_LAND_S` lands slowly and
+//!   stays committed to that landing (stage Descend, phase Failed) when navigation returns. A
+//!   docked one keeps holding: the structure carries it, and landing out of a deck would tear
+//!   it. PX4's own position-loss failsafe may still act, depending on its configuration.
 //!
 //! The thresholds are *assumed*; on PX4 the flight controller's own failsafes act as well.
 
+use hexa_core::formation::Phase;
 use hexa_hal::{FlightCommand, ModuleHal};
+use nalgebra::Vector3;
 
 use super::{Directive, DroneController, DroneReport, Stage};
 
@@ -39,13 +45,25 @@ impl DroneController {
         }
         self.nav_guard.invalid_for += dt;
         let airborne = !matches!(self.stage, Stage::Landed);
-        let docked = self.faces.any_latched();
-        let cmd = match self.nav_guard.last_cmd {
-            _ if airborne && !docked && self.nav_guard.invalid_for > NAV_LOSS_LAND_S => {
-                FlightCommand::Land { descent_rate: NAV_LOSS_DESCENT }
+        // Mechanically mated on any face (Capture, latched, Unload, Fault...): hold, never land.
+        let engaged = self.faces.any_engaged();
+        let cmd = if airborne && !engaged && self.nav_guard.invalid_for > NAV_LOSS_LAND_S {
+            // Commit to the landing: once navigation returns, Descend goes on landing instead of
+            // resuming the old task (which would ask PX4 to take off again).
+            if self.stage != Stage::Descend {
+                self.phase = Phase::Failed;
+                self.set_stage(Stage::Descend);
             }
-            Some(c) => c,
-            None => FlightCommand::Disarm,
+            FlightCommand::Land { descent_rate: NAV_LOSS_DESCENT }
+        } else {
+            match self.nav_guard.last_cmd {
+                // Hold the last target; stale velocity and acceleration feed-forward is dropped.
+                Some(FlightCommand::Position { position, yaw, thrust_ff, .. }) => {
+                    FlightCommand::Position { position, velocity: Vector3::zeros(), accel: Vector3::zeros(), yaw, thrust_ff }
+                }
+                Some(c) => c,
+                None => FlightCommand::Disarm,
+            }
         };
         hal.command_flight(cmd);
         let battery = hal.battery();
@@ -61,7 +79,14 @@ impl DroneController {
             velocity: nav.velocity,
             yaw: 0.0,
         });
-        r.healthy = false;
+        // A free module that cannot see is out of the swarm's plans. A docked one is not: an
+        // unhealthy report would make the planner send it on an exchange as soon as it can see
+        // again (and free its slot for a spare), for what may be a short estimator glitch.
+        if !engaged {
+            r.healthy = false;
+        }
+        r.stage = self.stage;
+        r.phase = self.phase;
         r.energy = battery.energy_fraction;
         r
     }
