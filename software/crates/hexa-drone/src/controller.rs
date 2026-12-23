@@ -9,12 +9,13 @@ use hexa_core::graph::FaceReport;
 use hexa_core::params::ModuleParams;
 use hexa_core::road::RoadFrame;
 use hexa_core::{Axial, Face, ModuleId};
-use hexa_hal::{FlightCommand, ModuleHal, NavState};
+use hexa_hal::{FlightCommand, FlightProfile, ModuleHal, NavState};
 use nalgebra::{Vector2, Vector3};
 use serde::{Deserialize, Serialize};
 
 use crate::faces::Faces;
 use crate::insertion::{Insertion, InsertionConfig, Outcome, Pocket};
+use crate::platform;
 use crate::path::{self, Carrot};
 
 /// What the swarm layer wants from this module (mapped from `hexa-swarm` by the composition root).
@@ -98,6 +99,8 @@ pub struct DroneReport {
 pub struct DroneController {
     cfg: DroneConfig,
     params: ModuleParams,
+    /// Attitude-loop schedule last sent to the flight controller.
+    profile: Option<FlightProfile>,
     faces: Faces,
     task: Task,
     stage: Stage,
@@ -122,6 +125,7 @@ impl DroneController {
             cfg,
             faces: Faces::new(limits, gap),
             params,
+            profile: None,
             task: initial,
             stage: Stage::Landed,
             phase: Phase::InProgress,
@@ -377,12 +381,17 @@ impl DroneController {
                 let slot = self.goal.expect("docked has a goal");
                 // The structure is anchored by every module holding its absolute slot; following
                 // the neighbours here would be circular and let the platform drift.
-                self.bias *= 1.0 - (dt / 3.0).min(1.0);
+                let relax = 1.0 - (dt / 3.0).min(1.0);
+                self.bias *= relax;
+                // Heading: the road's. The yaw torques of all modules turn the structure back.
+                self.yaw_ref = d.frame.yaw + wrap_angle(self.yaw_ref - d.frame.yaw) * relax;
                 engage.extend(visible.iter().copied().filter(|f| !release.contains(f)));
                 if matches!(self.task, Task::Join { .. } | Task::Recycle { .. }) {
                     self.phase = Phase::Complete;
                 }
-                hold(self.slot_target(d, slot), Vector3::zeros(), d.load_ff)
+                let yaw_error = nav.attitude.euler_angles().2 - d.frame.yaw;
+                let target = platform::rigid_slot_target(&d.frame, slot, &d.occupied, yaw_error) + self.bias;
+                FlightCommand::Position { position: target, velocity: Vector3::zeros(), accel: Vector3::zeros(), yaw: self.yaw_ref, thrust_ff: d.load_ff }
             }
             Stage::Releasing => {
                 let hold_here = hold(nav.position, Vector3::zeros(), 0.0);
@@ -424,6 +433,14 @@ impl DroneController {
         for f in Face::ALL {
             hal.command_latch(f, latches[f.index() as usize]);
         }
+        let profile = match self.stage {
+            Stage::Docked | Stage::Releasing => platform::docked_profile(self.params.mass, self.params.inertia[(2, 2)], &d.occupied, d.frame.pitch),
+            _ => FlightProfile::FREE,
+        };
+        if self.profile != Some(profile) {
+            hal.set_flight_profile(profile);
+            self.profile = Some(profile);
+        }
         hal.command_flight(cmd);
 
         let mut rotor_faults = 0u8;
@@ -445,4 +462,8 @@ impl DroneController {
             yaw: nav.attitude.euler_angles().2,
         }
     }
+}
+
+fn wrap_angle(a: f64) -> f64 {
+    (a + std::f64::consts::PI).rem_euclid(2.0 * std::f64::consts::PI) - std::f64::consts::PI
 }

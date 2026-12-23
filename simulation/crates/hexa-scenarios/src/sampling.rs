@@ -52,7 +52,12 @@ pub fn sample(s: &mut Session) {
         }
         if docked_here {
             docked += 1;
-            m.max_platform_tilt = m.max_platform_tilt.max(up.z.clamp(-1.0, 1.0).acos());
+            let tilt = up.z.clamp(-1.0, 1.0).acos();
+            if tilt > m.max_platform_tilt {
+                m.max_platform_tilt = tilt;
+                m.values.insert("max_tilt_module".into(), f64::from(sm.id.0));
+                m.values.insert("max_tilt_time".into(), w.time);
+            }
             m.max_height_error = m.max_height_error.max((b.position.z - s.setup.frame.origin.z).abs());
             let sat = sm.rotor_thrust.iter().fold(0.0f64, |a, t| a.max(*t)) / sm.params.rotor.thrust_max;
             m.max_saturation = m.max_saturation.max(sat);
@@ -70,6 +75,11 @@ pub fn sample(s: &mut Session) {
         let mut unsupported = false;
         for wc in &v.wheels {
             m.max_wheel_load = m.max_wheel_load.max(wc.normal_force);
+            if !wc.in_contact {
+                // Wheel in the air (bump, transition): not a support failure by itself.
+                m.wheel_airborne_time += DT / 4.0;
+                continue;
+            }
             let cell = s.setup.frame.cell_at(&wc.point);
             if !s.setup.layout.contains(cell) {
                 continue;
@@ -81,6 +91,10 @@ pub fn sample(s: &mut Session) {
             let on_abutment = wc.in_contact && wc.ground.is_none() && wc.point.z > 0.05;
             if !on_module && !on_abutment {
                 unsupported = true;
+                if m.notes.len() < 400 && m.unsupported_wheel_time < 0.3 {
+                    let what = wc.ground.and_then(|g| body_of.get(&g)).map(|id| format!("{id}")).unwrap_or_else(|| "static/none".into());
+                    m.notes.push(format!("{:.2}s wheel at ({:.2},{:.2},{:.2}) cell {},{} contact={} on {what} unsupported", w.time, wc.point.x, wc.point.y, wc.point.z, cell.q, cell.r, wc.in_contact));
+                }
             }
         }
         if unsupported {

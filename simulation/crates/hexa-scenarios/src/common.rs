@@ -72,17 +72,49 @@ pub fn with_platform(mut s: Setup, cells: &[Axial], spares: usize, energy: f64) 
     s
 }
 
-/// Abutment at the start of the road whose top is level with the deck, and the vehicle on it.
+/// Abutment at the start of the road, its top level with the deck, with the vehicle on it.
+/// The two lattice rows are offset by half a pitch, so the abutment is stepped: each half ends
+/// one dock gap before the first module of its row.
 pub fn with_vehicle(mut s: Setup, p: &Parameters) -> Setup {
-    let deck = ROAD_ALTITUDE + p.module.geometry.body_height / 2.0;
-    let half = Vector3::new(0.6, 0.35, deck / 2.0);
-    let (y0, _) = s.layout.point_at(0.0);
-    let start_x = -p.module.geometry.flat_to_flat / 2.0 - p.module.geometry.dock_gap - half.x - 0.004;
-    s.statics.push((Vector3::new(start_x, y0.y, deck / 2.0), half));
+    let g = &p.module.geometry;
+    let deck = ROAD_ALTITUDE + g.body_height / 2.0;
+    let (c, _) = s.layout.point_at(0.0);
+    let pitch = g.pitch();
+    let back = -1.4;
+    // Row r = 0 starts at x = 0, row r = 1 at x = pitch / 2. The step sits just above the top
+    // vertex of the first row-0 module so it never overlaps that module's slanted edges.
+    let step_y = g.flat_to_flat / 3f64.sqrt() + g.dock_gap;
+    for (y0, y1, first_x) in [(c.y - 0.45, step_y, 0.0), (step_y, c.y + 0.45, pitch / 2.0)] {
+        let end = first_x - g.flat_to_flat / 2.0 - g.dock_gap;
+        let half = Vector3::new((end - back) / 2.0, (y1 - y0) / 2.0, deck / 2.0);
+        s.statics.push((Vector3::new((end + back) / 2.0, (y0 + y1) / 2.0, deck / 2.0), half));
+    }
     let vp = VehicleSimParams::rc_car(p.vehicle);
-    let cg = Vector3::new(start_x - 0.05, y0.y, SimVehicle::spawn_height(&vp, deck));
+    let cg = Vector3::new(-0.6, c.y, SimVehicle::spawn_height(&vp, deck));
     s.vehicle = Some((vp, cg, 0.0));
     s
+}
+
+/// Vehicle must have crossed onto the road and every wheel always stood on a load-bearing module
+/// or the abutment.
+pub fn wheels_supported() -> Criterion {
+    crit("wheels always on load-bearing modules", "REQ-SYS-002, REQ-SAFE-002", |m| {
+        (m.unsupported_wheel_time < 0.05, format!("{:.2} s unsupported", m.unsupported_wheel_time))
+    })
+}
+
+pub fn vehicle_travelled(min: f64) -> Criterion {
+    crit("vehicle travelled along the road", "REQ-SYS-001", move |m| {
+        let d = m.vehicle_end_x - m.vehicle_start_x;
+        (d >= min, format!("{d:.2} m (needed {min:.2} m)"))
+    })
+}
+
+pub fn vehicle_not_fallen() -> Criterion {
+    crit("vehicle never dropped below the deck", "REQ-SAFE-002", |m| {
+        let deck = ROAD_ALTITUDE;
+        (m.vehicle_min_z > deck, format!("min CG height {:.3} m", m.vehicle_min_z))
+    })
 }
 
 pub fn crit(name: &str, req: &str, f: impl Fn(&Metrics) -> (bool, String) + 'static) -> Criterion {

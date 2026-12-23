@@ -101,6 +101,20 @@ pub enum FlightCommand {
     Land { descent_rate: f64 },
 }
 
+/// Plant the flight controller's attitude loops are tuned for. On PX4 this maps to a parameter
+/// set (MC_ROLLRATE_*, MC_PITCHRATE_*, MC_YAWRATE_* and MC_YAW_P scaled by `inertia_scale`),
+/// written over MAVLink PARAM_SET when the module docks or undocks.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FlightProfile {
+    /// Effective inertia about body x, y, z as a multiple of the free module's inertia: the
+    /// module's share of the structure it is docked in.
+    pub inertia_scale: Vector3<f64>,
+}
+
+impl FlightProfile {
+    pub const FREE: Self = Self { inertia_scale: Vector3::new(1.0, 1.0, 1.0) };
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PowerMode {
     Normal,
@@ -121,6 +135,7 @@ pub trait ModuleHal {
     fn command_flight(&mut self, cmd: FlightCommand);
     fn command_latch(&mut self, face: Face, cmd: LatchCommand);
     fn set_power_mode(&mut self, mode: PowerMode);
+    fn set_flight_profile(&mut self, profile: FlightProfile);
 
     /// Broadcast one frame on the swarm radio. Best effort: frames may be lost or delayed.
     fn send(&mut self, frame: &[u8]);

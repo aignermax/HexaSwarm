@@ -26,6 +26,8 @@ pub enum DriverMode {
     Manual(DriverInput),
     /// Follow the road centreline at a target speed (m/s).
     Cruise(f64),
+    /// Cruise, then brake to a stop at a road station (m).
+    CruiseTo { speed: f64, station: f64 },
     /// Brake to standstill.
     Stop,
 }

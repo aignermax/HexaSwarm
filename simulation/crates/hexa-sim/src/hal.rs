@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 use hexa_core::docking::LatchCommand;
 use hexa_core::{Face, ModuleId};
 use hexa_hal::{
-    BatteryTelemetry, DockFaceRaw, FlightCommand, ImuSample, Micros, ModuleHal, MotorTelemetry, NavState, PowerMode,
+    BatteryTelemetry, DockFaceRaw, FlightCommand, FlightProfile, ImuSample, Micros, ModuleHal, MotorTelemetry, NavState, PowerMode,
     RelativeObservation,
 };
 
@@ -26,6 +26,7 @@ pub struct SimHal {
     pub flight: Option<FlightCommand>,
     pub latches: [Option<LatchCommand>; 6],
     pub power: Option<PowerMode>,
+    pub profile: Option<FlightProfile>,
     pub outbox: Vec<Vec<u8>>,
 }
 
@@ -62,6 +63,9 @@ impl ModuleHal for SimHal {
     }
     fn set_power_mode(&mut self, mode: PowerMode) {
         self.power = Some(mode);
+    }
+    fn set_flight_profile(&mut self, profile: FlightProfile) {
+        self.profile = Some(profile);
     }
     fn send(&mut self, frame: &[u8]) {
         self.outbox.push(frame.to_vec());

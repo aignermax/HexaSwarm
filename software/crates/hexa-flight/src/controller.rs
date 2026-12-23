@@ -51,6 +51,8 @@ pub struct FlightController {
     mass: f64,
     gravity: f64,
     inertia: Matrix3<f64>,
+    /// Inertia the attitude loops act on: the module's own, or its share of a docked structure.
+    effective_inertia: Matrix3<f64>,
     allocator: Allocator,
     vel_int: Vector3<f64>,
     rate_int: Vector3<f64>,
@@ -72,6 +74,7 @@ impl FlightController {
             mass: p.mass,
             gravity: p.gravity,
             inertia: p.inertia,
+            effective_inertia: p.inertia,
             allocator: Allocator::new(p),
             vel_int: Vector3::zeros(),
             rate_int: Vector3::zeros(),
@@ -82,6 +85,11 @@ impl FlightController {
 
     pub fn set_failed_rotors(&mut self, failed: [bool; 6]) {
         self.allocator.set_failed(failed);
+    }
+
+    /// Schedules the attitude loops for a plant `scale` times the module's own inertia.
+    pub fn set_inertia_scale(&mut self, scale: Vector3<f64>) {
+        self.effective_inertia = Matrix3::from_diagonal(&scale) * self.inertia;
     }
 
     pub fn reset(&mut self) {
@@ -164,7 +172,7 @@ impl FlightController {
         self.prev_rate_err = rate_err;
         let alpha = g.rate_p.component_mul(&rate_err) + self.rate_int + g.rate_d.component_mul(&d);
         let w = nav.angular_rate;
-        let torque = self.inertia * alpha + w.cross(&(self.inertia * w));
+        let torque = self.effective_inertia * alpha + w.cross(&(self.inertia * w));
 
         let allocation = self.allocator.allocate(Vector4::new(collective, torque.x, torque.y, torque.z));
         FlightOutput { allocation, attitude_setpoint: att_sp, collective }

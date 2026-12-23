@@ -7,5 +7,6 @@ pub mod controller;
 pub mod faces;
 pub mod insertion;
 pub mod path;
+pub mod platform;
 
 pub use controller::{Directive, DroneConfig, DroneController, DroneReport, Stage};

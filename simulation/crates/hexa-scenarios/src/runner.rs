@@ -204,7 +204,12 @@ impl Session {
         let input = match (&self.driver, emergency) {
             (_, true) | (DriverMode::Stop, _) => DriverInput { throttle: 0.0, brake: 1.0, steer: 0.0 },
             (DriverMode::Manual(i), _) => *i,
-            (DriverMode::Cruise(speed), _) => self.cruise.control(
+            (DriverMode::CruiseTo { station, .. }, _)
+                if self.setup.layout.station_of(self.setup.frame.world_to_local(&state.position)) >= *station =>
+            {
+                DriverInput { throttle: 0.0, brake: 1.0, steer: 0.0 }
+            }
+            (DriverMode::Cruise(speed) | DriverMode::CruiseTo { speed, .. }, _) => self.cruise.control(
                 &state,
                 &self.setup.layout,
                 &self.setup.frame,

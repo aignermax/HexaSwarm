@@ -67,6 +67,7 @@ impl SimWorld {
             flight: None,
             latches: [None; 6],
             power: None,
+            profile: None,
             outbox: Vec::new(),
         })
     }
@@ -85,6 +86,9 @@ impl SimWorld {
         }
         if let Some(p) = hal.power {
             m.power_mode = p;
+        }
+        if let Some(p) = hal.profile {
+            m.fc.set_inertia_scale(p.inertia_scale);
         }
         if !m.radio_alive {
             return;

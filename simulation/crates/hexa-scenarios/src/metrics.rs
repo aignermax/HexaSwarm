@@ -38,6 +38,8 @@ pub struct Metrics {
     pub vehicle_min_z: f64,
     /// Seconds during which a wheel stood on something other than a load-bearing module while on the road.
     pub unsupported_wheel_time: f64,
+    /// Wheel-seconds with a wheel off the ground (summed over wheels / 4).
+    pub wheel_airborne_time: f64,
     pub max_wheel_load: f64,
     pub max_saturation: f64,
     pub network_loss_rate: f64,

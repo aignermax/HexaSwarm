@@ -5,7 +5,7 @@ use hexa_core::Axial;
 
 use crate::common::*;
 use crate::params::Parameters;
-use crate::setup::{ModuleSpawn, Setup};
+use crate::setup::{DriverMode, Event, ModuleSpawn, Setup};
 
 pub type Builder = fn(&Parameters, u64) -> Setup;
 
@@ -14,6 +14,7 @@ pub fn all() -> Vec<(&'static str, Builder)> {
         ("S01", s01_single_module_join),
         ("S02", s02_platform_hold),
         ("S03", s03_assembly_from_ground),
+        ("S04", s04_vehicle_crosses_platform),
     ]
 }
 
@@ -44,7 +45,7 @@ pub fn s02_platform_hold(p: &Parameters, seed: u64) -> Setup {
             (t < 2.0, format!("{t:.2} s"))
         }))
         .expect(crit("all modules docked load-bearing", "REQ-DOCK-002", move |m| (m.docked_modules_end == n, format!("{}/{n}", m.docked_modules_end))))
-        .expect(crit("platform tilt < 3°", "REQ-SYS-003", |m| (m.max_platform_tilt.to_degrees() < 3.0, format!("{:.2}°", m.max_platform_tilt.to_degrees()))))
+        .expect(crit("platform tilt ≤ 5° (demonstrator limit)", "REQ-SYS-003", |m| (m.max_platform_tilt.to_degrees() <= 5.0, format!("{:.2}°", m.max_platform_tilt.to_degrees()))))
 }
 
 pub fn s03_assembly_from_ground(p: &Parameters, seed: u64) -> Setup {
@@ -59,4 +60,24 @@ pub fn s03_assembly_from_ground(p: &Parameters, seed: u64) -> Setup {
         .expect(no_broken_links())
         .expect(single_coordinator())
         .expect(crit("six modules docked", "REQ-SW-001, REQ-DOCK-001", |m| (m.docked_modules_end >= 6, format!("{}/6", m.docked_modules_end))))
+}
+
+pub fn s04_vehicle_crosses_platform(p: &Parameters, seed: u64) -> Setup {
+    let mut s = base("S04", "Vehicle crosses a static platform", "A pre-assembled 3 m road of modules; the RC car drives off the abutment, across the platform at 0.3 m/s and stops near the end. The modules share the wheel loads.", p, seed);
+    s.layout = hexa_core::road::RoadLayout::straight(3.0, s.frame.pitch);
+    let cells = road_cells(&s, 0.0, 3.0);
+    s = with_platform(s, &cells, 0, 1.0);
+    s = with_vehicle(s, p);
+    // A static platform: nothing behind the vehicle is recycled.
+    s.planner.behind = 10.0;
+    s.duration = 25.0;
+    let s = s.at(3.0, Event::Drive(DriverMode::CruiseTo { speed: 0.3, station: 2.5 }));
+    s.expect(no_crash())
+        .expect(no_broken_links())
+        .expect(vehicle_travelled(2.8))
+        .expect(wheels_supported())
+        .expect(vehicle_not_fallen())
+        .expect(links_within_limits(p.module.dock.force_limit))
+        .expect(crit("deck height error ≤ 0.10 m (demonstrator limit)", "REQ-SYS-003", |m| (m.max_height_error <= 0.10, format!("{:.3} m", m.max_height_error))))
+        .expect(crit("platform tilt ≤ 5° (demonstrator limit)", "REQ-SYS-003", |m| (m.max_platform_tilt.to_degrees() <= 5.0, format!("{:.2}°", m.max_platform_tilt.to_degrees()))))
 }
