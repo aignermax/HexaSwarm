@@ -178,8 +178,16 @@ fn a_low_module_in_the_road_waits_for_a_spare_before_it_leaves() {
     modules.get_mut(&ModuleId(1)).unwrap().energy = 0.1;
     let plan = run(&g, &layout, &modules, None);
     assert_eq!(plan.tasks[&ModuleId(1)], Task::Hold { slot: Axial::new(1, 0) }, "{:?}", plan.notes);
-    // With a charged spare on its pad the exchange goes ahead.
-    modules.insert(ModuleId(9), status(Task::Standby));
+    // The window has open slots: a single spare fills a hole, it does not cover the exchange.
+    let holes = plan.desired.len() - 3;
+    assert!(holes > 0);
+    modules.insert(ModuleId(100), status(Task::Standby));
+    let plan = run(&g, &layout, &modules, None);
+    assert_eq!(plan.tasks[&ModuleId(1)], Task::Hold { slot: Axial::new(1, 0) }, "{:?}", plan.notes);
+    // With one spare more than there are holes the exchange goes ahead.
+    for k in 0..holes {
+        modules.insert(ModuleId(101 + k as u16), status(Task::Standby));
+    }
     let plan = run(&g, &layout, &modules, None);
     assert_eq!(plan.tasks[&ModuleId(1)], Task::Exchange { from: Axial::new(1, 0) }, "{:?}", plan.notes);
 }

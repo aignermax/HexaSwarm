@@ -189,10 +189,6 @@ impl DroneController {
         self.started = true;
     }
 
-    fn touched_down(&self, nav: &NavState) -> bool {
-        nav.position.z < self.params.geometry.body_height / 2.0 + 0.06 && nav.velocity.norm() < 0.25
-    }
-
     fn set_stage(&mut self, s: Stage) {
         self.stage = s;
         self.stage_time = 0.0;

@@ -38,15 +38,16 @@ impl Face {
         f64::from(self.0) * std::f64::consts::FRAC_PI_3
     }
 
-    /// Outward unit normal in the module plane.
-    /// Can a module whose probes sit in `faces` back out in the plane? Fixed probes only slide
-    /// out along their own axes, so a direction must pull away from every one of them: the
-    /// faces must lie within an open half-plane, i.e. within three adjacent faces. Partners on
-    /// opposite faces trap the module.
+    /// Can a module with neighbours on `faces` back out in the plane? A fixed probe comes out of
+    /// its receptacle along any direction with a positive component along its axis (the cone
+    /// gives way), so one direction must pull away from every face: the faces must lie within an
+    /// open half-plane, i.e. within three adjacent faces. Neighbours on opposite faces trap the
+    /// module. Static obstacles (abutments) are not considered here.
     pub fn can_back_out_of(faces: &std::collections::BTreeSet<Face>) -> bool {
         faces.is_empty() || (0..6u8).any(|k| faces.iter().all(|f| (f.0 + 6 - k) % 6 <= 2))
     }
 
+    /// Outward unit normal in the module plane.
     pub fn normal(self) -> (f64, f64) {
         let a = self.normal_angle();
         (a.cos(), a.sin())

@@ -95,6 +95,9 @@ pub fn sample(s: &mut Session) {
         *v = v.max(sink);
         let v = m.values.entry("emergency_max_stray".into()).or_insert(0.0);
         *v = v.max(strayed);
+        if let Some(state) = w.vehicle_state() {
+            m.values.entry("emergency_vehicle_speed".into()).or_insert(state.speed.abs());
+        }
         if let Some(state) = w.vehicle_state()
             && state.speed.abs() < 0.02
             && !m.values.contains_key("emergency_vehicle_stopped_after")
@@ -111,6 +114,8 @@ pub fn sample(s: &mut Session) {
         m.vehicle_end_x = state.position.x;
         let station = s.setup.layout.station_of(s.setup.frame.world_to_local(&state.position));
         m.values.insert("vehicle_end_station".into(), station);
+        // Station at the start of every whole second, for criteria on intermediate stops.
+        m.values.entry(format!("vehicle_station_t{}", w.time.floor() as i64)).or_insert(station);
         m.vehicle_max_speed = m.vehicle_max_speed.max(state.speed.abs());
         m.vehicle_min_z = m.vehicle_min_z.min(state.position.z);
         let mut unsupported = false;

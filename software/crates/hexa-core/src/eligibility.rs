@@ -32,7 +32,7 @@ pub enum Ineligible {
     /// The vehicle has been seen but its state is no longer current: where the wheels are is
     /// unknown, so nothing may leave.
     VehicleStateStale,
-    /// Docked on opposite faces: with fixed probes no direction pulls every probe out.
+    /// Neighbours on opposite faces: with fixed probes no direction pulls every probe out.
     Trapped,
 }
 
@@ -84,9 +84,10 @@ pub fn check_departure(m: ModuleId, ctx: &DepartureContext) -> Result<(), Inelig
     {
         return Err(Ineligible::WouldSplitStructure);
     }
-    let engaged: BTreeSet<Face> =
-        Face::ALL.into_iter().filter(|f| g.face(m, *f).is_some_and(|r| r.partner.is_some() && r.state.is_engaged())).collect();
-    if !Face::can_back_out_of(&engaged) {
+    // Geometry, not latch state: a fixed probe pins the module to any neighbour whose
+    // receptacle it sits in, latched or not.
+    let neighbours: BTreeSet<Face> = Face::ALL.into_iter().filter(|f| g.module_at(slot.neighbor(*f)).is_some()).collect();
+    if !Face::can_back_out_of(&neighbours) {
         return Err(Ineligible::Trapped);
     }
 

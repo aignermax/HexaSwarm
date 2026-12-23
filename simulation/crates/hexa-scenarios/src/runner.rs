@@ -281,6 +281,9 @@ impl Session {
                     self.world.inject(Fault::DockFailure { module: victim, face });
                 }
                 let opened = self.world.links.iter().filter(|l| l.broken).count() - before;
+                if opened == 0 {
+                    self.metrics.notes.push(format!("t={t:.3} {victim} has no latched joint: fault not injected"));
+                }
                 self.metrics.values.insert("fault_joints_opened".into(), opened as f64);
                 return;
             }

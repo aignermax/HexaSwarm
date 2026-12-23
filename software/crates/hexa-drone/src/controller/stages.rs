@@ -28,15 +28,24 @@ fn position(target: Vector3<f64>, yaw: f64, thrust_ff: f64) -> FlightCommand {
 }
 
 impl DroneController {
+    /// On the ground. A module still latched into a structure must be all the way down before
+    /// it lets go of its thrust, or its neighbours drop the last few centimetres with it.
+    pub(super) fn touched_down(&self, nav: &NavState) -> bool {
+        let margin = if self.faces.any_latched() { 0.01 } else { 0.06 };
+        nav.position.z < self.params.geometry.body_height / 2.0 + margin && nav.velocity.norm() < 0.25
+    }
+
     /// Emergency landing. Docked, the structure descends as one, each module keeping its share
     /// of the load (REQ-SYS-006): a plain land command would drop the load feed-forward and let
     /// the loaded modules sink faster than the rest. The last `EMERGENCY_FLARE_HEIGHT` is flown
-    /// slowly, so modules touching down first do not jerk the rest of the structure.
+    /// slowly, so modules touching down first do not jerk the rest of the structure. A free
+    /// module that still carries load (a wheel on a module cut out of the structure) descends
+    /// the same way; an unloaded free one simply lands.
     pub(super) fn emergency_descent(&mut self, nav: &NavState, d: &Directive, dt: f64) -> FlightCommand {
         if self.touched_down(nav) {
             self.set_stage(Stage::Landed);
         }
-        if !self.faces.any_latched() {
+        if !self.faces.any_latched() && d.load_ff <= 0.0 {
             return FlightCommand::Land { descent_rate: EMERGENCY_DESCENT };
         }
         let ground = self.params.geometry.body_height / 2.0;

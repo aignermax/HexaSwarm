@@ -107,6 +107,7 @@ pub fn s17_dock_failure_under_load(p: &Parameters, seed: u64) -> Setup {
 /// the wheel stands on a module cut out of the structure. The swarm declares an emergency: the
 /// vehicle brakes and the whole platform descends together, no module flies off.
 pub fn s20_controlled_emergency(p: &Parameters, seed: u64) -> Setup {
+    const FAULT_AT: f64 = 8.0;
     let mut s = crossing(
         "S20",
         "Controlled emergency descent",
@@ -116,11 +117,11 @@ pub fn s20_controlled_emergency(p: &Parameters, seed: u64) -> Setup {
         3.0,
         0.3,
     )
-    .at(8.0, Event::UnderFrontWheel(WheelFault::AllDocks));
+    .at(FAULT_AT, Event::UnderFrontWheel(WheelFault::AllDocks));
     s.duration = 20.0;
     s.expect(fault_hit_loaded_module())
         .expect(crit("emergency declared within 1 s of the fault", "REQ-SYS-006", |m| match m.emergency_time {
-            Some(t) => (t - 8.0 <= 1.0 && t >= 8.0, format!("after {:.2} s", t - 8.0)),
+            Some(t) => (t - FAULT_AT <= 1.0 && t >= FAULT_AT, format!("after {:.2} s", t - FAULT_AT)),
             None => (false, "no emergency".into()),
         }))
         .expect(crit("modules descend at no more than 1.0 m/s", "REQ-SYS-006", |m| {
@@ -128,8 +129,8 @@ pub fn s20_controlled_emergency(p: &Parameters, seed: u64) -> Setup {
             (v <= 1.0, format!("max sink rate {v:.2} m/s"))
         }))
         .expect(crit("vehicle brakes to a stop within 2 s", "REQ-SYS-006", |m| {
-            let t = m.value("emergency_vehicle_stopped_after");
-            (t <= 2.0, format!("stopped after {t:.2} s"))
+            let (t, v) = (m.value("emergency_vehicle_stopped_after"), m.value("emergency_vehicle_speed"));
+            (t <= 2.0 && v > 0.1, format!("moving at {v:.2} m/s, stopped after {t:.2} s"))
         }))
         .expect(crit("no module leaves the platform (≤ 0.3 m horizontal)", "REQ-SYS-006", |m| {
             let d = m.value("emergency_max_stray");
