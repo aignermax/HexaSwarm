@@ -7,7 +7,7 @@
 //! |---|---|---|
 //! | `hexa-sim::SimHal` | SIL, browser app | physics simulation with sensor noise, latency, quantisation |
 //! | `hexa-node` lock-step UDP client | SIL with one OS process per module, HIL | simulation server over UDP |
-//! | `hexa-hal-px4` (planned target build) | Raspberry Pi CM5 on the module | PX4 over MAVLink, GPIO/I²C dock sensors, mesh radio |
+//! | `hexa-hal-px4::Px4Hal` | Raspberry Pi CM5 on the module | PX4 over MAVLink v2 (offboard setpoints, telemetry, PARAM_SET); dock sensors, relative sensing and mesh radio through port traits. Tested against pymavlink vectors and a fake PX4 only, never against PX4 |
 //!
 //! Conventions: world frame ENU (x east, y north, z up), body frame FLU with the axes of
 //! `engineering/cad` (z up, face 0 normal along +x). SI units. Time in microseconds since boot.
@@ -101,15 +101,15 @@ pub enum FlightCommand {
     Land { descent_rate: f64 },
 }
 
-/// Plant the flight controller's attitude loops are tuned for. On PX4 this maps to a parameter
-/// set (MC_ROLLRATE_*, MC_PITCHRATE_*, MC_YAWRATE_* and MC_YAW_P scaled by `inertia_scale`),
-/// written over MAVLink PARAM_SET when the module docks or undocks.
+/// Plant the flight controller's attitude loops are tuned for. On PX4 (`hexa-hal-px4`) this maps to a parameter
+/// set (the rate-loop gains MC_ROLLRATE_K, MC_PITCHRATE_K, MC_YAWRATE_K scaled by `inertia_scale`;
+/// names *assumed*), written over MAVLink PARAM_SET when the module docks or undocks.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FlightProfile {
     /// Effective inertia about body x, y, z as a multiple of the free module's inertia: the
     /// module's share of the structure it is docked in.
     pub inertia_scale: Vector3<f64>,
-    /// Multiple of the free module's vertical position and velocity gains (MPC_Z_P, MPC_Z_VEL_P
+    /// Multiple of the free module's vertical position and velocity gains (MPC_Z_P, MPC_Z_VEL_P_ACC
     /// on PX4). A docked deck turns every height error into a tilt, and a tilt of a rigid deck
     /// is a sideways acceleration of the whole structure (a = g·tan θ), so docked modules hold
     /// their height stiffer than a free one needs to.

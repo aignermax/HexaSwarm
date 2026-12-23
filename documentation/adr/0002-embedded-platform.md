@@ -40,3 +40,14 @@ Hall-effect latch sensors and a 3-axis load cell per receptacle (HX711-class ADC
 `hexa-hal` defines the interface both processors meet at. `hexa-hal-px4` implements it over
 MAVLink. The simulation implements it with modelled sensors and a PX4-like attitude loop,
 so the swarm/docking code is identical in SIL and on the module.
+
+**Update 2026-12-23: `hexa-hal-px4` exists.** It speaks MAVLink v2 with its own small codec
+(no MAVLink crate), flies PX4 in offboard mode with SET_POSITION_TARGET_LOCAL_NED (position,
+velocity and acceleration feed-forward, yaw), writes the `FlightProfile` as PARAM_SET and reads
+attitude, local position, IMU, battery and ESC telemetry. Its codec is checked against byte
+vectors packed by pymavlink, its offboard handshake and failsafe against a fake PX4 written
+for the tests (*simulated*). It has not run against PX4 SITL, HIL or the Pixhawk; that is the
+next step. The docked lateral path (ADR-0009) is implemented as SET_ATTITUDE_TARGET with a
+level attitude and `thrust_body`, off by default and *assumed, untested on PX4*. Direct
+actuator setpoints (`SET_ACTUATOR_CONTROL_TARGET`) are not implemented. See
+`software/crates/hexa-hal-px4/README.md`.
