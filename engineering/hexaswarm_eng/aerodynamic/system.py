@@ -14,6 +14,7 @@ the rotor disk area over the duct-mouth (grating) area.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from ..module import ModuleLayout
@@ -36,6 +37,9 @@ class PropulsionConfig:
     avionics_power: float
     neighbour_ratio: float
     grating_area_ratio: float
+    cant_factor: float = 1.0
+    """Mean cosine of the rotor cant angles: the share of rotor thrust that acts vertically
+    when the canted rotors' sideways components cancel (ADR-0009)."""
 
     @classmethod
     def from_params(cls, p: Params, **overrides: float) -> "PropulsionConfig":
@@ -50,6 +54,7 @@ class PropulsionConfig:
             avionics_power=float(p("avionics.avionics_power")),
             neighbour_ratio=1.0,
             grating_area_ratio=ModuleLayout.from_params(p).disk_to_duct_area_ratio,
+            cant_factor=cant_factor(p),
         )
         values.update(overrides)
         return cls(**values)  # type: ignore[arg-type]
@@ -80,7 +85,7 @@ class HoverPoint:
 
 def hover_point(cfg: PropulsionConfig, prop: Propeller, total_mass: float, thrust_factor: float = 1.0) -> HoverPoint:
     """Operating point when the module's rotors carry ``thrust_factor x total_mass x g``."""
-    t = thrust_factor * total_mass * cfg.g / cfg.rotor_count
+    t = thrust_factor * total_mass * cfg.g / (cfg.rotor_count * cfg.cant_factor)
     a = prop.area
     shaft = momentum.shaft_power_hover(t, cfg.rho, a, cfg.fm)
     aero = shaft * cfg.deck_factor * cfg.neighbour_ratio**-1.5
@@ -98,6 +103,17 @@ def hover_point(cfg: PropulsionConfig, prop: Propeller, total_mass: float, thrus
     )
 
 
+def cant_factor(p: Params) -> float:
+    """Mean cosine of the rotor cant angles in ``geometry.rotor_cant`` (degrees; 1 if absent)."""
+    try:
+        cants = [float(c) for c in p("geometry.rotor_cant")]
+    except KeyError:
+        return 1.0
+    n = int(p("geometry.rotor_count"))
+    cants = (cants + [0.0] * n)[:n]
+    return sum(math.cos(math.radians(c)) for c in cants) / n
+
+
 def max_thrust_installed(cfg: PropulsionConfig, prop: Propeller) -> float:
     """Module thrust at the rotor RPM limit, including the grating loss.
 
@@ -105,7 +121,7 @@ def max_thrust_installed(cfg: PropulsionConfig, prop: Propeller) -> float:
     ``(1 + K FM a^2/4)^(-2/3)`` (:func:`deck.thrust_ratio_at_constant_power`).
     """
     ratio = deck.thrust_ratio_at_constant_power(cfg.deck_k, cfg.fm, cfg.grating_area_ratio) * cfg.neighbour_ratio
-    return cfg.rotor_count * prop.thrust_max(cfg.rho) * ratio
+    return cfg.rotor_count * prop.thrust_max(cfg.rho) * ratio * cfg.cant_factor
 
 
 def layout_rotor_area(p: Params) -> float:

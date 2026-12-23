@@ -78,6 +78,14 @@ pub fn from_sources(yaml: &str, mass_json: Option<&str>, prop_json: Option<&str>
         .and_then(|v| v.as_sequence())
         .map(|seq| seq.iter().filter_map(|x| x.as_f64().or_else(|| x.as_i64().map(|i| i as f64))).collect())
         .expect("geometry.rotor_spin_pattern missing from hx500.yaml");
+    let cant: Vec<f64> = s
+        .yaml
+        .get("geometry")
+        .and_then(|v| v.get("rotor_cant"))
+        .and_then(|v| v.get("value"))
+        .and_then(|v| v.as_sequence())
+        .map(|seq| seq.iter().filter_map(|x| x.as_f64().or_else(|| x.as_i64().map(|i| i as f64))).map(f64::to_radians).collect())
+        .unwrap_or_default();
     let geometry = ModuleGeometry {
         flat_to_flat: s.yaml("geometry.flat_to_flat"),
         dock_gap: s.yaml("geometry.dock_gap"),
@@ -86,6 +94,7 @@ pub fn from_sources(yaml: &str, mass_json: Option<&str>, prop_json: Option<&str>
         rotor_diameter: s.yaml("geometry.rotor_diameter"),
         rotor_radius_position: s.yaml("geometry.rotor_radius_position"),
         rotor_spin_pattern: spins,
+        rotor_cant: cant,
     };
     let mass = s.generated("mass", "mass_kg", 2.4, "CAD mass properties not generated yet");
     let r = geometry.flat_to_flat / 3f64.sqrt();

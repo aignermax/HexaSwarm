@@ -1,19 +1,63 @@
 //! Hexarotor control allocation with saturation handling and rotor-failure reconfiguration.
 //!
-//! Wrench `w = [Fz, τx, τy, τz]` (body frame) relates to rotor thrusts `t` by `w = B t` with
-//! column i of `B` = `[1, y_i, -x_i, -s_i k_q]` (s_i = +1 for counter-clockwise rotors, whose
-//! reaction torque on the body is clockwise). The minimum-norm solution is `t = Bᵀ(BBᵀ)⁻¹ w`.
-//! Failed rotors get a zero column. When the solution leaves `[0, t_max]`, yaw authority is
-//! given up first, then roll/pitch is scaled, so thrust and attitude are protected (PX4-like).
+//! Body wrench `w = [Fx, Fy, Fz, τx, τy, τz]` relates to rotor thrusts `t` by `w = B t`. Column
+//! i of `B` is `[a_i, r_i × a_i − s_i k_q a_i]`. Here:
+//! - `a_i` is the rotor's thrust axis; a canted rotor tilts it sideways
+//!   (`ModuleGeometry::rotor_axis`).
+//! - `r_i` is its hub position relative to the centre of mass.
+//! - `s_i` is its spin, +1 counter-clockwise; that rotor's reaction torque on the body is
+//!   clockwise.
+//!
+//! The minimum-norm solution is `t = Bᵀ(BBᵀ)⁺ w`. A failed rotor gets a zero column.
+//!
+//! When the request cannot be met, the allocator protects the axes in this order: collective
+//! thrust, roll and pitch, yaw, and lateral force last. The lateral force is the first thing
+//! given up. When even zero lateral force cannot be held together with the torques (a canted
+//! set with a failed rotor), the lateral rows are dropped: the module drifts sideways instead of
+//! losing attitude.
 
 use hexa_core::params::ModuleParams;
-use nalgebra::{Matrix4, SMatrix, SVector, Vector4};
+use nalgebra::{Matrix6, Vector3, Vector6};
 
 pub type Thrusts = [f64; 6];
 
+/// Force and torque in the body frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Wrench {
+    pub force: Vector3<f64>,
+    pub torque: Vector3<f64>,
+}
+
+impl Wrench {
+    pub fn new(force: Vector3<f64>, torque: Vector3<f64>) -> Self {
+        Self { force, torque }
+    }
+
+    /// Thrust along body z and a torque, no sideways force.
+    pub fn vertical(fz: f64, torque: Vector3<f64>) -> Self {
+        Self { force: Vector3::new(0.0, 0.0, fz), torque }
+    }
+
+    fn rows(&self) -> Vector6<f64> {
+        Vector6::new(self.force.x, self.force.y, self.force.z, self.torque.x, self.torque.y, self.torque.z)
+    }
+
+    pub fn norm(&self) -> f64 {
+        self.rows().norm()
+    }
+}
+
+impl std::ops::Sub for Wrench {
+    type Output = Wrench;
+    fn sub(self, o: Wrench) -> Wrench {
+        Wrench { force: self.force - o.force, torque: self.torque - o.torque }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Allocator {
-    b: SMatrix<f64, 4, 6>,
+    /// Effectiveness, rows Fx, Fy, Fz, τx, τy, τz.
+    b: Matrix6<f64>,
     t_max: f64,
     failed: [bool; 6],
 }
@@ -21,6 +65,9 @@ pub struct Allocator {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Allocation {
     pub thrusts: Thrusts,
+    /// Fraction of the requested lateral force delivered (1 = all); 0 also when the lateral
+    /// rows had to be given up.
+    pub lateral_scale: f64,
     /// Fraction of the requested roll/pitch torque delivered (1 = all).
     pub rp_scale: f64,
     /// Fraction of the requested yaw torque delivered.
@@ -30,25 +77,30 @@ pub struct Allocation {
 }
 
 const FEASIBLE: f64 = 1e-6;
+/// Row masks: all six rows, or without the lateral force rows.
+const ALL: [f64; 6] = [1.0; 6];
+const NO_LATERAL: [f64; 6] = [0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
 
-/// `Bᵀ (BBᵀ)⁺` with the 4×4 pseudo-inverse from a symmetric eigendecomposition. Accurate for
-/// the badly scaled yaw row and well defined when failed rotors make `BBᵀ` singular.
-fn pseudo_inverse(b: &SMatrix<f64, 4, 6>) -> SMatrix<f64, 6, 4> {
+/// `Bᵀ (BBᵀ)⁺` with the pseudo-inverse from a symmetric eigendecomposition. Accurate for the
+/// badly scaled yaw row and well defined when uncanted or failed rotors make `BBᵀ` singular.
+fn pseudo_inverse(b: &Matrix6<f64>) -> Matrix6<f64> {
     let eig = (b * b.transpose()).symmetric_eigen();
     let max = eig.eigenvalues.max();
     let inv = eig.eigenvalues.map(|l| if l > max * 1e-10 { 1.0 / l } else { 0.0 });
-    let m = eig.eigenvectors * Matrix4::from_diagonal(&inv) * eig.eigenvectors.transpose();
+    let m = eig.eigenvectors * Matrix6::from_diagonal(&inv) * eig.eigenvectors.transpose();
     b.transpose() * m
 }
 
 impl Allocator {
     pub fn new(p: &ModuleParams) -> Self {
         assert_eq!(p.geometry.rotor_count, 6, "allocator is written for hexarotors");
-        let mut b = SMatrix::<f64, 4, 6>::zeros();
+        let mut b = Matrix6::<f64>::zeros();
         for i in 0..6 {
+            let a = p.geometry.rotor_axis(i);
             let r = p.geometry.rotor_position(i) - p.com;
             let s = p.geometry.rotor_spin(i);
-            b.set_column(i, &Vector4::new(1.0, r.y, -r.x, -s * p.rotor.yaw_torque_per_thrust));
+            let torque = r.cross(&a) - a * (s * p.rotor.yaw_torque_per_thrust);
+            b.set_column(i, &Vector6::new(a.x, a.y, a.z, torque.x, torque.y, torque.z));
         }
         Self { b, t_max: p.rotor.thrust_max, failed: [false; 6] }
     }
@@ -61,29 +113,30 @@ impl Allocator {
         self.failed
     }
 
-    /// Redistributed pseudo-inverse: solve with the free rotors, pin the worst violator to its
-    /// bound, repeat. Uses the 2-D null space of the hexarotor, which a plain pseudo-inverse
-    /// ignores. Returns thrusts within bounds and the wrench residual norm.
-    fn redistribute(&self, w: Vector4<f64>) -> (SVector<f64, 6>, f64) {
+    /// Redistributed pseudo-inverse over the rows selected by `mask`. It solves with the free
+    /// rotors, pins the worst violator to its bound and repeats. This uses the null space, which
+    /// a plain pseudo-inverse ignores. Returns thrusts within bounds and the residual norm.
+    fn redistribute(&self, mask: &[f64; 6], w: Vector6<f64>) -> (Vector6<f64>, f64) {
+        let rows = Matrix6::from_diagonal(&Vector6::from_column_slice(mask));
+        let b = rows * self.b;
+        let w = rows * w;
         let mut fixed: [Option<f64>; 6] = [None; 6];
         for i in 0..6 {
             if self.failed[i] {
                 fixed[i] = Some(0.0);
             }
         }
-        let mut t = SVector::<f64, 6>::zeros();
+        let mut t = Vector6::zeros();
         for _ in 0..7 {
-            let mut b_free = self.b;
-            let mut t_fixed = SVector::<f64, 6>::zeros();
+            let mut b_free = b;
+            let mut t_fixed = Vector6::zeros();
             for i in 0..6 {
                 if let Some(v) = fixed[i] {
-                    b_free.set_column(i, &Vector4::zeros());
+                    b_free.set_column(i, &Vector6::zeros());
                     t_fixed[i] = v;
                 }
             }
-            let residual = w - self.b * t_fixed;
-            let pinv = pseudo_inverse(&b_free);
-            t = pinv * residual + t_fixed;
+            t = pseudo_inverse(&b_free) * (w - b * t_fixed) + t_fixed;
             let worst = (0..6)
                 .filter(|i| fixed[*i].is_none())
                 .map(|i| (i, (-t[i]).max(t[i] - self.t_max)))
@@ -95,21 +148,25 @@ impl Allocator {
             }
         }
         let t = t.map(|v| v.clamp(0.0, self.t_max));
-        let err = (self.b * t - w).norm();
+        let err = (b * t - w).norm();
         (t, err)
     }
 
-    /// Largest k in [0, 1] for which `make(k)` is feasible (bisection), with its solution.
-    fn best_scale(&self, make: impl Fn(f64) -> Vector4<f64>) -> (f64, SVector<f64, 6>) {
-        let (t1, e1) = self.redistribute(make(1.0));
+    /// Largest k in [0, 1] for which `make(k)` is feasible on the rows of `mask` (bisection),
+    /// with its solution. Returns `None` when not even k = 0 is feasible.
+    fn best_scale(&self, mask: &[f64; 6], make: impl Fn(f64) -> Vector6<f64>) -> Option<(f64, Vector6<f64>)> {
+        let (t1, e1) = self.redistribute(mask, make(1.0));
         if e1 < FEASIBLE {
-            return (1.0, t1);
+            return Some((1.0, t1));
         }
-        let (mut lo, mut hi) = (0.0, 1.0);
-        let mut best = self.redistribute(make(0.0)).0;
+        let (t0, e0) = self.redistribute(mask, make(0.0));
+        if e0 >= FEASIBLE {
+            return None;
+        }
+        let (mut lo, mut hi, mut best) = (0.0, 1.0, t0);
         for _ in 0..12 {
             let mid = 0.5 * (lo + hi);
-            let (t, e) = self.redistribute(make(mid));
+            let (t, e) = self.redistribute(mask, make(mid));
             if e < FEASIBLE {
                 lo = mid;
                 best = t;
@@ -117,96 +174,51 @@ impl Allocator {
                 hi = mid;
             }
         }
-        (lo, best)
+        Some((lo, best))
     }
 
-    /// Priorities: collective thrust, then roll/pitch, then yaw.
-    pub fn allocate(&self, wrench: Vector4<f64>) -> Allocation {
+    /// Priorities: collective thrust, then roll/pitch, then yaw, then lateral force.
+    pub fn allocate(&self, wrench: Wrench) -> Allocation {
         let usable = self.failed.iter().filter(|f| !**f).count() as f64;
-        let fz = wrench[0].clamp(0.0, self.t_max * usable);
-        let (rp_scale, yaw_scale, t) = {
-            let (yaw_scale, t) = self.best_scale(|k| Vector4::new(fz, wrench[1], wrench[2], wrench[3] * k));
-            if (self.b * t - Vector4::new(fz, wrench[1], wrench[2], wrench[3] * yaw_scale)).norm() < FEASIBLE {
-                (1.0, yaw_scale, t)
+        let w = wrench.rows();
+        let fz = w[2].clamp(0.0, self.t_max * usable);
+        let with = |fx: f64, fy: f64, tx: f64, ty: f64, tz: f64| Vector6::new(fx, fy, fz, tx, ty, tz);
+        let (lateral_scale, rp_scale, yaw_scale, t) =
+            if let Some((k, t)) = self.best_scale(&ALL, |k| with(w[0] * k, w[1] * k, w[3], w[4], w[5])) {
+                (k, 1.0, 1.0, t)
+            } else if let Some((yaw, t)) = self.best_scale(&NO_LATERAL, |k| with(0.0, 0.0, w[3], w[4], w[5] * k)) {
+                (0.0, 1.0, yaw, t)
             } else {
-                let (rp, t) = self.best_scale(|k| Vector4::new(fz, wrench[1] * k, wrench[2] * k, 0.0));
-                (rp, 0.0, t)
-            }
-        };
+                let rp = self.best_scale(&NO_LATERAL, |k| with(0.0, 0.0, w[3] * k, w[4] * k, 0.0));
+                let (rp, t) = rp.unwrap_or_else(|| (0.0, self.redistribute(&NO_LATERAL, with(0.0, 0.0, 0.0, 0.0, 0.0)).0));
+                (0.0, rp, 0.0, t)
+            };
         let mut thrusts = [0.0; 6];
         for i in 0..6 {
             thrusts[i] = if self.failed[i] { 0.0 } else { t[i] };
         }
-        Allocation { thrusts, rp_scale, yaw_scale, thrust_saturated: fz < wrench[0] - 1e-9 }
+        Allocation { thrusts, lateral_scale, rp_scale, yaw_scale, thrust_saturated: fz < w[2] - 1e-9 }
     }
 
     /// Wrench produced by a set of rotor thrusts.
-    pub fn wrench(&self, t: &Thrusts) -> Vector4<f64> {
-        self.b * SVector::<f64, 6>::from_column_slice(t)
+    pub fn wrench(&self, t: &Thrusts) -> Wrench {
+        let w = self.b * Vector6::from_column_slice(t);
+        Wrench { force: Vector3::new(w[0], w[1], w[2]), torque: Vector3::new(w[3], w[4], w[5]) }
+    }
+
+    /// Largest sideways force (N) the module can hold level in every direction at `fz` thrust
+    /// and zero torque, sampled every 15°.
+    pub fn lateral_authority(&self, fz: f64) -> f64 {
+        (0..24)
+            .map(|k| {
+                let a = f64::from(k) * std::f64::consts::PI / 12.0;
+                let d = Vector3::new(a.cos(), a.sin(), 0.0);
+                let r = self.allocate(Wrench::new(d * 100.0 + Vector3::z() * fz, Vector3::zeros()));
+                self.wrench(&r.thrusts).force.dot(&d).max(0.0)
+            })
+            .fold(f64::INFINITY, f64::min)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::tests::params;
-
-    #[test]
-    fn pure_thrust_is_shared_equally() {
-        let a = Allocator::new(&params());
-        let r = a.allocate(Vector4::new(30.0, 0.0, 0.0, 0.0));
-        for t in r.thrusts {
-            assert!((t - 5.0).abs() < 1e-9);
-        }
-    }
-
-    #[test]
-    fn achievable_wrench_is_reproduced_exactly() {
-        let a = Allocator::new(&params());
-        let w = Vector4::new(30.0, 0.4, -0.3, 0.05);
-        let r = a.allocate(w);
-        assert!((a.wrench(&r.thrusts) - w).norm() < 1e-6);
-        assert_eq!((r.rp_scale, r.yaw_scale), (1.0, 1.0));
-    }
-
-    #[test]
-    fn ppnnpn_keeps_full_control_after_four_of_six_single_failures() {
-        let p = params();
-        // Control margin means: every sign of a small roll, pitch and yaw demand is achievable.
-        let demands: Vec<Vector4<f64>> = [(1.0, 1.0, 1.0), (1.0, -1.0, -1.0), (-1.0, 1.0, -1.0), (-1.0, -1.0, 1.0)]
-            .iter()
-            .map(|(a, b, c)| Vector4::new(p.mass * p.gravity, 0.2 * a, 0.2 * b, 0.02 * c))
-            .collect();
-        let mut ok = Vec::new();
-        for f in 0..6 {
-            let mut a = Allocator::new(&p);
-            let mut failed = [false; 6];
-            failed[f] = true;
-            a.set_failed(failed);
-            let mut all = true;
-            for w in &demands {
-                let r = a.allocate(*w);
-                assert_eq!(r.thrusts[f], 0.0);
-                assert!(r.thrusts.iter().all(|t| *t >= 0.0 && *t <= p.rotor.thrust_max + 1e-9));
-                if (a.wrench(&r.thrusts) - w).norm() > 1e-6 {
-                    all = false;
-                    // Best effort keeps most of the thrust; the module then descends spinning.
-                    assert!(a.wrench(&r.thrusts)[0] > 0.85 * w[0], "rotor {f}: {:?}", a.wrench(&r.thrusts));
-                }
-            }
-            if all {
-                ok.push(f);
-            }
-        }
-        assert_eq!(ok, vec![0, 1, 2, 3], "matches the LP analysis in ADR-0003");
-    }
-
-    #[test]
-    fn saturation_sacrifices_yaw_before_roll_pitch() {
-        let a = Allocator::new(&params());
-        let r = a.allocate(Vector4::new(60.0, 0.5, 0.0, 0.5));
-        assert!(r.yaw_scale < 1.0);
-        assert!(r.rp_scale >= r.yaw_scale);
-        assert!(r.thrusts.iter().all(|t| *t >= 0.0 && *t <= 11.0 + 1e-9));
-    }
-}
+mod tests;

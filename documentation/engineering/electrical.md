@@ -53,19 +53,20 @@ Hover power grows with mass as `m^1.5`, battery energy only linearly, so enduran
 
 | P | module mass | T/W | hover power | hover time to reserve |
 |---|---|---|---|---|
-| 1 | 2.53 kg | 2.93 | 559 W | 6.0 min |
-| 2 | 3.03 kg | 2.45 | 727 W | 9.6 min |
-| **3** | **3.52 kg** | **2.11** | **909 W** | **11.7 min** |
-| 4 | 4.02 kg | 1.85 | 1 104 W | 12.9 min |
-| 8 | 6.00 kg | 1.24 | 2 002 W | 14.3 min (maximum) |
-| 12 | 7.98 kg | 0.93 | 3 064 W | 14.0 min |
+| 1 | 2.53 kg | 2.86 | 579 W | 5.8 min |
+| 2 | 3.03 kg | 2.40 | 752 W | 9.3 min |
+| **3** | **3.52 kg** | **2.06** | **940 W** | **11.3 min** |
+| 4 | 4.02 kg | 1.80 | 1 142 W | 12.4 min |
+| 8 | 6.00 kg | 1.21 | 2 071 W | 13.8 min (maximum) |
+| 12 | 7.98 kg | 0.91 | 3 171 W | 13.5 min |
 
 Adding battery beyond P ≈ 8 reduces endurance, and from P = 11 the module cannot lift itself.
-REQ-PROP-002 (T/W ≥ 2) caps P at 3, which is therefore the design.
+REQ-PROP-002 (T/W ≥ 2) caps P at 3, which is therefore the design. All values include the
+2.3 % vertical thrust the canted rotors give up (ADR-0009); T/W at P = 3 was 2.11 before.
 
 Continuous closure (battery mass for a target hover time, fixed-point iteration until the
-change is below 0.1 %): 5 min → 0.34 kg battery, 2.37 kg module (converged in 7 iterations);
-10 min → 0.94 kg, 2.98 kg; 20 min → **no closure** (above the 14.3 min maximum).
+change is below 0.1 %): 5 min → 0.35 kg battery, 2.39 kg module (converged in 7 iterations);
+10 min → 1.01 kg, 3.04 kg; 20 min → **no closure** (above the 13.8 min maximum).
 
 ![endurance vs parallel count](../figures/endurance_vs_parallel.png)
 
@@ -73,10 +74,10 @@ change is below 0.1 %): 5 min → 0.34 kg battery, 2.37 kg module (converged in 
 
 | case | hover time to 20 % reserve |
 |---|---|
-| free module, new pack | **11.7 min** |
-| same, end of life (80 % capacity) | 9.3 min |
-| cell resistance 10 / 22 mΩ | 11.9 / 11.3 min |
-| docked, carrying 1/7 of the car (T/W 1.85) | 9.6 min |
+| free module, new pack | **11.3 min** |
+| same, end of life (80 % capacity) | 9.0 min |
+| cell resistance 10 / 22 mΩ | 11.5 / 10.9 min |
+| docked, carrying 1/7 of the car (T/W 1.81) | 9.2 min |
 
 REQ-ELEC-002 (≥ 5 min) is met with margin in every case (calculated).
 
@@ -84,16 +85,16 @@ REQ-ELEC-002 (≥ 5 min) is met with margin in every case (calculated).
 
 | condition | battery power | pack current at reserve SOC | limit |
 |---|---|---|---|
-| hover | 909 W | 45 A | 135 A |
-| 2 g manoeuvre | 2 543 W | **148 A** | 135 A |
-| 2 g manoeuvre, full charge | 2 543 W | 117 A | 135 A |
+| hover | 940 W | 46 A | 135 A |
+| 2 g manoeuvre | 2 631 W | **155 A** | 135 A |
+| 2 g manoeuvre, full charge | 2 631 W | 122 A | 135 A |
 | full throttle (all rotors at T_max) | – | 164 A | 135 A |
 
-**REQ-ELEC-004 is violated by 9 % for a 2 g manoeuvre near the reserve** (sag lowers the
-voltage). No parallel count fixes both requirements: P = 4 meets the current (175 A against
-180 A) but drops T/W to 1.85, below REQ-PROP-002. Mitigation adopted as a recommendation for the flight software: limit
+**REQ-ELEC-004 is violated by 15 % for a 2 g manoeuvre near the reserve** (sag lowers the
+voltage). No parallel count fixes both requirements: P = 4 misses the current too (183 A against
+180 A) and drops T/W to 1.80, below REQ-PROP-002. Mitigation adopted as a recommendation for the flight software: limit
 the commanded collective so the pack current stays ≤ P × 45 A; at reserve SOC this allows
-**1.91 g** (calculated), at full charge the full 2 g. Requirement change proposed: REQ-ELEC-004
+**1.87 g** (calculated), at full charge the full 2 g. Requirement change proposed: REQ-ELEC-004
 "2 g at SOC ≥ 50 %, ≥ 1.8 g down to reserve". Full throttle exceeds the continuous rating at
 any SOC and is a transient only.
 

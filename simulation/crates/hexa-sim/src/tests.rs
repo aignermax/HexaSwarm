@@ -18,6 +18,7 @@ pub fn params() -> ModuleParams {
             rotor_diameter: 0.1524,
             rotor_radius_position: 0.17,
             rotor_spin_pattern: vec![1.0, 1.0, -1.0, -1.0, 1.0, -1.0],
+            rotor_cant: vec![],
         },
         mass: 2.4,
         com: Vector3::zeros(),

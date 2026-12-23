@@ -13,11 +13,11 @@ Two configurations are distinguished:
 
 | ID | Requirement | Criterion | Verify |
 |---|---|---|---|
-| REQ-SYS-001 | A vehicle can drive across a platform formed by docked modules | S06/S07 pass: vehicle reaches far edge, no wheel leaves a load-bearing module | S |
+| REQ-SYS-001 | A vehicle can drive across a platform formed by docked modules | S06/S07 pass: vehicle reaches far edge, no wheel leaves a load-bearing module; also under a dropped load (S08), stop-and-go (S10) and on a 60° bend (S11) | S |
 | REQ-SYS-002 | Platform reconfigures while loaded: rear modules leave, fly round, re-dock ahead | S09: ≥ 3 recycle cycles, vehicle travel ≥ 3 module pitches beyond initial platform | S |
-| REQ-SYS-003 | Platform stays level under moving load | roll/pitch of platform ≤ 5° (demonstrator), deck height error ≤ 0.10 m | S |
+| REQ-SYS-003 | Platform stays level under moving load | roll/pitch of platform ≤ 5° (demonstrator), deck height error ≤ 0.10 m; deck stays within 0.15 m of its lattice in a 3 m/s crosswind with 1 m/s gusts (S12, canted rotors, ADR-0009) | S |
 | REQ-SYS-004 | Single-fault tolerance | any one rotor, one dock joint or one module radio may fail without vehicle drop | S16/S17/S14 |
-| REQ-SYS-005 | Depleted module is replaced in flight | S19: module below reserve SOC leaves and a charged module takes its slot | S |
+| REQ-SYS-005 | Depleted module is replaced in flight | S19: module below reserve SOC leaves and a charged module takes its slot. Edge modules only: with fixed probes an interior module is trapped (ADR-0008) | S |
 | REQ-SYS-006 | Controlled emergency behaviour | S20: on unrecoverable fault, platform descends ≤ 1.0 m/s, vehicle brakes, no module leaves | S |
 
 ## Mechanical (MECH)
@@ -47,10 +47,10 @@ Two configurations are distinguished:
 |---|---|---|---|
 | REQ-PROP-001 | Hover by simulated rotor thrust only | no kinematic constraint on module poses in the sim | I (arch guard), S01 |
 | REQ-PROP-002 | Thrust-to-weight ≥ 2.0 per module (empty) | analysis + sim parameter | A |
-| REQ-PROP-003 | Rotor-out tolerance | hexarotor hovers with any one rotor failed (alone or docked) | S16 |
+| REQ-PROP-003 | Rotor-out tolerance | hexarotor hovers with any one rotor failed (alone or docked). Calculated: a free module keeps full control after 4 of the 6 single failures (rotors 0, 3, 4, 5 with the canted set, ADR-0009); docked, its neighbours carry it | A, S16 (rotor 0) |
 | REQ-ELEC-001 | Mass closure | battery, structure, propulsion masses mutually consistent (iteration converged < 0.1 %) | A |
 | REQ-ELEC-002 | Hover endurance | demonstrator module ≥ 5 min hover to reserve (calculated) | A |
-| REQ-ELEC-003 | Emergency reserve | 20 % of usable energy reserved; module departs for exchange before reaching it | V, S19 |
+| REQ-ELEC-003 | Emergency reserve | 20 % of usable energy reserved; module departs for exchange before reaching it | V, S18, S19 |
 | REQ-ELEC-004 | Current within cell limits | hover and 2 g manoeuvre current ≤ cell continuous rating × parallel count | A |
 
 ## Software (SW)

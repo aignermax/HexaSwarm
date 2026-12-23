@@ -27,6 +27,7 @@ geometry:
   rotor_diameter:   {value: 0.1524, unit: m, kind: decision, note: "6 inch propeller"}
   rotor_radius_position: {value: 0.170, unit: m, kind: decision, note: "rotor axis distance from module centre, on vertex directions"}
   rotor_spin_pattern: {value: [1, 1, -1, -1, 1, -1], unit: "-", kind: decision, source: "ADR-0003 addendum; hexa-flight allocation tests", note: "PPNNPN, +1 = CCW seen from above; keeps control margin after 4 of 6 single rotor failures"}
+  rotor_cant:       {value: [-15, 15, -15, 15, 0, 0], unit: deg, kind: decision, source: "ADR-0009; LP over spin x cant patterns (engineering/hexaswarm_eng/control/rotor_cant.py)", note: "tangential tilt, + towards the counter-clockwise tangent; rotors 4 and 5 stay upright. A level module pushes >= 1.4 N sideways in every direction at 3.5-3.6 kg (calculated), loses 2.3 % of hover thrust, and keeps full control after 4 of 6 single rotor failures; 20 deg would push 1.7 N but take T/W below 2.0 with a 6S2P pack"}
   rotor_tip_clearance_min: {value: 0.008, unit: m, kind: assumed, note: "to duct wall / neighbouring disk"}
 
 deck:

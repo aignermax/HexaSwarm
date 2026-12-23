@@ -22,6 +22,11 @@ pub struct ModuleGeometry {
     /// which keeps full control margin after 4 of 6 single rotor failures (alternating PNPNPN
     /// keeps none); see `hexa-flight` allocation tests and ADR-0003.
     pub rotor_spin_pattern: Vec<f64>,
+    /// Cant of rotor i (rad): its thrust axis tilts by this angle towards the
+    /// counter-clockwise tangent of the rotor circle. Missing entries are 0. Canted rotors let
+    /// a level module push sideways (ADR-0009).
+    #[serde(default)]
+    pub rotor_cant: Vec<f64>,
 }
 
 impl ModuleGeometry {
@@ -44,6 +49,13 @@ impl ModuleGeometry {
     pub fn rotor_position(&self, i: usize) -> Vector3<f64> {
         let a = std::f64::consts::FRAC_PI_6 + i as f64 * std::f64::consts::FRAC_PI_3;
         Vector3::new(self.rotor_radius_position * a.cos(), self.rotor_radius_position * a.sin(), 0.0)
+    }
+
+    /// Thrust axis of rotor i in the body frame (unit vector).
+    pub fn rotor_axis(&self, i: usize) -> Vector3<f64> {
+        let c = self.rotor_cant.get(i).copied().unwrap_or(0.0);
+        let a = std::f64::consts::FRAC_PI_6 + i as f64 * std::f64::consts::FRAC_PI_3;
+        Vector3::new(-a.sin() * c.sin(), a.cos() * c.sin(), c.cos())
     }
 
     /// +1 for counter-clockwise seen from above, -1 otherwise.
@@ -177,6 +189,7 @@ pub mod fixtures {
                 rotor_diameter: 0.1524,
                 rotor_radius_position: 0.17,
                 rotor_spin_pattern: vec![1.0, 1.0, -1.0, -1.0, 1.0, -1.0],
+                rotor_cant: vec![],
             },
             mass: 2.4,
             com: Vector3::zeros(),

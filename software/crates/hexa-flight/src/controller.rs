@@ -3,10 +3,10 @@
 
 use hexa_core::params::ModuleParams;
 use hexa_hal::{FlightCommand, FlightProfile, NavState};
-use nalgebra::{Matrix3, Rotation3, UnitQuaternion, Vector3, Vector4};
+use nalgebra::{Matrix3, Rotation3, UnitQuaternion, Vector3};
 use serde::{Deserialize, Serialize};
 
-use crate::allocation::{Allocation, Allocator};
+use crate::allocation::{Allocation, Allocator, Wrench};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Gains {
@@ -64,6 +64,10 @@ pub struct FlightController {
     land_hold: Option<Vector3<f64>>,
     /// Multiple of the vertical position and velocity gains (docked modules hold height stiffer).
     vertical_gain_scale: f64,
+    /// Stay level and push sideways with the canted rotors (`FlightProfile::lateral_thrust`).
+    lateral_thrust: bool,
+    /// Sideways force the rotors can hold level in every direction at hover (N); 0 without cant.
+    lateral_max: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -83,6 +87,8 @@ impl FlightController {
             effective_inertia: p.inertia,
             vel_i_limit_z: (p.spare_thrust(0.3) / p.mass).max(0.0),
             allocator: Allocator::new(p),
+            lateral_thrust: false,
+            lateral_max: Allocator::new(p).lateral_authority(p.mass * p.gravity),
             vel_int: Vector3::zeros(),
             rate_int: Vector3::zeros(),
             prev_rate_err: Vector3::zeros(),
@@ -109,7 +115,9 @@ impl FlightController {
     /// offset from the module's slot, and a free module would fly that offset back into its
     /// neighbours.
     pub fn set_profile(&mut self, p: &FlightProfile) {
-        let was_free = self.vertical_gain_scale == FlightProfile::FREE.vertical_gain_scale && self.effective_inertia == self.inertia;
+        let was_free = self.vertical_gain_scale == FlightProfile::FREE.vertical_gain_scale
+            && self.effective_inertia == self.inertia
+            && !self.lateral_thrust;
         let leaving = *p == FlightProfile::FREE && !was_free;
         if leaving {
             self.vel_int.x = 0.0;
@@ -117,6 +125,12 @@ impl FlightController {
         }
         self.set_inertia_scale(p.inertia_scale);
         self.set_vertical_gain_scale(p.vertical_gain_scale);
+        self.lateral_thrust = p.lateral_thrust;
+    }
+
+    /// Sideways force (N) the module can hold level in every direction at hover.
+    pub fn lateral_authority(&self) -> f64 {
+        self.lateral_max
     }
 
     pub fn reset(&mut self) {
@@ -132,7 +146,7 @@ impl FlightController {
             FlightCommand::Disarm => {
                 self.reset();
                 return FlightOutput {
-                    allocation: self.allocator.allocate(Vector4::zeros()),
+                    allocation: self.allocator.allocate(Wrench::vertical(0.0, Vector3::zeros())),
                     attitude_setpoint: nav.attitude,
                     collective: 0.0,
                 };
@@ -169,7 +183,10 @@ impl FlightController {
         // Velocity → acceleration setpoint (PI with anti-windup clamp).
         let vel_err = vel_sp - nav.velocity;
         self.vel_int += g.vel_i.component_mul(&vel_err) * dt;
-        let (lim_xy, up) = (g.vel_i_limit, self.vel_i_limit_z);
+        let lateral = self.lateral_thrust && self.lateral_max > 0.0;
+        // Pushing level, the integrator may only wind up to what the rotors can push.
+        let lim_xy = if lateral { g.vel_i_limit.min(self.lateral_max / self.mass) } else { g.vel_i_limit };
+        let up = self.vel_i_limit_z;
         self.vel_int =
             Vector3::new(self.vel_int.x.clamp(-lim_xy, lim_xy), self.vel_int.y.clamp(-lim_xy, lim_xy), self.vel_int.z.clamp(-lim_xy, up));
         let mut acc_sp = g.vel_p.component_mul(&vel_err) + self.vel_int + acc_ff;
@@ -180,18 +197,29 @@ impl FlightController {
             acc_sp.y *= s;
         }
 
-        // Thrust vector, tilt limited.
+        // Thrust vector. Canted rotors push sideways up to `lateral_max` while level. A docked
+        // module (`lateral`) does nothing else; a free one tilts for the rest. That keeps small
+        // corrections, such as the last centimetres of a docking approach, free of attitude lag.
         let mut f = (acc_sp + Vector3::new(0.0, 0.0, self.gravity)) * self.mass + Vector3::new(0.0, 0.0, thrust_ff);
         f.z = f.z.max(0.1 * self.mass * self.gravity);
-        let max_h = f.z * g.max_tilt.tan();
+        let max_h = if lateral { self.lateral_max } else { f.z * g.max_tilt.tan() + self.lateral_max };
         if f.xy().norm() > max_h {
             let s = max_h / f.xy().norm();
             f.x *= s;
             f.y *= s;
         }
-        let att_sp = attitude_from_thrust(&f, yaw);
-        let z_body = nav.attitude * Vector3::z();
-        let collective = f.dot(&z_body).max(0.0);
+        let h = f.xy();
+        let push = if h.norm() > self.lateral_max { h * (self.lateral_max / h.norm()) } else { h };
+        let tilt = f - Vector3::new(push.x, push.y, 0.0);
+        let att_sp = attitude_from_thrust(&tilt, yaw);
+        let force_body = if self.lateral_max > 0.0 {
+            let mut fb = nav.attitude.inverse() * f;
+            fb.z = fb.z.max(0.0);
+            fb
+        } else {
+            Vector3::new(0.0, 0.0, f.dot(&(nav.attitude * Vector3::z())).max(0.0))
+        };
+        let collective = force_body.z;
 
         // Attitude → rate setpoint (quaternion error, body frame).
         let q_err = nav.attitude.inverse() * att_sp;
@@ -208,7 +236,7 @@ impl FlightController {
         let w = nav.angular_rate;
         let torque = self.effective_inertia * alpha + w.cross(&(self.inertia * w));
 
-        let allocation = self.allocator.allocate(Vector4::new(collective, torque.x, torque.y, torque.z));
+        let allocation = self.allocator.allocate(Wrench::new(force_body, torque));
         FlightOutput { allocation, attitude_setpoint: att_sp, collective }
     }
 }

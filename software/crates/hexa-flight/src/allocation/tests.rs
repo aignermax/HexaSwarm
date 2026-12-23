@@ -1,0 +1,121 @@
+use super::*;
+use crate::tests::{params, params_canted};
+
+#[test]
+fn pure_thrust_is_shared_equally() {
+    let a = Allocator::new(&params());
+    let r = a.allocate(Wrench::vertical(30.0, Vector3::zeros()));
+    for t in r.thrusts {
+        assert!((t - 5.0).abs() < 1e-9);
+    }
+}
+
+#[test]
+fn achievable_wrench_is_reproduced_exactly() {
+    for p in [params(), params_canted()] {
+        let a = Allocator::new(&p);
+        let w = Wrench::vertical(30.0, Vector3::new(0.4, -0.3, 0.05));
+        let r = a.allocate(w);
+        assert!((a.wrench(&r.thrusts) - w).norm() < 1e-6);
+        assert_eq!((r.lateral_scale, r.rp_scale, r.yaw_scale), (1.0, 1.0, 1.0));
+    }
+}
+
+#[test]
+fn ppnnpn_keeps_full_control_after_four_of_six_single_failures() {
+    // Both sets keep roll, pitch and yaw after four of the six single rotor failures: the
+    // uncanted one (the LP analysis in ADR-0003) and the HX-500's canted one (ADR-0009). Which
+    // four differs between them.
+    let demands: Vec<Vector3<f64>> = [(1.0, 1.0, 1.0), (1.0, -1.0, -1.0), (-1.0, 1.0, -1.0), (-1.0, -1.0, 1.0)]
+        .iter()
+        .map(|(a, b, c)| Vector3::new(0.2 * a, 0.2 * b, 0.02 * c))
+        .collect();
+    for (p, expected) in [(params(), vec![0, 1, 2, 3]), (params_canted(), vec![0, 3, 4, 5])] {
+        let mut ok = Vec::new();
+        for f in 0..6 {
+            let mut a = Allocator::new(&p);
+            let mut failed = [false; 6];
+            failed[f] = true;
+            a.set_failed(failed);
+            let mut all = true;
+            for tq in &demands {
+                let w = Wrench::vertical(p.mass * p.gravity, *tq);
+                let r = a.allocate(w);
+                assert_eq!(r.thrusts[f], 0.0);
+                assert!(r.thrusts.iter().all(|t| *t >= 0.0 && *t <= p.rotor.thrust_max + 1e-9));
+                let got = a.wrench(&r.thrusts);
+                if (got.torque - w.torque).norm() > 1e-6 || (got.force.z - w.force.z).abs() > 1e-6 {
+                    all = false;
+                    // Best effort keeps most of the thrust; the module then descends spinning.
+                    assert!(got.force.z > 0.85 * w.force.z, "rotor {f}: {got:?}");
+                }
+            }
+            if all {
+                ok.push(f);
+            }
+        }
+        assert_eq!(ok, expected);
+    }
+}
+
+#[test]
+fn saturation_sacrifices_yaw_before_roll_pitch() {
+    let a = Allocator::new(&params());
+    let r = a.allocate(Wrench::vertical(60.0, Vector3::new(0.5, 0.0, 0.5)));
+    assert!(r.yaw_scale < 1.0);
+    assert!(r.rp_scale >= r.yaw_scale);
+    assert!(r.thrusts.iter().all(|t| *t >= 0.0 && *t <= 11.0 + 1e-9));
+}
+
+#[test]
+fn canted_rotors_push_sideways_without_tilting() {
+    let p = params_canted();
+    let a = Allocator::new(&p);
+    let hover = p.mass * p.gravity;
+    for k in 0..12 {
+        let ang = f64::from(k) * std::f64::consts::PI / 6.0;
+        let w = Wrench::new(Vector3::new(ang.cos(), ang.sin(), 0.0) * 1.2 + Vector3::z() * hover, Vector3::zeros());
+        let r = a.allocate(w);
+        assert_eq!(r.lateral_scale, 1.0, "direction {k}");
+        assert!((a.wrench(&r.thrusts) - w).norm() < 1e-6, "direction {k}");
+    }
+    // Calculated with an LP over the same geometry: 1.40 N at 2.4 kg.
+    let auth = a.lateral_authority(hover);
+    assert!((1.30..1.50).contains(&auth), "{auth}");
+    // With no lateral demand, the canted rotors cancel each other out.
+    let r = a.allocate(Wrench::vertical(hover, Vector3::zeros()));
+    assert!(a.wrench(&r.thrusts).force.xy().norm() < 1e-6);
+}
+
+#[test]
+fn uncanted_rotors_cannot_push_sideways() {
+    let p = params();
+    let a = Allocator::new(&p);
+    let hover = p.mass * p.gravity;
+    let r = a.allocate(Wrench::new(Vector3::new(1.0, 0.0, hover), Vector3::new(0.1, 0.0, 0.0)));
+    assert_eq!(r.lateral_scale, 0.0);
+    // Thrust and torque are still delivered in full.
+    let got = a.wrench(&r.thrusts);
+    assert!((got.force.z - hover).abs() < 1e-6 && (got.torque - Vector3::new(0.1, 0.0, 0.0)).norm() < 1e-6);
+    assert!(a.lateral_authority(hover) < 1e-9);
+}
+
+#[test]
+fn a_failed_canted_rotor_gives_up_the_lateral_force_not_the_attitude() {
+    let p = params_canted();
+    let hover = p.mass * p.gravity;
+    let w = Wrench::new(Vector3::new(1.5, 0.0, hover), Vector3::new(0.1, -0.1, 0.0));
+    // Rotor 0 is canted and its failure is tolerated: thrust and torque are delivered in full,
+    // the sideways push only as far as the remaining rotors reach.
+    let mut a = Allocator::new(&p);
+    a.set_failed([true, false, false, false, false, false]);
+    let r = a.allocate(w);
+    let got = a.wrench(&r.thrusts);
+    assert!(r.lateral_scale < 1.0);
+    assert!((got.force.z - hover).abs() < 1e-6 && (got.torque - w.torque).norm() < 1e-6, "{got:?}");
+    // Rotor 1's failure is not tolerated: the lateral rows go first, most of the thrust stays.
+    a.set_failed([false, true, false, false, false, false]);
+    let r = a.allocate(w);
+    assert_eq!(r.lateral_scale, 0.0);
+    assert!(a.wrench(&r.thrusts).force.z > 0.85 * hover);
+}

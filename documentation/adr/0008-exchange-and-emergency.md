@@ -69,4 +69,5 @@ The new scenarios exposed three gaps:
   - at 3 m/s with 1 m/s gusts, it ran away by 6.5 m on seed 1.
 
   This is the deck's missing horizontal stiffness (ADR-0007), the same one that lets the deck
-  drift 0.13 m under the braking vehicle in S10. It is the next decision.
+  drift 0.13 m under the braking vehicle in S10. It is the next decision. Decided in ADR-0009 (canted rotors); S12 is back in the
+  catalogue there.
