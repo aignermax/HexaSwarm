@@ -3,8 +3,8 @@ part no,name,qty,material/spec,process,mass g (each),unit cost EUR,supplier type
 HX-PR-01,"Rotor pod shell (deck petal, inlet grating, duct)",6,"PA12-CF, FDM",FDM print,110.2,28.0,"in-house FDM (PA12-CF filament, hardened nozzle)",make
 HX-PR-02,Exhaust guard,6,"PETG, FDM",FDM print,11.9,4.0,in-house FDM (PETG),make
 HX-PR-03,Core shell,1,"PETG, FDM",FDM print,54.5,6.0,in-house FDM (PETG),make
-HX-PR-04,Battery tray,1,"PETG, FDM",FDM print,17.8,3.0,in-house FDM (PETG),make
-HX-PR-05,Deck hatch,1,"PETG, FDM",FDM print,63.9,6.0,in-house FDM (PETG),make
+HX-PR-04,Battery tray,1,"PETG, FDM",FDM print,17.9,3.0,in-house FDM (PETG),make
+HX-PR-05,Deck hatch,1,"PETG, FDM",FDM print,69.5,6.0,in-house FDM (PETG),make
 HX-PR-06,Quarter-turn hatch latch,2,"PA12-CF, FDM",FDM print,0.7,0.5,in-house FDM (PA12-CF),make
 HX-PR-07,Probe housing,3,"PA12-CF, FDM",FDM print,27.9,5.0,in-house FDM (PA12-CF),make
 HX-PR-08,Receptacle housing,3,"PA12-CF, FDM",FDM print,19.4,5.0,in-house FDM (PA12-CF),make
@@ -31,7 +31,7 @@ HX-BY-04,"Dock sensors (2 Hall, magnet, strain-gauge bridge)",3,purchased compon
 HX-BY-10,Motor 2207-class,6,purchased component,purchased,33.0,30.0,"FPV retailer, 2207-class motor",buy
 HX-BY-11,"Propeller 6 in, CCW on rotors 0, 1, 3 (rotor_spin_pattern)",3,purchased component,purchased,6.0,2.0,"FPV retailer, 6 in propeller, CCW",buy
 HX-BY-12,"Propeller 6 in, CW on rotors 2, 4, 5 (rotor_spin_pattern)",3,purchased component,purchased,6.0,2.0,"FPV retailer, 6 in propeller, CW",buy
-HX-BY-20,Battery 6S3P Molicel P45B,1,purchased component,purchased,1486.8,176.0,pack built from Molicel P45B cells by a battery assembler,buy
+HX-BY-20,Battery 6S2P Molicel P45B,1,purchased component,purchased,991.2,140.0,pack built from Molicel P45B cells by a battery assembler,buy
 HX-BY-21,Flight controller Pixhawk 6C Mini,1,purchased component,purchased,40.0,180.0,Holybro distributor,buy
 HX-BY-22,Raspberry Pi CM5 + carrier,1,purchased component,purchased,45.0,110.0,Raspberry Pi distributor + carrier board,buy
 HX-BY-23,4-in-1 ESC,2,purchased component,purchased,20.0,70.0,"FPV retailer, 4-in-1 ESC",buy
@@ -39,6 +39,7 @@ HX-BY-24,Downward rangefinder,1,purchased component,purchased,7.0,25.0,electroni
 HX-BY-25,UWB module DW3000,1,purchased component,purchased,4.0,30.0,"electronics distributor, DW3000 module",buy
 HX-BY-26,Global-shutter camera,1,purchased component,purchased,14.0,60.0,"Raspberry Pi distributor, global-shutter camera",buy
 HX-BY-27,Radio module,1,purchased component,purchased,10.0,20.0,electronics distributor,buy
+HX-BY-28,"Battery hold-down foam pads, EPDM, 4 x d10 x 3 mm",1,purchased component,purchased,0.5,2.0,"foam supplier, adhesive-backed closed-cell EPDM, cut to d10",buy
 HX-BY-30,"Wiring, core (PDB, XT60, harness)",1,purchased component,purchased,30.0,15.0,in-house harness,buy
 HX-BY-31,"Wiring, motor leads per arm",6,purchased component,purchased,5.0,3.0,in-house harness,buy
 HX-BY-40,Fasteners and inserts (per pod share),6,purchased component,purchased,10.0,5.0,"fastener distributor, ISO 4762 / heat-set inserts",buy

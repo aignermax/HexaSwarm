@@ -52,7 +52,7 @@ battery:
   cell_current_continuous: {value: 45.0, unit: A, kind: documented, source: "Molicel P45B datasheet"}
   cell_mass:        {value: 0.070, unit: kg, kind: documented, source: "Molicel P45B datasheet (approx.)"}
   series:           {value: 6, unit: "-", kind: decision}
-  parallel:         {value: 3, unit: "-", kind: decision, note: "decision 2026-12-23: stay with 6S3P (18 cells); the CAD core bay holds the 3-layer pack (engineering/cad/parts/core.py). With the CAD rev A3 dock mass (docking.dock_mass) 6S3P misses REQ-PROP-002 (T/W >= 2, calculated in engineering/generated/results.json): an open issue, closed by mass reduction or a requirement change, documentation/engineering/electrical.md section 3. 6S2P was rejected: shorter hover time and a larger REQ-ELEC-004 current violation"}
+  parallel:         {value: 2, unit: "-", kind: decision, note: "decision 2026-12-23 (revised the same day): 6S2P (12 cells). With the CAD rev A3 dock mass (docking.dock_mass) 6S3P gives 4.08 kg and T/W 1.77 and keeps full control after only 2 of 6 rotor failures; 6S2P meets REQ-PROP-002 (T/W >= 2) and REQ-ELEC-002 (>= 5 min), calculated in engineering/generated/results.json. Thrust margin and rotor-out tolerance (REQ-SYS-004, REQ-PROP-003) outweigh endurance. The 90 A continuous limit is held in software by a load-factor cap (electrical.md section 4). The CAD bay still holds a 3-layer pack; the 2-layer pack is held down by hatch posts on foam pads (cad.core.hold_down_*)"}
   pack_overhead_fraction: {value: 0.18, unit: "-", kind: assumed, range: [0.12, 0.25], note: "BMS, wiring, holder, wrap"}
   usable_fraction:  {value: 0.80, unit: "-", kind: assumed, range: [0.70, 0.85], note: "depth-of-discharge window of the pack; the reserve (reserve_fraction) and end-of-life fade (battery_model.capacity_at_end_of_life) are applied separately"}
   reserve_fraction: {value: 0.20, unit: "-", kind: decision, source: "REQ-ELEC-003 emergency reserve"}
@@ -136,6 +136,7 @@ battery_model:
   cycle_life:           {value: 500, unit: cycles, kind: assumed, range: [300, 800], note: "high-rate cycling to 80 % capacity"}
   capacity_at_end_of_life: {value: 0.80, unit: "-", kind: assumed}
   manoeuvre_load_factor: {value: 2.0, unit: "-", kind: decision, source: "REQ-ELEC-004 (2 g manoeuvre)"}
+  load_factor_cap: {value: 1.40, unit: "-", kind: derived, source: "engineering/generated/results.json electrical.max_load_factor_at_reserve (1.41 for 6S2P, 90 A at the reserve)", note: "flight-software cap on the commanded load factor so the pack current stays within REQ-ELEC-004; not yet wired into hexa-flight (open)"}
 
 operations:
   electricity_price:    {value: 0.30, unit: EUR/kWh, kind: assumed, range: [0.20, 0.45]}
@@ -275,8 +276,13 @@ cad:
   core:
     hatch_apothem:      {value: 0.078, unit: m, kind: decision, note: "core hexagon; flats face the rotor directions"}
     wall:               {value: 0.0016, unit: m, kind: decision}
-    tray_top_z:         {value: -0.036, unit: m, kind: decision, note: "battery tray top; the tray lies on the hub plate so the 3-layer 6S3P pack (66.5 mm) fits under the hatch"}
+    tray_top_z:         {value: -0.036, unit: m, kind: decision, note: "battery tray top; the tray lies on the hub plate so a 3-layer 6S3P pack (66.5 mm) would fit under the hatch; a 6S2P pack is held down by the hatch posts (cad.core.hold_down_*)"}
     tray_thickness:     {value: 0.0015, unit: m, kind: decision}
+    tray_rim_clearance: {value: 0.00075, unit: m, kind: decision, note: "per side, between the nominal pack and the 4 mm tray rim: 1.5 mm in all, enough for 6 cells of 21.7 mm max (+1.2 mm, assumed); the pack is held by the foam preload, not the rim"}
+    hold_down_post_diameter: {value: 0.010, unit: m, kind: decision, note: "4 PETG posts under the hatch ribs at x = +-40, y = +-20 mm; length follows the pack height (parts/core.py pack_hold_down)"}
+    hold_down_foam_free: {value: 0.003, unit: m, kind: assumed, note: "closed-cell EPDM pad, adhesive-backed, on the pack top"}
+    hold_down_foam_mass: {value: 0.0005, unit: kg, kind: assumed, note: "4 pads, about 0.1 g/cm3 closed-cell foam plus adhesive"}
+    hold_down_foam_compressed: {value: 0.002, unit: m, kind: assumed, note: "pad height with the hatch latched: 1 mm squeeze (33 %)"}
   propulsion_cad:
     motor_body_diameter: {value: 0.0285, unit: m, kind: assumed, note: "2207-class outrunner, typical"}
     motor_body_height:  {value: 0.020, unit: m, kind: assumed}

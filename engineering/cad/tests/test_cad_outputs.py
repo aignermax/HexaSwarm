@@ -11,10 +11,6 @@ from mass_properties import compute
 from params import REPO, val
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "REQ-PROP-002 open: the 6S3P module is 4.03 kg from the CAD against the 3.70 kg budget "
-    "for T/W 2 (calculated); decision 2026-12-23 keeps 6S3P, module_design.md section 6. "
-    "strict: passes again only once the mass is back under the budget, then drop the marker."))
 def test_module_mass_within_budget():
     m, _, _, _ = compute()
     assert m <= val("cad.mass_budget"), m
@@ -22,7 +18,7 @@ def test_module_mass_within_budget():
 
 def test_module_mass_properties():
     m, com, inertia, _ = compute()
-    assert m == pytest.approx(4.03, abs=0.01)  # the documented open gap (module_design.md section 6)
+    assert m == pytest.approx(3.54, abs=0.01)  # the documented 6S2P mass (module_design.md section 6)
     assert abs(com[0]) < 0.01 and abs(com[1]) < 0.01  # near the hex centre
     # inertia: symmetric, positive definite, near-axisymmetric about z
     import numpy as np

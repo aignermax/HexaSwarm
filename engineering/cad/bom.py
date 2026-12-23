@@ -59,6 +59,7 @@ COST = {
     "HX-BY-25": (30.0, "electronics distributor, DW3000 module"),
     "HX-BY-26": (60.0, "Raspberry Pi distributor, global-shutter camera"),
     "HX-BY-27": (20.0, "electronics distributor"),
+    "HX-BY-28": (2.0, "foam supplier, adhesive-backed closed-cell EPDM, cut to d10"),
     "HX-BY-30": (15.0, "in-house harness"),
     "HX-BY-31": (3.0, "in-house harness"),
     "HX-BY-40": (5.0, "fastener distributor, ISO 4762 / heat-set inserts"),

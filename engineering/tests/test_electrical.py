@@ -48,29 +48,24 @@ def test_continuous_closure_converges_below_0p1_percent():
     assert abs(c.history[-1] - c.history[-2]) / c.history[-1] < 1e-3
 
 
-def test_design_meets_endurance_and_hover_current():
+def test_design_meets_thrust_to_weight_and_endurance():
     p = load()
     row = evaluate(p, int(p("battery.parallel")))
+    assert row.thrust_to_weight >= 2.0  # REQ-PROP-002
     assert row.endurance_s >= 300.0  # REQ-ELEC-002
     assert row.hover_current <= row.current_limit  # REQ-ELEC-004, hover part
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "REQ-PROP-002 open: 6S3P with the CAD rev A3 dock mass gives T/W 1.77 (calculated); "
-    "decision 2026-12-23 keeps 6S3P, documentation/engineering/electrical.md section 3. "
-    "strict: this test fails the suite once T/W >= 2 again, so the marker must then go."))
-def test_design_meets_thrust_to_weight():
+def test_load_factor_cap_keeps_the_current_limit_at_the_reserve():
+    """REQ-ELEC-004: the 2 g manoeuvre exceeds the 6S2P pack limit, so the flight software caps
+    the load factor (battery_model.load_factor_cap). The cap must stay at or under what the
+    pack model allows at the reserve (results.json electrical.max_load_factor_at_reserve)."""
+    import json
+    from pathlib import Path
     p = load()
-    row = evaluate(p, int(p("battery.parallel")))
-    assert row.thrust_to_weight >= 2.0  # REQ-PROP-002
-
-
-def test_thrust_to_weight_gap_is_the_documented_one():
-    """The open REQ-PROP-002 gap must not grow unnoticed: T/W of the design pack stays within
-    what electrical.md reports (1.77, calculated)."""
-    p = load()
-    row = evaluate(p, int(p("battery.parallel")))
-    assert row.thrust_to_weight == pytest.approx(1.77, abs=0.005)
+    r = json.loads((Path(__file__).resolve().parents[1] / "generated" / "results.json").read_text())
+    n_max = r["electrical"]["max_load_factor_at_reserve"]
+    assert 1.0 < float(p("battery_model.load_factor_cap")) <= n_max
 
 
 def test_demonstrator_cost_range_ordered():

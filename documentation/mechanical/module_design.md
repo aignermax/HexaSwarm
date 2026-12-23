@@ -90,10 +90,23 @@ ADR-0009 formula. The exhaust guards are cut around the seat outline of both sig
 
 ## 3. Layout
 
+**Battery hold-down** (`parts/core.py` `pack_hold_down`, `tests/test_cad_battery_bay.py`;
+[C] from the model unless marked). The 6S2P pack leaves a 23.0 mm gap to the hatch ribs.
+Four PETG tube posts (Ø10/Ø6, 21.0 mm long) under the two x = ±40 hatch ribs, at y = ±20, press
+four adhesive-backed EPDM foam pads HX-BY-28 (Ø10 × 3 mm free [A]) onto the pack top, squeezed
+to 2.0 mm [A] when the hatch is latched. The post length follows `battery.parallel`, so the
+posts disappear for a pack that fills the bay. In plan the tray rim locates the pack with
+`cad.core.tray_rim_clearance` = 0.75 mm per side [D]: 1.5 mm in all, enough for six cells of
+21.7 mm maximum diameter [A] in a row. Preload [A, order of magnitude]: closed-cell EPDM at
+25–33 % squeeze takes about 20–50 kPa, so the four pads (314 mm²) press with 6–16 N against a
+pack weight of 9.7 N; the pack stays on the tray down to a load factor of about −0.6 g, and
+friction (μ ≈ 0.4, assumed) holds it sideways up to about 0.6 g before it meets the rim. The
+posts add 5.6 g to the hatch. The foam grade has to be chosen and the preload measured.
+
 | Item | Where | Note |
 |---|---|---|
-| Battery 6S3P (`battery.parallel` = 3): 131 × 72.5 × 66.5 envelope (21.5 mm cells [A], 1 mm holder wall [A]) | core, on the tray, which lies on the hub plate (top of tray at z = −36); pack top at z = 30.5, 1.5 mm under the hatch ribs; in plan 1.3 mm inside the core-shell wall and the ESCs | Tool-less exchange: lift the hatch after two quarter-turn latches. REQ-MECH-005 asks for ≤ 60 s, which still has to be demonstrated. The bay height is tight: with 21.7 mm cells (check the P45B maximum diameter on the datasheet) the clearance to the hatch ribs falls to 0.9 mm and to the ESCs to 0.7 mm. The slow interference test checks the nominal pack against every part. |
-| ESCs (2× 4-in-1) | on edge in the ±x corners of the core, x = ±70.8 | short motor leads along the arms |
+| Battery 6S2P (`battery.parallel` = 2): 131 × 72.5 × 45 envelope (21.5 mm cells [A], 1 mm holder wall [A]) | core, on the tray, which lies on the hub plate (top of tray at z = −36); pack top at z = 9.0, 23.0 mm under the hatch ribs | Tool-less exchange: lift the hatch after two quarter-turn latches. REQ-MECH-005 asks for ≤ 60 s, which still has to be demonstrated. Retention: see "Battery hold-down" below. The bay is sized for a 3-layer pack (66.5 mm, 1.5 mm under the ribs), so a return to 6S3P needs no core change. |
+| ESCs (2× 4-in-1) | on edge in the ±x corners of the core, x = ±71.6 (0.35 mm outside the tray rim) | short motor leads along the arms |
 | Flight controller | on edge in the +y crescent of the core, (0, 47) | |
 | CM5 + carrier | on edge at (0, −46) | |
 | Downward rangefinder | +y crescent at (14, 63), optics over a 22 × 12 window in the hub plate beside the 90° arm | baro vent Ø6 in the hub plate under the FC |
@@ -151,44 +164,43 @@ propulsion analysis' maximum static thrust of 12.13 N per rotor (`propulsion.jso
 6 × 12.13 / (2 g), without the 2.6 % that the canted rotors give up at full thrust. The earlier
 3.5 kg came from an assumed 1.2 kgf per rotor.
 
-| | 6S3P (decision) | 6S2P (rejected) |
+| | 6S2P (decision) | 6S3P (rejected) |
 |---|---:|---:|
-| Module total from the CAD, rev A4 | **4.028 kg** | 3.532 kg |
+| Module total from the CAD, rev A4 | **3.539 kg** | about 4.03 kg |
 | Budget for T/W 2 | 3.70 kg | 3.70 kg |
-| Margin | **−0.33 kg (over)** | +0.17 kg |
-| T/W, CAD mass (6 × 12.13 N, upright) | 1.84 | 2.10 |
-| T/W, CAD mass, canted (70.9 N level) | 1.79 | 2.05 |
-| Analysis (`results.json`, dock mass 0.118 kg per face) | 4.08 kg, T/W 1.77, 9.0 min | 3.59 kg, T/W 2.02, 7.1 min |
+| Margin | **+0.16 kg** | −0.33 kg (over) |
+| T/W, CAD mass (6 × 12.13 N, upright) | 2.10 | 1.84 |
+| T/W, CAD mass, canted (70.9 N level) | 2.04 | 1.79 |
+| Analysis (`results.json`, dock mass 0.118 kg per face) | 3.59 kg, T/W 2.02, 7.1 min | 4.08 kg, T/W 1.77, 9.0 min |
 
-All values calculated. **Decision 2026-12-23: the pack stays 6S3P, and the module is over
-budget.** The CAD bay holds the three-layer pack (section 3), so nothing physical forces 6S2P,
-and 6S3P gives 9.0 min against 7.1 min and 135 A against 90 A of continuous current. The
-price is REQ-PROP-002: T/W 1.84 from the CAD mass (1.79 with the canted rotors), against 2.0.
-The CAD test `test_module_mass_within_budget` is marked as an expected failure (strict) until
-this is closed. The cause is the docking hardware: the analysis budgeted 0.025 kg per face, and
-the CAD rev A3 has 0.075 kg per probe face and 0.160 kg per receptacle face, 0.71 kg for six
-faces plus 0.07 kg of dock spokes; rev A3 added 0.079 kg against rev A2 (the corner-withdrawal
-redesign, the ejector, the latch cam and the two-piece carrier, `docking_concepts.md` section 3).
-Rev A4 adds the six canted motor seats (0.087 kg) and the
-larger arm pads (0.021 kg).
+All values calculated. **Decision 2026-12-23: 6S2P.** With 6S3P the module would be over the
+budget (T/W 1.84 from the CAD mass, 1.77 in the analysis) and keep full control after only two
+of the six single rotor failures (ADR-0009 addendum); 6S2P keeps T/W above 2 and four tolerated
+failures, at 7.1 min instead of 9.0 min (`documentation/engineering/electrical.md` section 1).
+The CAD test `test_module_mass_within_budget` checks the budget. The analysis mass (3.59 kg)
+sits above the CAD mass (3.54 kg) because its frame and deck items are first estimates; the
+analysis margin is the smaller one (about 0.03 kg). Most of the mass that pushed the module
+over the budget is docking hardware: the analysis budgeted 0.025 kg per face, and the CAD
+rev A3 has 0.075 kg per probe face and 0.160 kg per receptacle face, 0.71 kg for six faces plus
+0.07 kg of dock spokes; rev A3 added 0.079 kg against rev A2 (the corner-withdrawal redesign,
+the ejector, the latch cam and the two-piece carrier, `docking_concepts.md` section 3). Rev A4
+adds the six canted motor seats (0.087 kg), the larger arm pads (0.021 kg) and the battery
+hold-down (0.006 kg).
 
-To close REQ-PROP-002 with 6S3P, one of these has to move:
+Mass levers, if the margin is needed: lightening pockets in the two-piece carrier and the latch
+core (they are solid blocks, 0.12 kg for one receptacle), a hollow or titanium probe pin (about
+−0.03 kg for three), lighter housings, thinner pod-shell decks, and printed PA12-CF motor seats
+instead of aluminium (about −0.05 kg, needs a heat and creep test under the motor).
 
-- **mass, −0.33 kg or more on the CAD module**, most of it from the docks: lightening pockets in
-  the two-piece carrier and the latch core (they are solid blocks, 0.12 kg for one receptacle),
-  a hollow or titanium probe pin (about −0.03 kg for three), lighter housings; thinner pod-shell
-  decks; printed PA12-CF motor seats instead of aluminium (about −0.05 kg, needs a heat and
-  creep test under the motor);
-- **REQ-PROP-002**: accept T/W 1.8 for the free module;
-- **rotor thrust**: a measured static thrust of at least 13.5 N per rotor with the CAD mass and the canted rotors
-  (the analysis value is 12.13 N, [C] from APC data with an assumed 0.90 correction).
-
-The thrust per rotor behind the budget has to be measured on the motor/propeller test stand.
-Until then both margins carry that uncertainty.
+The thrust per rotor behind the budget (12.13 N, [C] from APC data with an assumed 0.90
+correction) has to be measured on the motor/propeller test stand. Until then the margin
+carries that uncertainty.
 
 ## 7. Verification in the repository
 
 - `pytest engineering/cad`:
+  - battery bay: pack size from the YAML, foam preload under the hatch posts, tray-rim
+    clearance (`test_cad_battery_bay.py`);
   - canted rotor mounts: axes against ADR-0009, hub on the duct axis, blade-tip clearance to
     duct, grating and guard, tilted clearance disk against every part (`test_cad_rotor_mount.py`);
   - geometry: flat-to-flat 500 mm, duct coverage, open area, envelopes,

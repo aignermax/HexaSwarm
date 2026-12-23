@@ -1,9 +1,10 @@
 """Core parts (body frame): core shell, battery tray, deck hatch.
 
-The core is the hexagon inside the six ducts. The battery (6S3P: three layers of six
-cells) sits on the tray, which lies on the hub plate, directly under the hatch: two
+The core is the hexagon inside the six ducts. The battery (6S·P: battery.parallel layers of
+six cells) sits on the tray, which lies on the hub plate, directly under the hatch: two
 quarter-turn latches, lift the hatch, pull the pack by its strap (REQ-MECH-005, no
-tools). The ESCs stand on edge in the two +-x corners, FC + rangefinder in the +y
+tools). The bay is sized for 6S3P; a lower pack is held down by hatch posts on foam pads
+(pack_hold_down), so it cannot rattle. The ESCs stand on edge in the two +-x corners, FC + rangefinder in the +y
 crescent, CM5 carrier + radio in the -y crescent; all reachable once the pack is out. The hatch is PETG, not PA12-CF: the UWB and Wi-Fi antennas sit under it and
 carbon fibre attenuates RF.
 """
@@ -20,8 +21,13 @@ A_OUT = G.hatch_apothem - G.seam / 2
 WALL = mm("cad.core.wall")
 TRAY_TOP = mm("cad.core.tray_top_z")
 TRAY_T = mm("cad.core.tray_thickness")
+RIM_CLR = mm("cad.core.tray_rim_clearance")
 LATCH_X = 74.0
 CORE_SCREW_R = 84.0  # core shell to hub plate, on the face directions
+FOAM_FREE = mm("cad.core.hold_down_foam_free")
+FOAM_SET = mm("cad.core.hold_down_foam_compressed")
+HOLD_R = mm("cad.core.hold_down_post_diameter") / 2
+HOLD_XY = [(sx * 40.0, sy * 20.0) for sx in (-1, 1) for sy in (-1, 1)]  # under the x = +-40 ribs
 TRAY_POSTS = [(sx * 58.0, sy * 27.0) for sx in (-1, 1) for sy in (-1, 1)]  # tray screws
 
 
@@ -38,6 +44,32 @@ def battery_envelope():
     w = mm("cad.battery_cad.holder_wall")
     s, p = int(val("battery.series")), int(val("battery.parallel"))
     return (s * d + 2 * w, length + 2 * w, p * d + 2 * w)
+
+
+def hatch_rib_bottom() -> float:
+    return G.z_deck_bot + 1.5
+
+
+def pack_hold_down() -> dict:
+    """Vertical retention of the pack (mm). The pack lies on the tray; foam pads on its top
+    are compressed from FOAM_FREE to FOAM_SET by the hatch, through posts that bridge the
+    rest of the gap to the hatch ribs. No posts when the gap is too small for them."""
+    pack_top = TRAY_TOP + battery_envelope()[2]
+    gap = hatch_rib_bottom() - pack_top
+    foam = min(FOAM_SET, gap)
+    post = gap - foam if gap - foam >= 1.0 else 0.0
+    return {"pack_top": pack_top, "gap": gap, "foam": foam, "post": post,
+            "squeeze": FOAM_FREE - foam}
+
+
+def foam_pads() -> cq.Workplane:
+    """HX-BY-28 hold-down foam pads, compressed thickness, on the pack top."""
+    h = pack_hold_down()
+    z0 = h["pack_top"]
+    pads = cyl(HOLD_R, z0, z0 + h["foam"], *HOLD_XY[0])
+    for p in HOLD_XY[1:]:
+        pads = pads.union(cyl(HOLD_R, z0, z0 + h["foam"], *p))
+    return pads
 
 
 def core_shell() -> cq.Workplane:
@@ -85,7 +117,7 @@ def core_shell() -> cq.Workplane:
 def battery_tray() -> cq.Workplane:
     """HX-PR-04 battery tray (printed PETG), screwed flat onto the hub plate (4x M2.5)."""
     bx, by, _ = battery_envelope()
-    w, l = bx + 2, by + 4
+    w, l = bx + 2 * (1.0 + RIM_CLR), by + 2 * (1.0 + RIM_CLR)  # 1 mm rim wall
     z0 = TRAY_TOP - TRAY_T
     t = box(-w / 2, w / 2, -l / 2, l / 2, z0, TRAY_TOP).edges("|Z").fillet(4)
     rim = box(-w / 2, w / 2, -l / 2, l / 2, TRAY_TOP, TRAY_TOP + 4).cut(
@@ -116,6 +148,11 @@ def hatch() -> cq.Workplane:
     for sx in (-1, 1):
         h = h.union(cyl(6.5, z0, z1, sx * LATCH_X, 0)).cut(cyl(3.1, z0 - 1, z1 + 1, sx * LATCH_X, 0))
         h = h.cut(cyl(5.8, z1 - 1.1, z1 + 1, sx * LATCH_X, 0))  # counterbore for the flush knob
+    hd = pack_hold_down()
+    if hd["post"] > 0.0:  # hold-down posts down to the foam pads on the pack
+        for p in HOLD_XY:
+            h = h.union(cyl(HOLD_R, hd["pack_top"] + hd["foam"], z0 + 2.0, *p))
+            h = h.cut(cyl(HOLD_R - 2.0, hd["pack_top"] + hd["foam"] - 1, z0 + 1.0, *p))  # tube
     # finger recess for lifting
     h = h.cut(box(-15, 15, A_OUT - 14, A_OUT - 4, z1 - 1.2, z1 + 1))
     return h

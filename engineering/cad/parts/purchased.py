@@ -11,11 +11,12 @@ from common import box
 from params import G, mm
 from parts import core, dock
 
-# Core layout for the 3-layer 6S3P pack (x +-65.5, y +-36.3, on the hub plate):
+# Core layout around the 6S·P pack (plan x +-65.5, y +-36.3 for any parallel count, on the hub plate;
+# the bay height takes 3 layers):
 FC_POS = (0.0, 47.0)        # on edge, +y crescent
 LIDAR_POS = (14.0, 63.0)    # +y crescent, clear of the core-shell screw tab at 60 deg, looks down through the hub-plate window
 CM5_POS = (0.0, -46.0)      # on edge, -y crescent
-ESC_X = 70.8                # on edge in the +-x corners of the core hexagon
+ESC_X = 71.6                # on edge in the +-x corners of the core hexagon
 UWB_POS = (0.0, 66.0, 26.0)
 
 

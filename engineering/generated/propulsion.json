@@ -12,7 +12,7 @@
       13.474619620634137
     ],
     "thrust_max_open_N": 12.648297481580254,
-    "yaw_torque_per_thrust_m": 0.01060626581965697,
+    "yaw_torque_per_thrust_m": 0.010592679544171547,
     "time_constant_s": 0.04,
     "figure_of_merit": 0.6,
     "max_rpm": 25000.0,
@@ -32,20 +32,20 @@
   },
   "battery": {
     "series": 6,
-    "parallel": 3,
-    "capacity_Ah": 13.5,
-    "energy_Wh": 291.59999999999997,
-    "usable_Wh": 233.27999999999997,
-    "reserve_Wh": 46.656,
-    "internal_resistance_ohm": 0.03,
+    "parallel": 2,
+    "capacity_Ah": 9.0,
+    "energy_Wh": 194.39999999999998,
+    "usable_Wh": 155.51999999999998,
+    "reserve_Wh": 31.104,
+    "internal_resistance_ohm": 0.045,
     "voltage_full_V": 25.200000000000003,
     "voltage_empty_V": 18.0,
-    "current_limit_A": 135.0
+    "current_limit_A": 90.0
   },
   "module": {
-    "mass_kg": 4.081086358336116,
-    "hover_power_W": 1155.1179695820647,
-    "endurance_to_reserve_s": 541.6445126054942,
-    "thrust_to_weight": 1.7707919425365595
+    "mass_kg": 3.5854863583361163,
+    "hover_power_W": 953.8759733289685,
+    "endurance_to_reserve_s": 428.77659183250864,
+    "thrust_to_weight": 2.0155577564353413
   }
 }

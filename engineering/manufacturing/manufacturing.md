@@ -249,7 +249,9 @@ whichever is larger [A].
    Set the motor directions to match (rotors 3 and 4 changed with ADR-0009).
 
    Mark each arm with its rotor number and direction.
-8. Battery in, hatch closed (2 quarter-turn latches). Weigh the module against
+8. Stick the four HX-BY-28 foam pads on the pack top under the hatch posts (x = ±40, y = ±20
+   mm from the pack centre). Battery in, hatch closed (2 quarter-turn latches); the latches must
+   turn against the foam preload, and the pack must not move by hand. Weigh the module against
    `module_mass_properties.json` (±3 %).
 
 Time estimate [A]: about 3 h of assembly per module after the parts are made; first article 6 h.
@@ -260,10 +262,10 @@ Time estimate [A]: about 3 h of assembly per module after the parts are made; fi
 |---|---|---|
 | CNC Al and steel parts (6 arms, 6 motor seats, 6 spokes, hub, 3 pin blocks, 3 cores, 6 carrier halves, 3 bolts, 3 pins, 3 plungers) | about 13 h of machine time + 5 h setup | about 560 in material and in-house rate, or the online-CNC equivalent |
 | FDM parts (6 pod shells at about 10 h each, others) | about 80 h of printer time (parallel printers) | about 250 in filament and machine time |
-| Purchased (motors, props, ESCs, FC, CM5, sensors, 6S3P battery, springs, magnets, hardware) | | about 1 100 |
+| Purchased (motors, props, ESCs, FC, CM5, sensors, 6S2P battery, foam pads, springs, magnets, hardware) | | about 1 060 |
 | Hard anodise (cores, bolts) | batch | in the CNC line |
 | Assembly and inspection | about 3 h | labour not costed |
-| **Total per module, parts only** | | **about 1 908** (`bom.csv`, column total) |
+| **Total per module, parts only** | | **about 1 874** (`bom.csv`, column total) |
 
 ## 7. Inspection checks
 

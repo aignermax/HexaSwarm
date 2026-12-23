@@ -16,27 +16,28 @@ constant pack power the cell current solves `R I² − OCV I + P_cell = 0`. Ener
 usable − reserve. The usable fraction covers depth-of-discharge; end-of-life fade is applied
 separately (capacity 0.80 at end of life, assumed).
 
-> **Decision 2026-12-23: the pack stays 6S3P, and REQ-PROP-002 is open.** `docking.dock_mass`
-> is now 0.118 kg per face, taken from the CAD rev A3 (the first analysis assumed 0.025 kg). It
-> adds 0.56 kg, so the module is 4.08 kg with 6S3P and its thrust-to-weight is **1.77**,
-> below the 2.0 of REQ-PROP-002 (calculated). 6S2P would restore T/W 2.02 at 3.59 kg, but it cuts
-> the hover time from 9.0 to 7.1 min and drops the continuous current limit from 135 A to
-> 90 A, so the pack was kept at 6S3P. The CAD core holds the three-layer 6S3P pack
-> (`documentation/mechanical/module_design.md` section 3). Closing REQ-PROP-002 needs mass
-> off the module or a requirement change (section 3). Every number in this document is
-> calculated, in `engineering/generated/results.json`.
+> **Decision 2026-12-23 (revised the same day): 6S2P.** `docking.dock_mass` is now 0.118 kg
+> per face, taken from the CAD rev A3 (the first analysis assumed 0.025 kg). With 6S3P the
+> module would be 4.08 kg, its thrust-to-weight 1.77 (REQ-PROP-002 asks for 2.0), and it would
+> keep full control after only 2 of the 6 single rotor failures (ADR-0009). 6S2P gives
+> **3.59 kg, T/W 2.02 and 7.1 min** to the reserve, and full control after the failure of
+> rotor 0, 1, 4 or 5 (all calculated). Thrust margin and rotor-out tolerance (REQ-PROP-002,
+> REQ-PROP-003, REQ-SYS-004) outweigh the 1.9 min of hover time that 6S3P would add. The
+> lower current limit (90 A) is held by a load-factor cap in the flight software (section 5).
+> The CAD core still holds a three-layer pack; the two-layer pack is held down by hatch posts
+> on foam pads (`documentation/mechanical/module_design.md` section 3). Every number in this
+> document is calculated, in `engineering/generated/results.json`.
 
-**Decision: `battery.parallel` = 3** (6S3P, 18 cells), kept on 2026-12-23 against the 6S2P of
-the CAD branch.
+**Decision: `battery.parallel` = 2** (6S2P, 12 cells).
 
-| Pack 6S3P | value | label |
+| Pack 6S2P | value | label |
 |---|---|---|
-| capacity / energy | 13.5 Ah / 292 Wh | calculated from documented cell data |
-| usable / reserve / mission | 233 / 47 / 187 Wh | calculated (assumed fractions) |
-| DC resistance | 30 mΩ | assumed cell value |
+| capacity / energy | 9.0 Ah / 194 Wh | calculated from documented cell data |
+| usable / reserve / mission | 156 / 31 / 124 Wh | calculated (assumed fractions) |
+| DC resistance | 45 mΩ | assumed cell value |
 | voltage full / operational empty | 25.2 V / 18.0 V | documented / decision |
-| continuous current limit | 135 A | documented (3 × 45 A) |
-| mass | 1.49 kg | calculated |
+| continuous current limit | 90 A | documented (2 × 45 A) |
+| mass | 0.99 kg | calculated |
 
 ## 2. Mass budget (bottom-up, calculated from `hx500.yaml`)
 
@@ -51,8 +52,8 @@ the CAD branch.
 | deck skin (1 mm Al 5083) | 0.220 | calculated |
 | ducts (PETG) | 0.242 | calculated |
 | guard, fasteners | 0.080 + 0.050 | assumed |
-| battery 6S3P | 1.487 | calculated |
-| **module** | **4.08** | calculated |
+| battery 6S2P | 0.991 | calculated |
+| **module** | **3.59** | calculated |
 
 The arm and rim sections were reduced from 20×20×1.5 and 10×30×1.5 mm (first estimate) because
 the frame stresses are below 5 % of yield (`structure.md`).
@@ -65,25 +66,22 @@ Hover power grows with mass as `m^1.5`, battery energy only linearly, so enduran
 | P | module mass | T/W | hover power | hover time to reserve |
 |---|---|---|---|---|
 | 1 | 3.09 kg | 2.34 | 766 W | 4.1 min |
-| 2 | 3.59 kg | 2.02 | 954 W | 7.1 min |
-| **3** | **4.08 kg** | **1.77** | **1 155 W** | **9.0 min** |
+| **2** | **3.59 kg** | **2.02** | **954 W** | **7.1 min** |
+| 3 | 4.08 kg | 1.77 | 1 155 W | 9.0 min |
 | 4 | 4.58 kg | 1.58 | 1 369 W | 10.2 min |
 | 8 | 6.56 kg | 1.10 | 2 338 W | 12.1 min |
 | 11 | 8.05 kg | 0.90 | 3 171 W | 12.3 min (maximum) |
 | 12 | 8.54 kg | 0.85 | 3 467 W | 12.3 min |
 
 Adding battery beyond P ≈ 11 reduces endurance, and from P = 10 the module cannot lift itself.
-With the CAD dock mass, REQ-PROP-002 (T/W ≥ 2) allows only P ≤ 2. **The design is P = 3
-anyway** (decision 2026-12-23): it gives 9.0 min instead of 7.1 min and 135 A instead of 90 A
-of continuous current, and the CAD bay holds it. Its T/W of 1.77 misses REQ-PROP-002 by 11 %,
-an open issue. It closes with about 0.47 kg off the module (T/W 2 needs at most 3.61 kg with
-the analysis thrust, calculated), with a measured rotor thrust about 13 % above the analysis
-value, or with a requirement change (T/W ≥ 1.75 for the free module). All values include
-what the canted rotors give up (ADR-0009): 1.5 % of the hover thrust, 2.6 % of the maximum
-thrust.
+With the CAD dock mass, REQ-PROP-002 (T/W ≥ 2) allows only P ≤ 2, so **the design is P = 2**,
+the longest hover time that keeps T/W ≥ 2 (decision 2026-12-23). Its margin is small: T/W 2.02
+holds up to 3.61 kg with the analysis thrust (calculated), so the module may gain at most
+about 0.03 kg. P = 3 would give 9.0 min, but T/W 1.77. All values include what the canted
+rotors give up (ADR-0009): 1.5 % of the hover thrust, 2.6 % of the maximum thrust.
 
 Continuous closure (battery mass for a target hover time, fixed-point iteration until the
-change is below 0.1 %): 5 min → 0.51 kg battery, 3.11 kg module (converged in 7 iterations);
+change is below 0.1 %): 5 min → 0.51 kg battery, 3.11 kg module (converged in 6 iterations);
 10 min → 1.59 kg, 4.19 kg; 20 min → **no closure** (above the 12.3 min maximum).
 
 ![endurance vs parallel count](../figures/endurance_vs_parallel.png)
@@ -92,10 +90,10 @@ change is below 0.1 %): 5 min → 0.51 kg battery, 3.11 kg module (converged in 
 
 | case | hover time to 20 % reserve |
 |---|---|
-| free module, new pack | **9.0 min** |
-| same, end of life (80 % capacity) | 7.2 min |
-| cell resistance 10 / 22 mΩ | 9.3 / 8.7 min |
-| docked, carrying 1/7 of the car (T/W 1.58) | 7.5 min |
+| free module, new pack | **7.1 min** |
+| same, end of life (80 % capacity) | 5.7 min |
+| cell resistance 10 / 22 mΩ | 7.4 / 6.8 min |
+| docked, carrying 1/7 of the car (T/W 1.78) | 5.8 min |
 
 REQ-ELEC-002 (≥ 5 min) is met in every case (calculated).
 
@@ -103,21 +101,22 @@ REQ-ELEC-002 (≥ 5 min) is met in every case (calculated).
 
 | condition | battery power | pack current at reserve SOC | limit |
 |---|---|---|---|
-| hover | 1 155 W | 58 A | 135 A |
-| 2 g manoeuvre | 3 240 W | not flyable: T/W 1.77 < 2 (power model: 212 A) | 135 A |
-| 2 g manoeuvre, full charge | 3 240 W | not flyable (power model: **158 A**) | 135 A |
-| full throttle (all rotors at T_max) | – | 160 A | 135 A |
+| hover | 954 W | 49 A | 90 A |
+| 1.41 g (the load-factor cap at the reserve) | 1 584 W | 90 A | 90 A |
+| 2 g manoeuvre | 2 671 W | not deliverable: the pack voltage collapses | 90 A |
+| 2 g manoeuvre, full charge | 2 671 W | **142 A** | 90 A |
+| full throttle (all rotors at T_max, 2.02 g) | 2 701 W | 145 A at full charge | 90 A |
 
-**REQ-ELEC-004 is violated.** The module cannot reach 2 g at all, because its maximum thrust
-is 1.77 times its weight; the power the 2 g case would need draws 158 A at full charge and
-212 A at the reserve, against the 135 A continuous rating. No parallel count fixes both
-requirements: P = 2 restores T/W 2.02 but halves the margin to 90 A, P = 4 gives 180 A but T/W
-1.58. Mitigation adopted as a recommendation for the flight software: limit the commanded
-collective so the pack current stays ≤ P × 45 A; at reserve SOC this allows **1.62 g**
-(calculated), at full charge the thrust limit of 1.77 g comes first. The requirement change
-proposed for the 3.52 kg module ("2 g at SOC ≥ 50 %, ≥ 1.8 g down to reserve") no longer holds
-either; REQ-ELEC-004 has to be revisited together with REQ-PROP-002. Full throttle exceeds the
-continuous rating at any SOC and is a transient only.
+**REQ-ELEC-004 is not met by the pack alone.** The 2 g manoeuvre draws 142 A at full charge
+and cannot be delivered at the reserve, against the 90 A continuous rating of 6S2P. The
+requirement is held in software instead: the flight software caps the commanded load factor
+so the pack current stays ≤ 90 A. The pack model allows **1.41 g at the reserve** and 1.59 g
+at full charge (calculated, `electrical.max_load_factor_at_reserve`); the cap is
+`battery_model.load_factor_cap` = **1.40** for every state of charge, checked against the
+model by `engineering/tests/test_electrical.py`. The cap is not yet wired into `hexa-flight`
+(open). REQ-ELEC-004 should be restated as "pack current ≤ the continuous rating, with the
+load factor capped at 1.4 g", which this design meets. Full throttle exceeds the continuous
+rating at any SOC and is a transient only.
 
 ![current check and discharge](../figures/current_and_discharge.png)
 
@@ -128,18 +127,18 @@ power divided by vehicle speed (1.5 m/s, software limit):
 
 | platform | power | energy per km of road advanced |
 |---|---|---|
-| 7 modules + car | 9.6 kW | 1.77 kWh/km |
-| 19 modules + car | 24.1 kW | 4.46 kWh/km |
+| 7 modules + car | 8.0 kW | 1.49 kWh/km |
+| 19 modules + car | 20.0 kW | 3.70 kWh/km |
 
 Operating cost per module flight (assumed: 0.30 EUR/kWh, charger 90 %, cell 6 EUR, 500 cycles):
-electricity 0.06 EUR, battery wear 0.22 EUR (78 % of the total), 1.85 EUR per module flight hour.
-For the 7-module platform: about 2.5 EUR per km of road. Battery wear, not electricity,
+electricity 0.04 EUR, battery wear 0.14 EUR (78 % of the total), 1.56 EUR per module flight hour.
+For the 7-module platform: about 2.1 EUR per km of road. Battery wear, not electricity,
 dominates the running cost.
 
 ## 7. Open issues
 
 1. Measured P45B resistance and OCV curve (replace assumed curve).
 2. Pulse current rating of the P45B for the 2 g transient.
-3. Thermal behaviour of an 18-cell pack at 45 A continuous in an enclosed module.
-4. REQ-PROP-002 with 6S3P: T/W 1.77 against 2.0 (section 3). Mass reduction (docks), a measured
-   thrust, or a requirement change; decide together with REQ-ELEC-004.
+3. Thermal behaviour of a 12-cell pack at 45 A continuous in an enclosed module.
+4. The load-factor cap of 1.40 (section 5) is a parameter, not yet a limit in `hexa-flight`.
+5. T/W 2.02 leaves about 0.03 kg of mass margin (section 3); any mass growth breaks REQ-PROP-002.

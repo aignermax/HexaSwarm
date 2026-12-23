@@ -50,8 +50,8 @@ results are in `results.json → control`. A pattern has to pass four checks:
    its smallest value.
 4. **It keeps thrust-to-weight ≥ 2.0** (REQ-PROP-002) with both pack options considered at the
    time: 6S3P at 3.52 kg, and 6S2P at 3.59 kg with the rev A3 dock that the CAD rework proposed.
-   The module later became 4.08 kg (6S3P with the rev A3 dock); see the addendum under
-   Consequences.
+   With the rev A3 dock, 6S3P would make the module 4.08 kg; the pack became 6S2P (3.59 kg).
+   See the addendum under Consequences.
 
 | rotor set | sideways force, level (3.52 kg) | max. vertical thrust, level | full control after failure of rotor … | stray push after such a failure (\|Fx\| + \|Fy\|) |
 |---|---|---|---|---|
@@ -124,11 +124,13 @@ The loads the deck has to resist are small against 2.6 N per module. These estim
   - the 2 g manoeuvre current at the reserve rises from 148 to 152 A, against the 135 A
     rating, and the load-factor cap at the reserve falls from 1.91 to 1.88 g.
 
-  With the 4.08 kg module of the addendum below: T/W **1.77** (REQ-PROP-002 open), 9.0 min to
-  the reserve, 2 g not flyable, load-factor cap 1.62 g at the reserve. `engineering/generated`
-  and the engineering documents carry these values.
+  With the 3.59 kg 6S2P module of the addendum below: T/W **2.02** (REQ-PROP-002 met), 7.1 min
+  to the reserve; the 2 g manoeuvre would draw 142 A at full charge against the 90 A rating, so
+  the load factor is capped at 1.40 (the pack allows 1.41 g at the reserve).
+  `engineering/generated` and the engineering documents carry these values.
 - **Rotor-failure tolerance.** The set of tolerated single failures changes from {0, 1, 2, 3}
-  to {0, 1, 4, 5} at 3.52 kg (only {0, 5} at 4.08 kg, addendum below). After a tolerated failure the module must accept a stray sideways push of
+  to {0, 1, 4, 5} at 3.52 kg and at the 3.59 kg of the 6S2P design (a 4.08 kg 6S3P module would
+  keep only {0, 5}, addendum below). After a tolerated failure the module must accept a stray sideways push of
   2.6–3.0 N (the vector the allocator minimises; the table gives the |Fx| + |Fy| optimum). S16 fails rotor 0, which is
   tolerated by both sets.
 - **The spin pattern changes** (PPNNPN to PPNPNN). This replaces the choice in the ADR-0003
@@ -150,26 +152,23 @@ The loads the deck has to resist are small against 2.6 N per module. These estim
   fully actuated path; it has to be tried in SIH or SITL before the flight hardware relies on
   it.
 
-### Addendum 2026-12-23: the 4.08 kg module
+### Addendum 2026-12-23: the pack and the module mass
 
-The CAD rev A3 dock weighs 0.118 kg per face, against the 0.025 kg the analysis had assumed,
-and the pack stays 6S3P (`documentation/engineering/electrical.md` section 3). The module is
-then 4.08 kg (analysis; 4.03 kg from the CAD with the seats), and the checks above change
-(*calculated*, `results.json → control`):
+The CAD rev A3 dock weighs 0.118 kg per face, against the 0.025 kg the analysis had assumed.
+With 6S3P the module would be 4.08 kg, with 6S2P it is 3.59 kg (analysis). The checks above
+then give (*calculated*, `results.json → control` for 3.59 kg; 4.08 kg from the same LP):
 
-| at 4.08 kg | upright, PPNNPN | alternating 10°, PPNPNN (chosen) |
+| alternating 10°, PPNPNN | 6S2P, 3.59 kg (chosen) | 6S3P, 4.08 kg |
 |---|---|---|
-| sideways force, level | 0 N | 2.46 N (0.60 m/s²) |
-| full control after failure of rotor … | 0, 3 | **0, 5** |
-| stray push after such a failure | 0 N | 3.7 N |
+| thrust-to-weight | **2.02** | 1.77 |
+| sideways force, level | 2.66 N (0.74 m/s²) | 2.46 N (0.60 m/s²) |
+| full control after failure of rotor … | **0, 1, 4, 5** | 0, 5 |
+| stray push after such a failure | 2.9–3.1 N | 3.7 N |
 
-With the heavier module the chosen set keeps full roll, pitch and yaw control after only two
-of the six single rotor failures, as the upright set does; at 3.52 kg it kept four. Failures of
-rotors 1 and 4 are then no longer tolerated in the sense of check 3, which is the case that tier 4
-of the allocator covers (this LP result is calculated; no scenario fails rotor 1 or 4). S16 fails
-rotor 0, which stays tolerated. The decision is not reopened here: getting the four
-tolerated failures back needs the module mass back near 3.5 kg, which is the same mass
-reduction that REQ-PROP-002 needs.
+At 4.08 kg the chosen set would keep full roll, pitch and yaw control after only two of the six
+single rotor failures, as the upright set does. This, with T/W 1.77, decided the pack: 6S2P
+(`documentation/engineering/electrical.md` section 1), which keeps the four tolerated failures
+of this ADR. S16 fails rotor 0, which is tolerated with either pack.
 
 ## Results (simulated)
 

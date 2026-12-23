@@ -146,6 +146,8 @@ def catalogue() -> dict[str, Part]:
           mass_kg=AV * SPLIT["camera"] / 0.12),
         P("HX-BY-27", "Radio module", purchased.radio, "purchased", "purchased",
           mass_kg=AV * SPLIT["radio"] / 0.12),
+        P("HX-BY-28", "Battery hold-down foam pads, EPDM, 4 x d10 x 3 mm", core.foam_pads, "purchased",
+          "purchased", mass_kg=val("cad.core.hold_down_foam_mass"), colour=(0.1, 0.1, 0.1, 1)),
         P("HX-BY-30", "Wiring, core (PDB, XT60, harness)", purchased.wiring_core, "purchased",
           "purchased", mass_kg=val("avionics.wiring_mass") * 0.5, visual=False),
         P("HX-BY-31", "Wiring, motor leads per arm", purchased.wiring_arm, "purchased", "purchased",
@@ -191,7 +193,7 @@ def module() -> list[Instance]:
     for pn, nm in (("HX-AL-03", "hub_plate"), ("HX-PR-03", "core_shell"), ("HX-PR-04", "battery_tray"),
                    ("HX-PR-05", "hatch"), ("HX-BY-20", "battery"), ("HX-BY-21", "flight_controller"),
                    ("HX-BY-22", "cm5_carrier"), ("HX-BY-24", "rangefinder"), ("HX-BY-25", "uwb"),
-                   ("HX-BY-27", "radio"), ("HX-BY-30", "wiring_core")):
+                   ("HX-BY-27", "radio"), ("HX-BY-30", "wiring_core"), ("HX-BY-28", "hold_down_foam")):
         out.append(Instance(c[pn], nm))
     out.append(Instance(c["HX-PR-06"], "hatch_latch_px"))
     out.append(Instance(c["HX-PR-06"], "hatch_latch_mx", 180.0))

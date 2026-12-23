@@ -26,6 +26,12 @@ fn main() {
         ids = catalog::all().into_iter().map(|(k, _)| k.to_string()).collect();
     }
     let p = params::load();
+    let mass_src = if p.notes.iter().any(|n| n.contains("mass:mass_kg")) {
+        "ASSUMED fallback, CAD mass properties missing"
+    } else {
+        "engineering/generated/module_mass_properties.json (CAD)"
+    };
+    println!("module mass {:.4} kg from {mass_src}", p.module.mass);
     fs::create_dir_all(out.join("results")).expect("create results dir");
     fs::create_dir_all(out.join("recordings")).expect("create recordings dir");
     let mut summary =
