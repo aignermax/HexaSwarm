@@ -15,8 +15,9 @@ Safety rules for every stage (REQ-SAFE-001, REQ-SAFE-002):
   then 7 modules in a netted cage, then a payload.
 - Every powered test has a hardware kill switch on the battery side, a second person as safety
   observer, eye protection, and propellers off for all software tests.
-- The downwash of one module reaches about 23 m/s (calculated, `engineering/safety.md`). Stand
-  at least 3 m away from a running module, and further from a group of them.
+- The downwash of one module reaches about 23 m/s (calculated, `documentation/engineering/safety.md`).
+  Stand at least 3 m away from a running module, and further from a group of them
+  (a decision, not a calculated distance).
 
 ## Stage 0: parts and bench (one module, propellers off, then on a thrust stand)
 
@@ -35,7 +36,7 @@ What to measure, and which model it checks:
 | ESC current at full throttle; pack voltage sag | electrical model (`engineering/electrical.md`) and REQ-ELEC-004 | calculated: 152 A for a 2 g manoeuvre against a 135 A rating, violated |
 | reaction torque per newton of thrust | yaw authority, `yaw_k` | calculated: 0.0106 m |
 | motor and ESC temperature after 10 min at hover thrust | thermal margin | not modelled |
-| the HAL against PX4 in SITL, then against the real Pixhawk on the bench, propellers off | `hexa-hal-px4`: arming, offboard, setpoints, failsafe timeout | unit-tested against a fake PX4 only |
+| the HAL against PX4 in SITL, then against the real Pixhawk on the bench, propellers off | `hexa-hal-px4`: arming, offboard, setpoints, failsafe timeout | in development: unit tests against a fake PX4 (PX4 adapter PR) |
 
 Gate 0:
 
@@ -95,31 +96,35 @@ that records the telemetry that `hexa-node` already produces.
 Tests:
 
 1. Assembly from the ground (S03): coordinator election, slot assignment, docking one by one.
-2. Radio loss and coordinator failover (S14, S15): measure the failover time against
-   REQ-SW-004 (≤ 1.0 s).
+2. Radio loss and coordinator failover on a hovering platform without a vehicle. Measure the
+   failover time against REQ-SW-004 (≤ 1.0 s). S14 and S15 simulate this with a vehicle on the
+   road; a vehicle-free variant has to be added to the catalogue first.
 3. Platform level and height under a static weight moved by hand on a pole (REQ-SYS-003).
 4. Elastic modes: tap the docked platform and measure the first mode against the calculated
    2.9 Hz for 19 modules (7 modules: higher). This mode lies inside the attitude-control
    bandwidth, which is a known open risk.
-5. Crosswind with a fan wall against S12 (simulated deck drift 0.02–0.03 m at 3 m/s).
+5. Crosswind with a fan wall on the empty platform. S12 simulates 3 m/s with the vehicle
+   crossing (deck drift 0.02–0.03 m); an empty-platform variant has to be added first.
 
-Gate 3: S03, S14 and S12 reproduced in the cage, with measured values recorded next to the
-simulated ones, and no module lost.
+Gate 3: S03 and the vehicle-free failover and crosswind variants reproduced in the cage, with
+measured values recorded next to the simulated ones, and no module lost.
 
 ## Stage 4: payload, the 1:10 vehicle
 
 What to build: the 2.5 kg remote-controlled vehicle (`engineering/parameters/hx500.yaml`, vehicle
-section) and two ramps.
+section), an abutment and a bridging plate, as in the simulation.
 
 Tests, inside the cage:
 
-1. The vehicle drives across a static platform of 8–16 modules (S06, S07).
+1. The vehicle drives across a static platform of 12 modules, a 3 m road (S06, S07).
 2. Stop-and-go with braking (S10).
 3. Rotor failure under the vehicle (S16).
-4. Only after all of these pass: the recycling road (S09), with rear modules leaving and
+4. Radio loss and coordinator failover with the vehicle on the road (S14, S15), and the
+   crosswind crossing (S12).
+5. Only after all of these pass: the recycling road (S09), with rear modules leaving and
    re-docking ahead. This is the hardest test and the last one.
 
-Gate 4: S06, S07, S10 and S16 pass on hardware with measured values. S09 is attempted only
+Gate 4: S06, S07, S10, S12, S14, S15 and S16 pass on hardware with measured values. S09 is attempted only
 after that.
 
 ## What this roadmap does not include

@@ -10,7 +10,7 @@ the hexagons that are no longer needed let go, fly round to the front and click 
 the road keeps growing ahead of the car. It never needs to be longer than the car.
 
 That is a real engineering idea, and we took it seriously. We designed it, calculated it and
-simulated it, from the size of one screw up to the full-size car.
+simulated it, from a single module up to the full-size car.
 
 ## What we built (on the computer)
 
@@ -32,7 +32,7 @@ simulated it, from the size of one screw up to the full-size car.
 
 **At small scale it works on the computer.** Each module weighs 3.5 kg and can hover for about
 11 minutes on one charge (*calculated*). In the simulation, eleven modules carry a 2.5 kg
-model car across a gap, and the road rebuilds itself ahead of it (*simulated*).
+model car along a platform, and the road rebuilds itself ahead of it (*simulated*).
 
 **A trick made it much better.** At first the road drifted sideways in wind like a raft, because
 a level drone can only push up. We tilted each propeller by 10°, alternating left and right.
@@ -44,7 +44,7 @@ we fixed it before building on it.
 it matters most. For a 1 800 kg car the hexagons would have to be big and very many. Even
 with unlimited size, they could hover for only about six and a half minutes on today's
 batteries (*calculated*). The air blown downwards would be as strong as a hurricane, and the
-road would need more power than a small town. A helicopter or one big drone carries the same
+road would need about 18 megawatts of power (*calculated*). A helicopter or one big drone carries the same
 car with far less energy. Batteries about 60 % better than today's would be needed before even
 a short trip makes sense.
 
