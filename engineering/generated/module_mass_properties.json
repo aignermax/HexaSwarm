@@ -2,27 +2,27 @@
   "source": "engineering/cad/mass_properties.py (CadQuery model engineering/cad/assembly.py)",
   "status": "preliminary, calculated from CAD; not measured",
   "frame": "module body frame: origin hex centre, z=0 mid-height of body, z up, metres",
-  "mass_kg": 3.4294,
+  "mass_kg": 4.028,
   "com_m": [
-    0.00102,
-    0.00013,
-    -0.00871
+    0.00087,
+    0.00011,
+    -0.0057
   ],
   "inertia_kgm2": [
     [
-      0.044456,
-      0.000195,
-      -4.2e-05
+      0.046591,
+      0.000194,
+      -3.2e-05
     ],
     [
-      0.000195,
-      0.04618,
-      -2.6e-05
+      0.000194,
+      0.048807,
+      -2.4e-05
     ],
     [
-      -4.2e-05,
-      -2.6e-05,
-      0.086309
+      -3.2e-05,
+      -2.4e-05,
+      0.090241
     ]
   ],
   "parts": [
@@ -38,7 +38,7 @@
       "name": "HX-PR-02 Exhaust guard",
       "material": "PETG, FDM",
       "count": 6,
-      "mass_kg": 0.01287,
+      "mass_kg": 0.01192,
       "process": "FDM print",
       "mass_source": "CAD volume x density"
     },
@@ -46,17 +46,9 @@
       "name": "HX-AL-01 Motor arm",
       "material": "EN AW-6061-T6 (plate or bar, see process)",
       "count": 6,
-      "mass_kg": 0.02776,
+      "mass_kg": 0.03132,
       "process": "CNC mill, 3 mm plate, 2 setups",
       "mass_source": "CAD volume x density"
-    },
-    {
-      "name": "HX-BY-10 Motor 2207-class",
-      "material": "purchased",
-      "count": 6,
-      "mass_kg": 0.033,
-      "process": "purchased",
-      "mass_source": "yaml (purchased)"
     },
     {
       "name": "HX-BY-31 Wiring, motor leads per arm",
@@ -71,6 +63,22 @@
       "material": "purchased",
       "count": 6,
       "mass_kg": 0.01,
+      "process": "purchased",
+      "mass_source": "yaml (purchased)"
+    },
+    {
+      "name": "HX-AL-09 Canted motor seat (10 deg, ADR-0009)",
+      "material": "EN AW-6061-T6 (plate or bar, see process)",
+      "count": 6,
+      "mass_kg": 0.01455,
+      "process": "CNC mill, 10 mm plate, 3 setups (2 on a 10 deg angle block)",
+      "mass_source": "CAD volume x density"
+    },
+    {
+      "name": "HX-BY-10 Motor 2207-class",
+      "material": "purchased",
+      "count": 6,
+      "mass_kg": 0.033,
       "process": "purchased",
       "mass_source": "yaml (purchased)"
     },
@@ -283,10 +291,10 @@
       "mass_source": "CAD volume x density"
     },
     {
-      "name": "HX-BY-20 Battery 6S2P Molicel P45B",
+      "name": "HX-BY-20 Battery 6S3P Molicel P45B",
       "material": "purchased",
       "count": 1,
-      "mass_kg": 0.9912,
+      "mass_kg": 1.4868,
       "process": "purchased",
       "mass_source": "yaml (purchased)"
     },

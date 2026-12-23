@@ -244,7 +244,12 @@ cad:
     arm_width:          {value: 0.020, unit: m, kind: decision}
     arm_inner_radius:   {value: 0.040, unit: m, kind: decision, note: "arm and spoke start under the hub plate (lap joint)"}
     arm_outer_radius:   {value: 0.262, unit: m, kind: decision, note: "arm ends just outside the duct wall"}
-    motor_pad_diameter: {value: 0.036, unit: m, kind: decision}
+    motor_pad_diameter: {value: 0.044, unit: m, kind: decision, note: "round pad under the canted motor seat; covers the seat footprint, which sits 4.1 mm off the rotor axis (tangentially) for both cant signs"}
+    motor_seat_diameter: {value: 0.032, unit: m, kind: decision, note: "HX-AL-09 canted motor seat (ADR-0009): round seat under the 28.5 mm motor body"}
+    motor_seat_min_thickness: {value: 0.0035, unit: m, kind: decision, note: "seat thickness at its low edge; the 10 deg top face rises to 9.1 mm at the high edge (10 mm plate). Set so that the low-head screw heads stay inside their spot faces (engineering/cad/parts/motor_seat.py)"}
+    motor_seat_ear_x:   {value: 0.022, unit: m, kind: decision, note: "2 x M3 from below the arm into tapped holes of the seat ears, on the arm axis at rotor +-22 mm; symmetric, so one arm and one seat part serve both cant signs"}
+    motor_seat_ear_width: {value: 0.012, unit: m, kind: decision}
+    motor_seat_keep_prop_on_axis: {value: true, unit: "-", kind: decision, note: "the seat shifts the motor base tangentially by (motor height + half prop hub) x sin(cant), so the tilted propeller hub stays on the duct axis and the radial tip clearance stays geometry.rotor_tip_clearance_min; without it the tangential tip comes 4.1 mm closer to the duct wall (calculated)"}
     spoke_width:        {value: 0.010, unit: m, kind: decision, note: "dock spoke along each face direction, same stock as the arms"}
     spoke_outer_radius: {value: 0.248, unit: m, kind: decision}
     hub_apothem:        {value: 0.080, unit: m, kind: decision, note: "hub plate hexagon, flats facing the rotor (vertex) directions"}
@@ -277,6 +282,7 @@ cad:
     motor_body_height:  {value: 0.020, unit: m, kind: assumed}
     motor_bolt_square:  {value: 0.016, unit: m, kind: assumed, note: "4 x M3 on a 16 x 16 mm square, typical 2207"}
     prop_hub_height:    {value: 0.007, unit: m, kind: assumed}
+    motor_screw_head:   {value: [0.0055, 0.0020], unit: m, kind: documented, source: "DIN 7984 M3 low-head cap screw (head diameter, head height)", note: "motor to seat, M3x6 from below the seat; head in a 6.2 mm spot face perpendicular to the motor axis"}
   battery_cad:
     cell_diameter:      {value: 0.0215, unit: m, kind: assumed, note: "21700 format nominal; verify max diameter on the P45B datasheet"}
     cell_length:        {value: 0.0705, unit: m, kind: assumed}

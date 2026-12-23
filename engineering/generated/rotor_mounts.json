@@ -1,0 +1,141 @@
+{
+  "source": "engineering/cad/rotor_mount.py (ADR-0009 canted rotors, seat HX-AL-09)",
+  "status": "preliminary, calculated from hx500.yaml; not measured",
+  "frame": "module body frame: origin hex centre, z=0 mid-height of body, z up, metres",
+  "seat": {
+    "part": "HX-AL-09",
+    "tilt_deg": 10.0,
+    "thickness_mm": {
+      "min": 3.5,
+      "on_axis": 6.32,
+      "max": 9.14
+    },
+    "motor_base_shift_mm": 4.08,
+    "prop_on_duct_axis": true
+  },
+  "tip_clearance_mm": {
+    "duct_wall_mm": 8.0,
+    "grating_mm": 33.3,
+    "exhaust_guard_mm": 14.23,
+    "tip_rise_mm": 13.23,
+    "tip_drop_mm": 13.23,
+    "required_mm": 8.0
+  },
+  "duct_wall_clearance_without_recentring_mm": 5.08,
+  "rotors": [
+    {
+      "rotor": 0,
+      "cant_deg": 10.0,
+      "axis": [
+        -0.086824,
+        0.150384,
+        0.984808
+      ],
+      "motor_base_m": [
+        0.149265,
+        0.081466,
+        -0.033179
+      ],
+      "prop_centre_m": [
+        0.147224,
+        0.085,
+        -0.010036
+      ]
+    },
+    {
+      "rotor": 1,
+      "cant_deg": -10.0,
+      "axis": [
+        0.173648,
+        0.0,
+        0.984808
+      ],
+      "motor_base_m": [
+        -0.004081,
+        0.17,
+        -0.033179
+      ],
+      "prop_centre_m": [
+        0.0,
+        0.17,
+        -0.010036
+      ]
+    },
+    {
+      "rotor": 2,
+      "cant_deg": 10.0,
+      "axis": [
+        -0.086824,
+        -0.150384,
+        0.984808
+      ],
+      "motor_base_m": [
+        -0.145184,
+        0.088534,
+        -0.033179
+      ],
+      "prop_centre_m": [
+        -0.147224,
+        0.085,
+        -0.010036
+      ]
+    },
+    {
+      "rotor": 3,
+      "cant_deg": -10.0,
+      "axis": [
+        -0.086824,
+        0.150384,
+        0.984808
+      ],
+      "motor_base_m": [
+        -0.145184,
+        -0.088534,
+        -0.033179
+      ],
+      "prop_centre_m": [
+        -0.147224,
+        -0.085,
+        -0.010036
+      ]
+    },
+    {
+      "rotor": 4,
+      "cant_deg": 10.0,
+      "axis": [
+        0.173648,
+        0.0,
+        0.984808
+      ],
+      "motor_base_m": [
+        -0.004081,
+        -0.17,
+        -0.033179
+      ],
+      "prop_centre_m": [
+        0.0,
+        -0.17,
+        -0.010036
+      ]
+    },
+    {
+      "rotor": 5,
+      "cant_deg": -10.0,
+      "axis": [
+        -0.086824,
+        -0.150384,
+        0.984808
+      ],
+      "motor_base_m": [
+        0.149265,
+        -0.081466,
+        -0.033179
+      ],
+      "prop_centre_m": [
+        0.147224,
+        -0.085,
+        -0.010036
+      ]
+    }
+  ]
+}

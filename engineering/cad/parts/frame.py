@@ -12,6 +12,7 @@ import cadquery as cq
 
 from common import bar, cyl, prism
 from params import G, mm
+from parts.motor_seat import ear_points as seat_ear_points
 from parts.pod_shell import boss_x
 
 ARM_W = mm("cad.frame.arm_width")
@@ -21,24 +22,23 @@ PAD_D = mm("cad.frame.motor_pad_diameter")
 SPOKE_W = mm("cad.frame.spoke_width")
 SPOKE_R = mm("cad.frame.spoke_outer_radius")
 HUB_A = mm("cad.frame.hub_apothem")
-MOTOR_SQ = mm("cad.propulsion_cad.motor_bolt_square")
 
 # lap-joint bolt radii under the hub plate
 LAP_R = (R_IN + 8.0, HUB_A - 8.0)
 
 
 def arm() -> cq.Workplane:
-    """HX-AL-01 motor arm, pod-local (+x radial)."""
+    """HX-AL-01 motor arm, pod-local (+x radial). The motor stands on the canted seat HX-AL-09."""
     z0, z1 = G.z_bot, G.z_arm_top
     a = bar((R_IN, 0), (R_OUT, 0), ARM_W, z0, z1)
     a = a.union(cyl(PAD_D / 2, z0, z1, G.rotor_r_pos, 0))
     a = a.edges("|Z").fillet(2.0)
-    holes = [(x, 0.0) for x in LAP_R] + [(x, 0.0) for x in boss_x()]
-    h = MOTOR_SQ / 2
-    holes += [(G.rotor_r_pos + dx, dy) for dx in (-h, h) for dy in (-h, h)]
+    # lap joint, duct bosses and the two screws of the canted motor seat (HX-AL-09). The seat
+    # ears lie on the arm axis, symmetric about the rotor, so one arm serves both cant signs.
+    holes = [(x, 0.0) for x in LAP_R] + [(x, 0.0) for x in boss_x()] + list(seat_ear_points())
     for p in holes:
         a = a.cut(cyl(1.65, z0 - 1, z1 + 1, *p))
-    a = a.cut(cyl(4.0, z0 - 1, z1 + 1, G.rotor_r_pos, 0))  # shaft / circlip clearance
+    a = a.cut(cyl(4.0, z0 - 1, z1 + 1, G.rotor_r_pos, 0))  # drain / inspection hole under the seat
     # lightening slots (keep material around holes)
     for xa, xb in ((HUB_A + 6, G.rotor_r_pos - PAD_D / 2 - 6),
                    (G.rotor_r_pos + PAD_D / 2 + 6, boss_x()[1] - 7)):

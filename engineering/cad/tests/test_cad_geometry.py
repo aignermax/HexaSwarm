@@ -6,7 +6,6 @@ import cadquery as cq
 import pytest
 
 from assembly import catalogue, module
-from common import cyl
 from params import G, is_probe_face, mm, rotor_xy_mm, spin, val
 from parts import dock
 
@@ -44,31 +43,14 @@ def test_rotor_disks_do_not_overlap_each_other():
         assert gap >= G.tip_clear, (i, j, gap)
 
 
-def test_rotor_tip_clearance_to_every_part():
-    """A disk of radius r + tip clearance around each rotor, +-3 mm about the prop plane,
-    must not touch any modelled part except its own motor and propeller."""
-    insts = [i for i in module() if i.part.visual]
-    # rotors 0 and 1 cover every neighbourhood: pods are identical by rotation and the two
-    # rotors together see both probe and receptacle faces
-    for k in (0, 1):
-        x, y = rotor_xy_mm(k)
-        probe = cyl(G.rotor_r + G.tip_clear - 0.01, G.z_prop - 3.0, G.z_prop + 3.0, x, y).val()
-        pb = probe.BoundingBox()
-        for inst in insts:
-            if inst.name in (f"motor_{k}", f"propeller_{k}"):
-                continue
-            shape = placed(inst)
-            bb = shape.BoundingBox()
-            if (bb.xmax < pb.xmin or bb.xmin > pb.xmax or bb.ymax < pb.ymin or bb.ymin > pb.ymax
-                    or bb.zmax < pb.zmin or bb.zmin > pb.zmax):
-                continue
-            v = probe.intersect(shape).Volume()
-            assert v < 1e-3, (k, inst.name, v)
-
-
 def test_duct_covers_prop_in_side_view():
-    assert G.z_duct_bot < G.z_prop - 5.0
-    assert G.z_top > G.z_prop + 5.0
+    """The tilted blade-tip circle stays inside the duct height with the tip clearance
+    (canted rotors: test_cad_rotor_mount.py)."""
+    import rotor_mount as RM
+    c = RM.prop_centre_local()[2]
+    cl = RM.clearances()
+    assert G.z_duct_bot + G.tip_clear <= c - cl["tip_drop_mm"]
+    assert G.z_top - G.tip_clear >= c + cl["tip_rise_mm"]
     assert G.bore_r - G.rotor_r >= G.tip_clear
 
 

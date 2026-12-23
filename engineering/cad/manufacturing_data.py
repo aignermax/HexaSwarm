@@ -10,6 +10,8 @@ fails the test instead of leaving the plan stale.
 from __future__ import annotations
 
 from parts import dock as D
+from parts import motor_seat as S
+import rotor_mount as RM
 
 REACH_LIMIT = 4.0   # depth / tool diameter for end mills (rule of thumb)
 
@@ -19,6 +21,7 @@ STOCK = {
     "HX-AL-05": ((30.0, 33.0, 40.0), "40 × 30 flat bar, cut to 33", 4),
     "HX-AL-06": ((3.0, 12.0, 12.0), "3 mm plate, nested", 2),
     "HX-AL-07": ((32.0, 40.0, 40.0), "40 × 40 square bar, cut to 32", 2),
+    "HX-AL-09": ((10.0, 36.0, 56.0), "10 mm 6061-T6 plate, 56 × 36 per seat", 3),
     "HX-AL-08": ((20.0, 32.0, 40.0), "40 × 20 flat bar, cut to 32", 2),
     "HX-ST-01": ((10.0, 10.0, 47.0), "1.4305 bright-drawn bar Ø10 h9, cut to 47", 3),
     "HX-ST-02": ((5.0, 5.0, 12.0), "1.4305 bright-drawn bar Ø3.5 h9, cut to 9; Ø5 × 2 magnet bought", 1),
@@ -55,6 +58,11 @@ FEATURES = {
         ("ear slot (upper half)", _ear_slot_width(), (D.EAR_Z[1] + D.FLOAT) - D.SPLIT_Z, "end mill", 3.0, None),
         ("axial pad pockets (upper half)", D.POCKET, D.PAD_A[0] / 2, "end mill", 2.0, None),
         ("t pad pockets (upper half)", D.POCKET, D.PAD_L[1] / 2, "end mill", 2.0, None),
+    ],
+    "HX-AL-09": [
+        ("spot faces for the M3 heads, from below, square to the motor axis", 2 * S.SPOT_R,
+         RM.SEAT_T_MAX - S.CLAMP, "end mill", 6.0, None),
+        ("shaft bore Ø10 through, square to the top face", 2 * S.SHAFT_BORE_R, RM.SEAT_T_MAX, "end mill", 8.0, None),
     ],
     "HX-AL-06": [
         ("stop-pin slot through the bolt", 2.1, D.BOLT_T, "end mill", 2.0, None),

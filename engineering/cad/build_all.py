@@ -16,6 +16,7 @@ import cadquery as cq  # noqa: E402
 import dock_geometry  # noqa: E402
 import exports  # noqa: E402
 import mass_properties  # noqa: E402
+import rotor_mount  # noqa: E402
 from assembly import module  # noqa: E402
 
 
@@ -60,6 +61,9 @@ def main(argv=None):
     step(f"module mass {mp['mass_kg']} kg, COM {mp['com_m']}")
     step("dock geometry")
     dock_geometry.write()
+    step("rotor mounts (canted seats, tip clearance)")
+    cl = rotor_mount.write()["tip_clearance_mm"]
+    step(f"tip clearance duct {cl['duct_wall_mm']} / grating {cl['grating_mm']} / guard {cl['exhaust_guard_mm']} mm")
     step("BOM")
     import bom
     bom.write()

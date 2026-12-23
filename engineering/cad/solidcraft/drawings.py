@@ -21,6 +21,8 @@ from exports import OUT, slug  # noqa: E402
 from params import G, mm  # noqa: E402
 from parts import dock as D  # noqa: E402
 from parts import frame as F  # noqa: E402
+from parts import motor_seat as S  # noqa: E402
+import rotor_mount as RM  # noqa: E402
 from parts.pod_shell import boss_x  # noqa: E402
 from parts.purchased import LIDAR_POS  # noqa: E402
 from sc_client import SolidCraft  # noqa: E402
@@ -39,26 +41,45 @@ def arm_spec():
     z = G.z_arm_top
     zm = G.z_bot + G.arm_t / 2
     r0, r1, rp = F.R_IN, F.R_OUT, G.rotor_r_pos
-    h = F.MOTOR_SQ / 2
-    holes = [F.LAP_R[0], F.LAP_R[1], boss_x()[0], rp, boss_x()[1]]
+    ears = [x for x, _ in S.ear_points()]
+    holes = [F.LAP_R[0], F.LAP_R[1], boss_x()[0], ears[0], rp, ears[1], boss_x()[1]]
     d = [
         dim("top", {"faces": {"a": [r0, 0, zm], "b": [r1, 0, zm], "direction": "horizontal"}}, offset_mm=75),
         dim("top", {"faces": {"a": [100, F.ARM_W / 2, zm], "b": [100, -F.ARM_W / 2, zm], "direction": "vertical"}}),
         dim("top", {"radial": {"edge": [rp, F.PAD_D / 2, z], "diameter": True}}),
         dim("top", {"radial": {"edge": [rp, 4.0, z], "diameter": True}}),
-        dim("top", {"radial": {"edge": [rp + h, h + 1.65, z], "diameter": True}}, override_text="4x Ø3.3 THRU"),
-        dim("top", {"linear": {"a": {"centre": [rp - h, -h + 1.65, z]}, "b": {"centre": [rp + h, -h + 1.65, z]},
-                               "direction": "horizontal"}}, offset_mm=-14),
-        dim("top", {"linear": {"a": {"centre": [rp + h, -h + 1.65, z]}, "b": {"centre": [rp + h, h + 1.65, z]},
-                               "direction": "vertical"}}, offset_mm=14),
+        dim("top", {"radial": {"edge": [ears[1], 1.65, z], "diameter": True}}, override_text="2x Ø3.3 THRU (seat HX-AL-09)"),
         dim("front", {"faces": {"a": [100, 0, G.z_bot], "b": [100, 0, z], "direction": "vertical"}}),
     ]
-    prev = [r0, 0, zm]
     for i, x in enumerate(holes):
         d.append(dim("top", {"linear": {"a": [r0, F.ARM_W / 2 - 2.0, z], "b": {"centre": [x, 1.65 if x != rp else 4.0, z]},
                                         "direction": "horizontal"}}, offset_mm=(28 + 8 * i)))
     return {"part": "HX-AL-01", "views": {"top": ("top", "1:1", [190, 150]), "front": "below"},
-            "dims": d, "note": "Lightening slots: full radius, not toleranced. Edge holes Ø3.3 for M3."}
+            "dims": d, "note": ("Lightening slots: full radius, not toleranced. Edge holes Ø3.3 for M3. "
+                                "The motor stands on the canted seat HX-AL-09 (ADR-0009): 2x M3x8 from below "
+                                "into its tapped ears; one arm for both cant signs.")}
+
+
+def seat_spec():
+    z0 = G.z_arm_top
+    cx, cy = S.seat_plan_centre()
+    ears = S.ear_points()
+    hi = cy - RM.SEAT_R  # high edge of the tilted top face
+    # the thickness at the low and high edge and the tilt are in the note: the tilted top face
+    # has no corner or parallel face that SolidCraft can dimension against
+    d = [
+        dim("top", {"radial": {"edge": [cx, hi, z0], "diameter": True}}),
+        dim("top", {"linear": {"a": {"centre": [ears[0][0], 1.25, z0]}, "b": {"centre": [ears[1][0], 1.25, z0]},
+                               "direction": "horizontal"}}, offset_mm=20),
+    ]
+    return {"part": "HX-AL-09", "views": {"top": ("top", "2:1", [150, 190]), "front": "right"}, "dims": d,
+            "note": (f"Top face {RM.cant_magnitude_deg():g} deg ±0.25 deg about the arm axis (ADR-0009). Thickness "
+                     f"{RM.SEAT_T_MIN:.1f} at the low edge, {RM.SEAT_T_MAX:.2f} at the high edge. Motor axis "
+                     f"{RM.motor_base_local()[1]:+.2f} mm off the rotor axis (tangential) so the propeller hub "
+                     "stays on the duct axis. 4x Ø3.3 on the 16 x 16 motor square and Ø10 shaft bore square to "
+                     "the top face; 4x Ø6.2 spot faces from below, 2.2 under the top face (M3x6 DIN 7984). "
+                     "2x M3 tapped through in the ears, vertical. 10 mm plate, 3 setups: flat; on a 10 deg "
+                     "angle block; upside down on the angle block. Turned 180 deg on the negative-cant rotors.")}
 
 
 def spoke_spec():
@@ -207,7 +228,7 @@ def make(spec: dict, out_dir: Path) -> dict:
         "material_name": mat_name,
         "density": rho,
         "title": f"{part.part_no} {part.name}",
-        "meta": {"part_number": part.part_no, "material": mat_name, "revision": "A (preliminary)",
+        "meta": {"part_number": part.part_no, "material": mat_name, "revision": "A4 (preliminary)",
                  "organization": "HexaSwarm (private project)", "project": "HexaSwarm HX-500",
                  "description": part.name, "finish": "deburr; Al parts clear or hard anodised"},
         "views": spec["views"],
@@ -226,7 +247,7 @@ def make(spec: dict, out_dir: Path) -> dict:
 def main():
     out_dir = OUT / "drawings"
     out_dir.mkdir(parents=True, exist_ok=True)
-    results = [make(f(), out_dir) for f in (arm_spec, spoke_spec, hub_spec, latch_core_spec, carrier_spec, pin_spec)]
+    results = [make(f(), out_dir) for f in (arm_spec, seat_spec, spoke_spec, hub_spec, latch_core_spec, carrier_spec, pin_spec)]
     (out_dir / "drawings_report.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     for r in results:
         v = r["value"] or {}

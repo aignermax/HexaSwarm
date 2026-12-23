@@ -13,7 +13,8 @@ from functools import lru_cache
 import cadquery as cq
 
 from params import G, density, is_probe_face, mm, spin, val
-from parts import core, dock, exhaust_guard, frame, pod_shell, purchased
+from parts import core, dock, exhaust_guard, frame, motor_seat, pod_shell, purchased
+from rotor_mount import placement
 
 # material key -> (density kg/m3 or None for purchased-by-mass, RGBA colour, label)
 MATERIALS = {
@@ -94,6 +95,8 @@ def catalogue() -> dict[str, Part]:
           printed=True),
         P("HX-AL-01", "Motor arm", frame.arm, "al6061_t6", "CNC mill, 3 mm plate, 2 setups",
           plate_2d=True),
+        P("HX-AL-09", "Canted motor seat (10 deg, ADR-0009)", motor_seat.build, "al6061_t6",
+          "CNC mill, 10 mm plate, 3 setups (2 on a 10 deg angle block)"),
         P("HX-AL-02", "Dock spoke", frame.spoke, "al6061_t6", "CNC mill, 3 mm plate, 1 setup",
           plate_2d=True),
         P("HX-AL-03", "Hub plate", frame.hub_plate, "al6061_t6", "CNC mill, 2 mm plate, 1 setup",
@@ -121,11 +124,11 @@ def catalogue() -> dict[str, Part]:
           mass_kg=val("cad.dock.servo_mass"), colour=(0.1, 0.1, 0.12, 1)),
         P("HX-BY-04", "Dock sensors (2 Hall, magnet, strain-gauge bridge)", dock.sensor_pack,
           "purchased", "purchased", mass_kg=val("cad.dock.sensor_mass"), colour=(0.1, 0.5, 0.3, 1)),
-        P("HX-BY-10", "Motor 2207-class", purchased.motor, "purchased", "purchased",
+        P("HX-BY-10", "Motor 2207-class", motor_seat.motor, "purchased", "purchased",
           mass_kg=val("propulsion.motor_mass"), colour=(0.12, 0.12, 0.14, 1)),
-        P("HX-BY-11", "Propeller 6 in, CCW", purchased.propeller, "purchased", "purchased",
+        P("HX-BY-11", "Propeller 6 in, CCW", motor_seat.propeller, "purchased", "purchased",
           mass_kg=val("propulsion.propeller_mass"), colour=PROP_COLOURS[1]),
-        P("HX-BY-12", "Propeller 6 in, CW", purchased.propeller, "purchased", "purchased",
+        P("HX-BY-12", "Propeller 6 in, CW", motor_seat.propeller, "purchased", "purchased",
           mass_kg=val("propulsion.propeller_mass"), colour=PROP_COLOURS[-1]),
         P("HX-BY-20", f"Battery {PACK_S}S{PACK_P}P Molicel P45B", purchased.battery, "purchased", "purchased",
           mass_kg=PACK_MASS, colour=(0.15, 0.30, 0.75, 1)),
@@ -159,10 +162,14 @@ def module() -> list[Instance]:
     for k in range(6):
         ang = 30.0 + 60.0 * k
         for pn, nm in (("HX-PR-01", "pod_shell"), ("HX-PR-02", "exhaust_guard"), ("HX-AL-01", "arm"),
-                       ("HX-BY-10", "motor"), ("HX-BY-31", "wiring_arm"), ("HX-BY-40", "fasteners")):
+                       ("HX-BY-31", "wiring_arm"), ("HX-BY-40", "fasteners")):
             out.append(Instance(c[pn], f"{nm}_{k}", ang))
+        # seat, motor and propeller are built for a positive cant; a negative cant turns them
+        # by 180 deg about the rotor axis (geometry.rotor_cant, ADR-0009)
+        cant_ang, cant_off = placement(k, ang)
         prop = "HX-BY-11" if spin(k) > 0 else "HX-BY-12"
-        out.append(Instance(c[prop], f"propeller_{k}", ang))
+        for pn, nm in (("HX-AL-09", "motor_seat"), ("HX-BY-10", "motor"), (prop, "propeller")):
+            out.append(Instance(c[pn], f"{nm}_{k}", cant_ang, cant_off))
     for i in range(6):
         ang = 60.0 * i
         off = _rot((G.apothem, 0.0, 0.0), ang)

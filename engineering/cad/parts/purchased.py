@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import cadquery as cq
 
-from common import box, cyl
-from params import G, mm, val
+from common import box
+from params import G, mm
 from parts import core, dock
 
 # Core layout for the 3-layer 6S3P pack (x +-65.5, y +-36.3, on the hub plate):
@@ -17,17 +17,6 @@ LIDAR_POS = (14.0, 63.0)    # +y crescent, clear of the core-shell screw tab at 
 CM5_POS = (0.0, -46.0)      # on edge, -y crescent
 ESC_X = 70.8                # on edge in the +-x corners of the core hexagon
 UWB_POS = (0.0, 66.0, 26.0)
-
-
-def motor() -> cq.Workplane:  # pod-local
-    d, h = mm("cad.propulsion_cad.motor_body_diameter"), mm("cad.propulsion_cad.motor_body_height")
-    return cyl(d / 2, G.z_arm_top, G.z_arm_top + h, G.rotor_r_pos, 0)
-
-
-def propeller() -> cq.Workplane:  # pod-local
-    hub = cyl(7.0, G.z_prop - G.prop_hub_h / 2, G.z_prop + G.prop_hub_h / 2, G.rotor_r_pos, 0)
-    disk = cyl(G.rotor_r, G.z_prop - 0.5, G.z_prop + 0.5, G.rotor_r_pos, 0)
-    return disk.union(hub)
 
 
 def battery() -> cq.Workplane:

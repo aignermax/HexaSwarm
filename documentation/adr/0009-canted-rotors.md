@@ -48,8 +48,10 @@ results are in `results.json → control`. A pattern has to pass four checks:
    possible.** With only five rotors left, no pattern can also hold the two sideways rows, so
    the module then has to accept a stray sideways push, and `stray_force_after_failure` gives
    its smallest value.
-4. **It keeps thrust-to-weight ≥ 2.0** (REQ-PROP-002) with both pack options: 6S3P at 3.52 kg
-   today, and 6S2P at 3.59 kg with the rev A3 dock that the CAD rework proposes.
+4. **It keeps thrust-to-weight ≥ 2.0** (REQ-PROP-002) with both pack options considered at the
+   time: 6S3P at 3.52 kg, and 6S2P at 3.59 kg with the rev A3 dock that the CAD rework proposed.
+   The module later became 4.08 kg (6S3P with the rev A3 dock); see the addendum under
+   Consequences.
 
 | rotor set | sideways force, level (3.52 kg) | max. vertical thrust, level | full control after failure of rotor … | stray push after such a failure (\|Fx\| + \|Fy\|) |
 |---|---|---|---|---|
@@ -116,30 +118,58 @@ The loads the deck has to resist are small against 2.6 N per module. These estim
 ## Consequences
 
 - **Thrust** (*calculated*). The module gives up 1.5 % of its hover thrust and 2.6 % of its
-  maximum thrust:
-  - thrust-to-weight falls from 2.11 to **2.05**, and to about 2.02 with 6S2P at 3.59 kg. That
-    still meets REQ-PROP-002, and at the low end of the C_T range it drops to 1.82;
-  - hover endurance falls from 11.7 to **11.4 min**;
-  - the 2 g manoeuvre current at the reserve rises from 148 to **152 A**, against the 135 A
+  maximum thrust. At the 3.52 kg of this decision:
+  - thrust-to-weight falls from 2.11 to 2.05; at the low end of the C_T range it drops to 1.82;
+  - hover endurance falls from 11.7 to 11.4 min;
+  - the 2 g manoeuvre current at the reserve rises from 148 to 152 A, against the 135 A
     rating, and the load-factor cap at the reserve falls from 1.91 to 1.88 g.
 
-  `engineering/generated` and the engineering documents are updated.
+  With the 4.08 kg module of the addendum below: T/W **1.77** (REQ-PROP-002 open), 9.0 min to
+  the reserve, 2 g not flyable, load-factor cap 1.62 g at the reserve. `engineering/generated`
+  and the engineering documents carry these values.
 - **Rotor-failure tolerance.** The set of tolerated single failures changes from {0, 1, 2, 3}
-  to {0, 1, 4, 5}. After a tolerated failure the module must accept a stray sideways push of
+  to {0, 1, 4, 5} at 3.52 kg (only {0, 5} at 4.08 kg, addendum below). After a tolerated failure the module must accept a stray sideways push of
   2.6–3.0 N (the vector the allocator minimises; the table gives the |Fx| + |Fy| optimum). S16 fails rotor 0, which is
   tolerated by both sets.
 - **The spin pattern changes** (PPNNPN to PPNPNN). This replaces the choice in the ADR-0003
   addendum. On the hardware it means swapping the propeller handedness and motor direction of
   rotors 3 and 4.
-- **CAD.** Every motor mount must be tilted by 10° about its arm axis, alternating. The tilt is
-  tangential, so the rotor disk stays inside its duct, but the blade tips move about ±13 mm up
-  and down, so tip clearance and the cut-out in the grating must be checked. This is still open
-  in the CAD model.
+- **CAD.** Every motor stands on a canted seat HX-AL-09, tilted by 10° about its arm axis,
+  alternating, built from `geometry.rotor_cant` (`engineering/cad/rotor_mount.py`,
+  `parts/motor_seat.py`). One seat part serves all six rotors: on the "−" rotors it is turned by
+  180° about the rotor axis. The seat shifts the motor base 4.08 mm tangentially, so that the
+  propeller hub stays on the duct axis. Blade-tip clearances (*calculated*,
+  `engineering/generated/rotor_mounts.json`, tested in `test_cad_rotor_mount.py`): 8.0 mm to the
+  duct wall at the radial tips (the documented minimum, `geometry.rotor_tip_clearance_min`;
+  9.2 mm at the tangential tips), 33.3 mm to the underside of the grating, 14.2 mm to the
+  exhaust guard; the tips move ±13.2 mm up and down. Without the tangential shift the duct-wall
+  clearance would drop to 5.1 mm. The seats add 0.087 kg to the CAD module.
 - **PX4 is *assumed*, not tried.** PX4's control allocation takes arbitrary rotor axes
   (`CA_ROTORn_AX/AY/AZ`) and computes a 6-row effectiveness matrix. Using the lateral rows
   needs a thrust setpoint with x and y components while the attitude is held. That is the
   fully actuated path; it has to be tried in SIH or SITL before the flight hardware relies on
   it.
+
+### Addendum 2026-12-23: the 4.08 kg module
+
+The CAD rev A3 dock weighs 0.118 kg per face, against the 0.025 kg the analysis had assumed,
+and the pack stays 6S3P (`documentation/engineering/electrical.md` section 3). The module is
+then 4.08 kg (analysis; 4.03 kg from the CAD with the seats), and the checks above change
+(*calculated*, `results.json → control`):
+
+| at 4.08 kg | upright, PPNNPN | alternating 10°, PPNPNN (chosen) |
+|---|---|---|
+| sideways force, level | 0 N | 2.46 N (0.60 m/s²) |
+| full control after failure of rotor … | 0, 3 | **0, 5** |
+| stray push after such a failure | 0 N | 3.7 N |
+
+With the heavier module the chosen set keeps full roll, pitch and yaw control after only two
+of the six single rotor failures, as the upright set does; at 3.52 kg it kept four. Failures of
+rotors 1 and 4 are then no longer tolerated in the sense of check 3, which is the case that tier 4
+of the allocator covers (this LP result is calculated; no scenario fails rotor 1 or 4). S16 fails
+rotor 0, which stays tolerated. The decision is not reopened here: getting the four
+tolerated failures back needs the module mass back near 3.5 kg, which is the same mass
+reduction that REQ-PROP-002 needs.
 
 ## Results (simulated)
 

@@ -78,7 +78,6 @@ class G:
     z_duct_bot = z_guard_top
     motor_h = mm("cad.propulsion_cad.motor_body_height")
     prop_hub_h = mm("cad.propulsion_cad.prop_hub_height")
-    z_prop = z_arm_top + motor_h + prop_hub_h / 2.0
 
     hatch_apothem = mm("cad.core.hatch_apothem")
 

@@ -9,6 +9,7 @@ import cadquery as cq
 
 from common import cyl, hex_mesh_face, kite_points, prism
 from params import G, mm
+from parts.motor_seat import footprint_both_signs
 from parts.pod_shell import boss_x
 
 CELL = mm("cad.pod.guard_cell")
@@ -40,5 +41,7 @@ def build() -> cq.Workplane:
     g = g.intersect(kite)
     for x in boss_x():
         g = g.union(cyl(3.5, z0, z0 + t, x, 0)).cut(cyl(1.7, z0 - 1, z0 + t + 1, x, 0))
+    # the canted motor seats stand on the arm in the same layer: clear both cant signs by 0.5 mm
+    g = g.cut(footprint_both_signs(z0 - 1, z0 + t + 1, grow=0.5))
     hub_clear = mm("cad.frame.hub_apothem") + 0.5  # stay clear of the hub plate (same layer)
     return g.cut(cq.Workplane("XY").box(200, 400, 20).translate((hub_clear - 100, 0, z0)))
