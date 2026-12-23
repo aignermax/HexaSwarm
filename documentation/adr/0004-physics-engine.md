@@ -8,7 +8,7 @@ Status: accepted (2026-12-22)
 |---|---|---|---|---|---|
 | Multibody + dynamic constraints at runtime | joints added/removed any step, per-axis stiffness/damping motors | excellent, but model topology is fixed at compile (equality constraints can be toggled) | excellent | via plugins | yes |
 | Vehicle / tyre | own raycast suspension model (here) | own | best (Chrono::Vehicle, tyre models) | basic | WheelCollider |
-| Force measurement on joints | joint impulses readable | yes | yes | yes | limited |
+| Force measurement on joints | joint impulses readable (docks use their own force law, ADR-0006) | yes | yes | yes | limited |
 | Distributed controller integration | same language, in-process or UDP | C API / Python | C++ / Python | ROS 2 | C# |
 | Deterministic, headless, faster than real time | yes (`enhanced-determinism`, cross-platform) | yes | yes | mostly | not guaranteed |
 | Runs in the browser | **yes (wasm)** | wasm port exists, immature | no | no | WebGL build, licence |

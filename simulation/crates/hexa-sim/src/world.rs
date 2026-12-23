@@ -30,8 +30,9 @@ pub struct SimWorld {
     pub links: Vec<DockLink>,
     /// Lateral (m) and angular (rad) misalignment of every probe at its first cone contact.
     pub first_contacts: Vec<(f64, f64, f64)>,
-    /// Latched links are rigid joints solved implicitly by the physics engine (keyed by probe, face).
-    pub(crate) link_joints: BTreeMap<(ModuleId, u8), (ImpulseJointHandle, f64)>,
+    /// When each latched link (keyed by probe, face) closed: the first 50 ms carry the seating
+    /// impulse and are not judged for pull-out.
+    pub(crate) latched_since: BTreeMap<(ModuleId, u8), f64>,
     /// Latched links pulled apart by tension above the retention force (lock slipped, not destroyed).
     pub link_overloads: usize,
     pub vehicle: Option<SimVehicle>,
@@ -73,7 +74,7 @@ impl SimWorld {
             network,
             statics: Vec::new(),
             payloads: Vec::new(),
-            link_joints: BTreeMap::new(),
+            latched_since: BTreeMap::new(),
             link_overloads: 0,
             events: Vec::new(),
             rng,
@@ -166,11 +167,15 @@ impl SimWorld {
         let m_eff = p.mass / 2.0;
         let i_eff = p.inertia[(0, 0)] / 2.0;
         let d = &p.dock;
+        let half = (p.geometry.flat_to_flat + p.geometry.dock_gap) / 2.0;
+        let (c_t_lock, c_r_lock) = explicit_lock_damping(p.mass, p.inertia[(0, 0)], half, d, self.cfg.dt);
         Some(DockStiffness {
             k_t: d.stiffness_translational,
             k_r: d.stiffness_rotational,
             c_t: 2.0 * d.damping_ratio.max(0.3) * (d.stiffness_translational * m_eff).sqrt(),
             c_r: 2.0 * d.damping_ratio.max(0.3) * (d.stiffness_rotational * i_eff).sqrt(),
+            c_t_lock,
+            c_r_lock,
             latch_retention: d.latch_retention,
             zeta: d.damping_ratio,
             capture_radius: d.capture_radius,
@@ -317,9 +322,6 @@ impl SimWorld {
         }
 
         let t = self.time;
-        // The solver reports the impulse of its last substep.
-        let impulse_to_force = self.physics.integration_parameters.num_solver_iterations as f64 / self.cfg.dt;
-        let half = pitch / 2.0;
         let mut links = std::mem::take(&mut self.links);
         for l in &mut links {
             let (ia, ib) = (self.index[&l.probe], self.index[&l.receptacle]);
@@ -328,38 +330,15 @@ impl SimWorld {
             let lf = dock::link_forces(l, &states[ia], &states[ib], &stiff, forward);
             let (ha, hb) = (self.modules[ia].body, self.modules[ib].body);
             let key = (l.probe, l.probe_face.index());
+            // Both latched and unlatched links are explicit force laws (see `dock::link_forces`):
+            // a latched pair is a 6-DoF spring-damper with the dock's stiffness and damping.
+            self.physics.bodies[ha].add_force_at_point(to_rapier(&lf.force), to_rapier(&lf.at_a), true);
+            self.physics.bodies[ha].add_torque(to_rapier(&lf.torque), true);
+            self.physics.bodies[hb].add_force_at_point(to_rapier(&-lf.force), to_rapier(&lf.at_b), true);
+            self.physics.bodies[hb].add_torque(to_rapier(&-lf.torque), true);
             if l.latched {
-                // Rigid lock: an implicit fixed joint between the two face anchors. Its reaction
-                // (from the previous solve) is the link load used for sensing and breakage.
-                let mut settling = true;
-                if let Some((h, since)) = self.link_joints.get(&key) {
-                    // The first 50 ms after the plunger snaps in carry the seating impulse.
-                    settling = t - since < 0.05;
-                    if let Some(j) = self.physics.impulse_joints.get(*h) {
-                        let i = j.impulses;
-                        let rot = states[ia].rotation;
-                        l.force = rot * Vector3::new(i[0], i[1], i[2]) * impulse_to_force;
-                        l.moment = rot * Vector3::new(i[3], i[4], i[5]) * impulse_to_force;
-                    }
-                } else {
-                    let (nx, ny) = l.probe_face.normal();
-                    let n = Vector3::new(nx, ny, 0.0) * half;
-                    // Implicit spring with the dock's stiffness: natural frequency of one module
-                    // against its neighbour (effective mass m/2).
-                    let m_eff = self.modules[ia].params.mass / 2.0;
-                    let hz = (stiff.k_t / m_eff).sqrt() / std::f64::consts::TAU;
-                    let softness = SpringCoefficients::new(hz, stiff.zeta);
-                    let joint = FixedJointBuilder::new()
-                        .local_anchor1(to_rapier(&n))
-                        .local_anchor2(to_rapier(&-n))
-                        .contacts_enabled(false)
-                        .softness(softness)
-                        .build();
-                    let h = self.physics.impulse_joints.insert(ha, hb, joint, true);
-                    self.link_joints.insert(key, (h, t));
-                    l.force = Vector3::zeros();
-                    l.moment = Vector3::zeros();
-                }
+                let since = *self.latched_since.entry(key).or_insert(t);
+                let settling = t - since < 0.05;
                 let n = states[ia].rotation * {
                     let (nx, ny) = l.probe_face.normal();
                     Vector3::new(nx, ny, 0.0)
@@ -378,16 +357,9 @@ impl SimWorld {
                         l.force.dot(&n)
                     ));
                 }
-            } else {
-                self.physics.bodies[ha].add_force_at_point(to_rapier(&lf.force), to_rapier(&lf.at_a), true);
-                self.physics.bodies[ha].add_torque(to_rapier(&lf.torque), true);
-                self.physics.bodies[hb].add_force_at_point(to_rapier(&-lf.force), to_rapier(&lf.at_b), true);
-                self.physics.bodies[hb].add_torque(to_rapier(&-lf.torque), true);
             }
-            if !l.latched
-                && let Some((h, _)) = self.link_joints.remove(&key)
-            {
-                self.physics.impulse_joints.remove(h, true);
+            if !l.latched {
+                self.latched_since.remove(&key);
             }
             if (l.latched, l.broken) != was {
                 let what = if l.broken {
@@ -439,4 +411,30 @@ impl SimWorld {
     pub(crate) fn radio_nodes(&self) -> BTreeMap<ModuleId, Vector3<f64>> {
         self.modules.iter().filter(|m| m.radio_alive).map(|m| (m.id, from_rapier(self.physics.bodies[m.body].translation()))).collect()
     }
+}
+
+/// Most latched links one module can carry (one per face).
+const LINKS_PER_BODY: f64 = 6.0;
+
+/// Damping of a latched link from its damping ratio, limited to what the explicit force law can
+/// carry at the physics step `dt`.
+///
+/// The link's forces are applied once per step (semi-implicit Euler), so a body under `n` links
+/// is stable only while `n · c · dt / m_mode ≤ 1` for each damper. The translational damper acts
+/// at the face anchor, `half` from the centre, and so also damps tilt: its mode mass is
+/// `1 / (2/m + 2·half²/I)` (both bodies move). Above that limit the damping is clamped: the
+/// joint is then less damped than `damping_ratio` asks, never unstable. The springs must be
+/// stable on their own (`n · k · dt² / m_mode < 2`); parameters outside that panic, because no
+/// clamp can make them physical.
+pub(crate) fn explicit_lock_damping(mass: f64, ixx: f64, half: f64, d: &hexa_core::params::DockParams, dt: f64) -> (f64, f64) {
+    let inv_t = 2.0 / mass + 2.0 * half * half / ixx;
+    let inv_r = 2.0 / ixx;
+    for (k, inv, what) in [(d.stiffness_translational, inv_t, "translational"), (d.stiffness_rotational, inv_r, "rotational")] {
+        let w2dt2 = LINKS_PER_BODY * k * inv * dt * dt;
+        assert!(w2dt2 < 2.0, "dock {what} stiffness {k} is unstable at dt {dt} s (n·k·dt²/m = {w2dt2:.2}); reduce dt");
+    }
+    let c_t = 2.0 * d.damping_ratio * (d.stiffness_translational * mass / 2.0).sqrt();
+    let c_r = 2.0 * d.damping_ratio * (d.stiffness_rotational * ixx / 2.0).sqrt();
+    let limit = |inv: f64| 1.0 / (LINKS_PER_BODY * dt * inv);
+    (c_t.min(limit(inv_t)), c_r.min(limit(inv_r)))
 }
