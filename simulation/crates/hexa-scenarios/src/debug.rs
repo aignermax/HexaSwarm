@@ -24,6 +24,8 @@ pub fn trace(s: &Session) {
         k_r: 0.0,
         c_t: 0.0,
         c_r: 0.0,
+        c_t_lock: 0.0,
+        c_r_lock: 0.0,
         latch_retention: 0.0,
         zeta: 0.0,
         capture_radius: 0.0,

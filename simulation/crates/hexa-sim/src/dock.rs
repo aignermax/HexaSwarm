@@ -62,6 +62,9 @@ pub struct DockStiffness {
     pub k_r: f64,
     pub c_t: f64,
     pub c_r: f64,
+    /// Damping of a latched pair (from the joint's damping ratio, not floored like the cone's).
+    pub c_t_lock: f64,
+    pub c_r_lock: f64,
     pub latch_retention: f64,
     /// Damping ratio of the latched joint.
     pub zeta: f64,
@@ -128,10 +131,11 @@ pub fn link_forces(link: &mut DockLink, a: &BodyState, b: &BodyState, s: &DockSt
         rel.scaled_axis()
     };
     let axial_err = gap - s.dock_gap;
-    // A latched link is a rigid joint solved by the physics engine (see `SimWorld`); only the
-    // unlatched cone contact is a force law.
+    // A latched link is the compliant lock: a 6-DoF spring-damper between the face anchors
+    // (translational and rotational stiffness and damping from `hx500.yaml`). It carries tension.
     let (force, torque) = if link.latched {
-        (Vector3::zeros(), Vector3::zeros())
+        let e = n * axial_err + lateral;
+        (e * s.k_t + dv * s.c_t_lock, rot_err * s.k_r + dw * s.c_r_lock)
     } else {
         // Cone guidance: lateral and angular centring, axial contact in compression only.
         let k = CONE_RATIO;
@@ -170,6 +174,8 @@ mod tests {
             k_r: 300.0,
             c_t: 140.0,
             c_r: 2.0,
+            c_t_lock: 140.0,
+            c_r_lock: 2.0,
             latch_retention: 400.0,
             zeta: 0.7,
             capture_radius: 0.012,
@@ -212,6 +218,23 @@ mod tests {
         assert!((l.gap - 0.004).abs() < 1e-12);
         assert!(l.latched);
         assert!(f.norm() < 1e-9 && t.norm() < 1e-9);
+    }
+
+    #[test]
+    fn a_latched_link_resists_tilt_and_tension_with_the_specified_stiffness() {
+        let s = stiff();
+        let (a, b) = (at(0.0, 0.0), at(0.504, 0.0));
+        let mut l = link();
+        link_forces(&mut l, &a, &b, &s, true);
+        assert!(l.latched);
+        // Neighbour rolled 0.05 rad about the shared face's axis: torque k_r · θ, not less.
+        let mut tilted = b;
+        tilted.rotation = UnitQuaternion::from_axis_angle(&Vector3::x_axis(), 0.05);
+        let t = link_forces(&mut l, &a, &tilted, &s, true).torque;
+        assert!((t.x - s.k_r * 0.05).abs() < 1e-6 * s.k_r, "{t:?}");
+        // Pulled 1 mm apart: tension k_t · 1 mm on the probe, towards the neighbour.
+        let f = link_forces(&mut l, &a, &at(0.505, 0.0), &s, true).force;
+        assert!((f.x - s.k_t * 0.001).abs() < 1e-6 * s.k_t, "{f:?}");
     }
 
     #[test]
