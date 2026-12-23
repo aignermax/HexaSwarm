@@ -1,0 +1,11 @@
+[package]
+name = "hexa-hal"
+description = "HexaSwarm hardware abstraction layer: the only way controllers see sensors and drive actuators"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hexa-core.workspace = true
+nalgebra.workspace = true
+serde.workspace = true

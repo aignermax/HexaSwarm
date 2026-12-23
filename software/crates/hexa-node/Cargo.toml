@@ -1,0 +1,15 @@
+[package]
+name = "hexa-node"
+description = "HexaSwarm module software (composition root): swarm agent + drone controller over a HAL. Library for SIL; binary for the companion computer."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hexa-core.workspace = true
+hexa-proto.workspace = true
+hexa-hal.workspace = true
+hexa-swarm.workspace = true
+hexa-drone.workspace = true
+nalgebra.workspace = true
+serde.workspace = true

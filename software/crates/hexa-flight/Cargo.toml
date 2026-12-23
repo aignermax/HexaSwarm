@@ -1,0 +1,12 @@
+[package]
+name = "hexa-flight"
+description = "Low-level flight control (cascaded position/attitude/rate control and hexarotor allocation). Stands in for PX4 in simulation and documents the control structure expected from the flight controller."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hexa-core.workspace = true
+hexa-hal.workspace = true
+nalgebra.workspace = true
+serde.workspace = true

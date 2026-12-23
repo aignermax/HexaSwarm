@@ -1,0 +1,12 @@
+[package]
+name = "hexa-drone"
+description = "HexaSwarm module controller: task execution, paths, docking faces. Talks to the world only through hexa-hal."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hexa-core.workspace = true
+hexa-hal.workspace = true
+nalgebra.workspace = true
+serde.workspace = true
