@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["software/crates/hexa-core", "software/crates/hexa-proto", "software/crates/hexa-hal", "software/crates/hexa-flight", "software/crates/hexa-swarm", "software/crates/hexa-drone", "software/crates/hexa-node", "simulation/crates/hexa-sim", "simulation/crates/hexa-scenarios"]
+members = ["software/crates/hexa-core", "software/crates/hexa-proto", "software/crates/hexa-hal", "software/crates/hexa-flight", "software/crates/hexa-swarm", "software/crates/hexa-drone", "software/crates/hexa-node", "software/crates/hexa-hal-px4", "simulation/crates/hexa-sim", "simulation/crates/hexa-scenarios"]
 
 [workspace.package]
 version = "0.1.0"
@@ -14,6 +14,8 @@ hexa-hal = { path = "software/crates/hexa-hal" }
 hexa-flight = { path = "software/crates/hexa-flight" }
 hexa-drone = { path = "software/crates/hexa-drone" }
 hexa-swarm = { path = "software/crates/hexa-swarm" }
+hexa-hal-px4 = { path = "software/crates/hexa-hal-px4" }
+hexa-node = { path = "software/crates/hexa-node" }
 hexa-sim = { path = "simulation/crates/hexa-sim" }
 nalgebra = { version = "0.34", features = ["serde-serialize"] }
 serde = { version = "1", features = ["derive"] }

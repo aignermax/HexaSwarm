@@ -347,6 +347,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "hexa-hal-px4"
+version = "0.1.0"
+dependencies = [
+ "hexa-core",
+ "hexa-drone",
+ "hexa-hal",
+ "hexa-node",
+ "hexa-swarm",
+ "nalgebra 0.34.2",
+]
+
+[[package]]
 name = "hexa-node"
 version = "0.1.0"
 dependencies = [
