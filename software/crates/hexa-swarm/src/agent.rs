@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use hexa_core::authority::{authority_on_deck, deck_offset, movement_authority};
 use hexa_core::eligibility::Ineligible;
 use hexa_core::formation::{ModuleStatus, Phase, PlannerConfig, Task};
 use hexa_core::graph::{FaceReport, StructureGraph};
@@ -11,7 +12,7 @@ use hexa_core::road::{RoadFrame, RoadLayout};
 use hexa_core::{Axial, ModuleId, Term};
 use hexa_hal::Micros;
 use hexa_proto::{EmergencyReason, Envelope, Heartbeat, Message, PROTOCOL_VERSION, Role, VEHICLE_ID};
-use nalgebra::Vector3;
+use nalgebra::{Vector2, Vector3};
 
 use crate::coordinator::{CoordinatorInput, CoordinatorState};
 
@@ -69,6 +70,9 @@ pub struct SwarmOutputs {
     /// Which module occupies each of those slots.
     pub occupants: BTreeMap<Axial, ModuleId>,
     pub notes: Vec<String>,
+    /// Coordinator only, with a fresh vehicle state: station the vehicle's front axle may reach
+    /// (`hexa_core::authority`).
+    pub authority: Option<f64>,
 }
 
 pub struct SwarmAgent {
@@ -209,7 +213,20 @@ impl SwarmAgent {
         // Checks that depend on where the wheels are fail closed: a vehicle once seen stays
         // where it was last seen, and while its state is stale nothing may leave.
         let vehicle_stale = self.vehicle.is_some() && vehicle.is_none();
-        let vp = self.cfg.vehicle.zip(self.vehicle.map(|(v, _)| v));
+        // The structure floats centimetres off its lattice and the vehicle moves with it: the
+        // emergency, departure and authority checks ask which cells the wheels stand on with
+        // the vehicle's place on the deck.
+        let placed: Vec<_> = self
+            .peers
+            .iter()
+            .map(|(id, p)| (*id, p.heartbeat.position.cast::<f64>()))
+            .chain(std::iter::once((self.id, own.position)))
+            .filter_map(|(id, p)| graph.slot(id).filter(|_| !graph.load_bearing_neighbors(id).is_empty()).map(|s| (s, p)))
+            .collect();
+        let offset = deck_offset(&self.cfg.frame, placed);
+        let shift = self.cfg.frame.local_to_world(offset) - self.cfg.frame.local_to_world(Vector2::zeros());
+        let on_deck = |v: VehicleState| VehicleState { position: v.position - shift, ..v };
+        let vp = self.cfg.vehicle.zip(self.vehicle.map(|(v, _)| on_deck(v)));
 
         if beat {
             let own_status = ModuleStatus { task: own.task, phase: own.phase, energy: own.energy, healthy: own.healthy };
@@ -282,7 +299,26 @@ impl SwarmAgent {
                 },
             )
         };
+        // The feed-forward keeps the lattice position: it should rather come early than late,
+        // and a deck pushed ahead by the vehicle climbing on must not lose it.
         let load_ff = self.load_feed_forward(now, &graph);
+        let authority = match (self.election.role, self.cfg.vehicle, vehicle) {
+            (Role::Coordinator, Some(params), Some(state)) => {
+                let front = params.wheel_positions(&on_deck(state))[..2]
+                    .iter()
+                    .map(|w| self.cfg.layout.station_of(self.cfg.frame.world_to_local(w)))
+                    .fold(f64::MIN, f64::max);
+                let silent: BTreeSet<ModuleId> = self
+                    .peers
+                    .iter()
+                    .filter(|(_, p)| now.saturating_sub(p.last_heard) > self.cfg.member_timeout)
+                    .map(|(id, _)| *id)
+                    .collect();
+                let granted = movement_authority(&self.cfg.layout, &graph, front, self.cfg.planner.min_wheel_links, &silent);
+                Some(authority_on_deck(&self.cfg.layout, granted, offset))
+            }
+            _ => None,
+        };
         let outputs = SwarmOutputs {
             task: self.task,
             frame: self.cfg.frame,
@@ -299,6 +335,7 @@ impl SwarmAgent {
             occupied: graph.modules().filter_map(|m| graph.slot(m)).collect(),
             occupants: graph.modules().filter_map(|m| graph.slot(m).map(|s| (s, m))).collect(),
             notes: if beat { self.coordinator.notes.clone() } else { Vec::new() },
+            authority,
         };
         let envs = out_msgs.into_iter().map(|m| self.envelope(now, m)).collect();
         (outputs, envs)

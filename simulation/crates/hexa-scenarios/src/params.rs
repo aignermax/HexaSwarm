@@ -138,12 +138,15 @@ pub fn from_sources(yaml: &str, mass_json: Option<&str>, prop_json: Option<&str>
     let dock = DockParams {
         capture_radius: s.yaml("docking.capture_radius"),
         capture_angle: s.yaml("docking.capture_angle").to_radians(),
+        cone_half_angle: s.yaml("docking.cone_half_angle_deg").to_radians(),
         stiffness_translational: s.yaml("docking.stiffness_translational"),
         stiffness_rotational: s.yaml("docking.stiffness_rotational"),
         damping_ratio: s.yaml("docking.damping_ratio"),
         force_limit: s.yaml("docking.force_limit"),
         moment_limit: s.yaml("docking.moment_limit"),
         latch_retention: s.yaml("docking.latch_retention_force"),
+        ejector_force: s.yaml("docking.ejector_force"),
+        ejector_stroke: s.yaml("docking.ejector_stroke"),
     };
     let vehicle = VehicleParams {
         mass: s.yaml("payload.vehicle_mass"),

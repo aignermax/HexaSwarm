@@ -11,7 +11,7 @@ pub fn crossing(id: &str, title: &str, description: &str, p: &Parameters, seed: 
     s.layout = hexa_core::road::RoadLayout::straight(length, s.frame.pitch);
     let cells = road_cells(&s, 0.0, length);
     s = with_platform(s, &cells, 0, 1.0);
-    s = with_vehicle(s, p);
+    s = with_vehicle(s, p, p.module.geometry.dock_gap);
     // A static platform: nothing behind the vehicle is recycled.
     s.planner.behind = 10.0 * length;
     s.duration = 6.0 + length / speed + 6.0;
@@ -60,4 +60,30 @@ pub fn s07_fast_crossing(p: &Parameters, seed: u64) -> Setup {
         1.0,
     );
     crossing_criteria(s, p, 3.6).expect(no_broken_links())
+}
+
+/// S09: the flying road. The vehicle drives further than the platform is long; modules behind it
+/// leave, fly round and dock ahead of it.
+pub fn s09_recycling_road(p: &Parameters, seed: u64) -> Setup {
+    let length = 7.0;
+    let initial = 2.6;
+    let speed = 0.04;
+    let mut s = base(
+        "S09",
+        "Recycling road: rear modules re-dock ahead",
+        "A 2.6 m platform and a vehicle that drives 4 m. Modules that fall behind the vehicle undock, fly round it and dock ahead, so the road moves with the vehicle.",
+        p,
+        seed,
+    );
+    s.layout = hexa_core::road::RoadLayout::straight(length, s.frame.pitch);
+    let cells = road_cells(&s, 0.0, initial);
+    s = with_platform(s, &cells, 0, 1.0);
+    s = with_vehicle(s, p, RECYCLING_CLEARANCE);
+    let stop = 4.0;
+    // The vehicle waits at the end of its movement authority while modules are recycled (one
+    // about every 14 s, two per section), so the run allows for the recycling as well as the drive.
+    s.duration = 6.0 + (stop + 0.4) / speed + 100.0;
+    let travel = initial + 3.0 * s.frame.pitch;
+    let s = s.at(3.0, Event::Drive(DriverMode::CruiseTo { speed, station: stop }));
+    crossing_criteria(s, p, travel).expect(recycles_completed(3)).expect(no_broken_links())
 }

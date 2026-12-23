@@ -30,6 +30,7 @@ pub fn base(id: &str, title: &str, description: &str, p: &Parameters, seed: u64)
         modules: Vec::new(),
         vehicle: None,
         statics: Vec::new(),
+        wheel_plates: Vec::new(),
         duration: 30.0,
         events: Vec::new(),
         criteria: Vec::new(),
@@ -72,10 +73,26 @@ pub fn with_platform(mut s: Setup, cells: &[Axial], spares: usize, energy: f64) 
     s
 }
 
+/// Gap that lets the first row recycle (m). A module docked on two faces 60° apart leaves along
+/// their bisector, which points at the abutment for the first row; it needs about probe length /
+/// cos 30° ≈ 23 mm of room to pull its probes out. The wheels roll over the gap on a lip.
+pub const RECYCLING_CLEARANCE: f64 = 0.04;
+/// Thickness of the plate that bridges the gap for the wheels (m).
+pub const LIP_THICKNESS: f64 = 0.004;
+/// How far the bridging plate reaches onto the first modules (m).
+pub const LIP_OVERLAP: f64 = 0.08;
+
 /// Abutment at the start of the road, its top level with the deck, with the vehicle on it.
 /// The two lattice rows are offset by half a pitch, so the abutment is stepped: each half ends
-/// one dock gap before the first module of its row.
-pub fn with_vehicle(mut s: Setup, p: &Parameters) -> Setup {
+/// `clearance` before the first module of its row. A clearance wider than the dock gap gets a
+/// wheel-only lip over it.
+///
+/// A static platform keeps the dock gap: the abutment is then also the backstop of a deck that
+/// a vehicle pushes back while it rolls on. A floating deck has almost no horizontal stiffness
+/// (its height loops keep it level, and a level deck cannot push sideways), so a crawling
+/// vehicle shoves it by up to 0.2 m (simulated, S06 at 0.02 m/s); behind a 40 mm gap that
+/// opens a hole for the wheels.
+pub fn with_vehicle(mut s: Setup, p: &Parameters, clearance: f64) -> Setup {
     let g = &p.module.geometry;
     let deck = ROAD_ALTITUDE + g.body_height / 2.0;
     let (c, _) = s.layout.point_at(0.0);
@@ -85,9 +102,18 @@ pub fn with_vehicle(mut s: Setup, p: &Parameters) -> Setup {
     // vertex of the first row-0 module so it never overlaps that module's slanted edges.
     let step_y = g.flat_to_flat / 3f64.sqrt() + g.dock_gap;
     for (y0, y1, first_x) in [(c.y - 0.45, step_y, 0.0), (step_y, c.y + 0.45, pitch / 2.0)] {
-        let end = first_x - g.flat_to_flat / 2.0 - g.dock_gap;
+        let end = first_x - g.flat_to_flat / 2.0 - clearance;
         let half = Vector3::new((end - back) / 2.0, (y1 - y0) / 2.0, deck / 2.0);
         s.statics.push((Vector3::new((end + back) / 2.0, (y0 + y1) / 2.0, deck / 2.0), half));
+        // Bridging plate over the gap for the wheels. On the demonstrator it is a flap (like a
+        // ferry ramp's lip) hinged at the abutment and resting on the first modules; it carries
+        // the wheels but never holds a module, so it is a wheel-only plate here, flush with the
+        // nominal deck, reaching LIP_OVERLAP onto the modules for the deck's surge.
+        if clearance > g.dock_gap {
+            let (lip0, lip1) = (end - 0.01, end + clearance + LIP_OVERLAP);
+            let lip = Vector3::new((lip1 - lip0) / 2.0, (y1 - y0) / 2.0, LIP_THICKNESS / 2.0);
+            s.wheel_plates.push((Vector3::new((lip0 + lip1) / 2.0, (y0 + y1) / 2.0, deck - LIP_THICKNESS / 2.0), lip));
+        }
     }
     let vp = VehicleSimParams::rc_car(p.vehicle);
     let cg = Vector3::new(-0.6, c.y, SimVehicle::spawn_height(&vp, deck));
@@ -155,5 +181,11 @@ pub fn level_within_limits() -> Criterion {
     crit("platform level: tilt ≤ 5°, height error ≤ 0.10 m", "REQ-SYS-003", |m| {
         let tilt = m.max_platform_tilt.to_degrees();
         (tilt <= 5.0 && m.max_height_error <= 0.10, format!("{tilt:.2}°, {:.3} m", m.max_height_error))
+    })
+}
+
+pub fn recycles_completed(min: usize) -> Criterion {
+    crit("modules recycled from behind to ahead of the vehicle", "REQ-SYS-002", move |m| {
+        (m.completed_recycles >= min, format!("{} completed (needed {min})", m.completed_recycles))
     })
 }

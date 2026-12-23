@@ -17,7 +17,7 @@ use crate::params::ModuleParams;
 pub enum Ineligible {
     /// The module has no slot in the structure.
     NotInStructure,
-    /// A dock of the module is mid-transition.
+    /// A dock of the module is still engaging (Approach to Verify) or faulted.
     NotSettled,
     /// A wheel stands on the module now or within the look-ahead horizon.
     UnderWheel,
@@ -56,13 +56,19 @@ pub struct DepartureContext<'a> {
 pub fn check_departure(m: ModuleId, ctx: &DepartureContext) -> Result<(), Ineligible> {
     let g = ctx.graph;
     let slot = g.slot(m).ok_or(Ineligible::NotInStructure)?;
-    if !g.is_settled(m) {
+    // Checked again during the module's own release, so its release states must not refuse it.
+    if !g.is_settled_for_departure(m) {
         return Err(Ineligible::NotSettled);
     }
     if ctx.wheel_cells.contains(&slot) {
         return Err(Ineligible::UnderWheel);
     }
-    let component = g.load_bearing_component(m, None);
+    // The structure the module leaves: itself plus what its neighbours carry. Built from its
+    // neighbours, because its own links stop being load-bearing once it starts to unload.
+    let mut component: BTreeSet<ModuleId> = g.load_bearing_component(m, None);
+    for n in g.latched_neighbors(m) {
+        component.extend(g.load_bearing_component(n, Some(m)));
+    }
     let busy_here = ctx.departing.iter().filter(|d| **d != m && component.contains(d)).count();
     let busy_adjacent = ctx.departing.iter().filter(|d| **d != m).any(|d| g.slot(*d).is_some_and(|s| s.distance(slot) <= 1));
     if busy_adjacent || busy_here >= ctx.max_concurrent {
@@ -174,9 +180,39 @@ mod tests {
         use crate::hex::Face;
         let mut g = docked_platform(&strip(3));
         let f = Face::new(0).unwrap();
-        g.report_face(ModuleId(0), f, FaceReport { partner: Some(ModuleId(2)), state: DockState::Unload });
+        g.report_face(ModuleId(0), f, FaceReport { partner: Some(ModuleId(2)), state: DockState::Verify });
         let p = fixtures::module();
         let none: BTreeSet<ModuleId> = BTreeSet::new();
         assert_eq!(check_departure(ModuleId(0), &ctx(&g, &BTreeSet::new(), &p, &none, 0.0)), Err(Ineligible::NotSettled));
+    }
+
+    #[test]
+    fn a_module_already_unloading_stays_eligible() {
+        // The drone re-checks its departure while it releases; its own Unload must not abort it.
+        use crate::docking::DockState;
+        use crate::graph::FaceReport;
+        use crate::hex::Face;
+        let mut g = docked_platform(&strip(3));
+        g.report_face(ModuleId(0), Face::new(0).unwrap(), FaceReport { partner: Some(ModuleId(2)), state: DockState::Unload });
+        let p = fixtures::module();
+        let none: BTreeSet<ModuleId> = BTreeSet::new();
+        assert_eq!(check_departure(ModuleId(0), &ctx(&g, &BTreeSet::new(), &p, &none, 0.0)), Ok(()));
+    }
+
+    #[test]
+    fn thrust_margin_counts_the_structure_a_module_is_unloading_from() {
+        use crate::docking::DockState;
+        use crate::graph::FaceReport;
+        let mut g = docked_platform(&strip(3));
+        // Module 0 has started to unload every link; the rest of the platform still carries.
+        for f in crate::hex::Face::ALL {
+            if let Some(r) = g.face(ModuleId(0), f) {
+                g.report_face(ModuleId(0), f, FaceReport { state: DockState::Unload, ..r });
+            }
+        }
+        let p = fixtures::module();
+        let none: BTreeSet<ModuleId> = BTreeSet::new();
+        let payload = p.spare_thrust(0.3) * 2.0;
+        assert_eq!(check_departure(ModuleId(0), &ctx(&g, &BTreeSet::new(), &p, &none, payload)), Ok(()));
     }
 }

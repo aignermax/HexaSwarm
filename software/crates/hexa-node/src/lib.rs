@@ -26,6 +26,8 @@ pub struct Telemetry {
     pub emergency: bool,
     pub emergency_cause: Option<(ModuleId, hexa_proto::EmergencyReason)>,
     pub notes: Vec<String>,
+    /// Movement authority granted to the vehicle while this node coordinates (m of road).
+    pub authority: Option<f64>,
     pub decode_errors: u64,
 }
 
@@ -52,6 +54,7 @@ impl ModuleSoftware {
             emergency: false,
             emergency_cause: None,
             notes: Vec::new(),
+            authority: None,
             decode_errors: 0,
         };
         Self { swarm: SwarmAgent::new(id, swarm, now_us), drone: DroneController::new(params, drone, initial), last: None, telemetry }
@@ -139,6 +142,7 @@ impl ModuleSoftware {
             emergency_cause: out.emergency_cause,
             notes: if out.notes.is_empty() { std::mem::take(&mut self.telemetry.notes) } else { out.notes.clone() },
             decode_errors: self.telemetry.decode_errors,
+            authority: out.authority,
         };
         self.last = Some(report);
         out

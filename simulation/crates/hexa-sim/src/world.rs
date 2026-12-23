@@ -119,6 +119,17 @@ impl SimWorld {
         self.statics.push(StaticBox { center: center.into(), half: half.into() });
     }
 
+    /// Fixed plate that only the vehicle's wheels touch (their contact is a ray query); module
+    /// bodies pass through it. Models a hinged flap that rides up out of a module's way.
+    pub fn add_wheel_plate(&mut self, center: Vector3<f64>, half: Vector3<f64>) {
+        let c = ColliderBuilder::cuboid(half.x, half.y, half.z)
+            .translation(to_rapier(&center))
+            .collision_groups(InteractionGroups::none())
+            .build();
+        self.physics.insert_collider(c, None);
+        self.statics.push(StaticBox { center: center.into(), half: half.into() });
+    }
+
     /// Loose rigid box of `mass` kg (payload test weights).
     pub fn add_dynamic_box(&mut self, center: Vector3<f64>, half: Vector3<f64>, mass: f64) {
         let body = self.physics.insert_body(RigidBodyBuilder::dynamic().translation(to_rapier(&center)).build());
@@ -179,6 +190,9 @@ impl SimWorld {
             latch_retention: d.latch_retention,
             zeta: d.damping_ratio,
             capture_radius: d.capture_radius,
+            cone_tan: d.cone_half_angle.tan(),
+            ejector_force: d.ejector_force,
+            ejector_stroke: d.ejector_stroke,
             flat_to_flat: p.geometry.flat_to_flat,
             dock_gap: p.geometry.dock_gap,
         })

@@ -17,7 +17,7 @@ use hexa_swarm::SwarmConfig;
 use nalgebra::Vector3;
 use serde::Serialize;
 
-use crate::driver::{Cruise, Steering};
+use crate::driver::{Authority, Cruise, Steering};
 use crate::metrics::Metrics;
 use crate::setup::{DriverMode, Event, Setup, WheelFault};
 
@@ -67,9 +67,14 @@ pub struct Session {
     pub recorder: Option<Recorder>,
     pub driver: DriverMode,
     cruise: Cruise,
+    /// Movement authority as the vehicle last heard it from the coordinator. The simulation
+    /// reads it from the coordinator's telemetry, like the emergency flag; the radio message to
+    /// the vehicle is not modelled yet.
+    authority: Authority,
     steps: u64,
     next_event: usize,
     seen: BTreeSet<(ModuleId, String)>,
+    last_plan_notes: Vec<String>,
     crashed: BTreeSet<ModuleId>,
     recognised: Option<ModuleId>,
     /// Time and module of an injected coordinator loss, until a successor is recognised.
@@ -84,6 +89,9 @@ impl Session {
         let mut world = SimWorld::new(setup.sim.clone());
         for (c, h) in &setup.statics {
             world.add_static_box(*c, *h);
+        }
+        for (c, h) in &setup.wheel_plates {
+            world.add_wheel_plate(*c, *h);
         }
         let roster: Vec<ModuleId> = setup.modules.iter().map(|m| ModuleId(m.id)).collect();
         let mut software = BTreeMap::new();
@@ -140,9 +148,11 @@ impl Session {
             recorder,
             driver: DriverMode::Manual(DriverInput::default()),
             cruise: Cruise::default(),
+            authority: Authority::default(),
             steps: 0,
             next_event: 0,
             seen: BTreeSet::new(),
+            last_plan_notes: Vec::new(),
             crashed: BTreeSet::new(),
             recognised: None,
             lost_at: None,
@@ -264,14 +274,30 @@ impl Session {
 
     fn drive(&mut self, dt: f64) {
         let emergency = self.software.values().any(|s| s.telemetry().emergency);
+        let now = self.world.time;
+        let granted = self
+            .software
+            .iter()
+            .filter(|(id, _)| self.world.module(**id).is_some_and(|m| m.radio_alive))
+            .filter_map(|(_, sw)| sw.telemetry().authority.map(|a| (sw.telemetry().term, a)))
+            .max_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        if let Some((_, station)) = granted {
+            self.authority.grant(station, now);
+        }
         let Some(mut state) = self.world.vehicle_state() else { return };
         let Some(v) = self.world.vehicle.as_mut() else { return };
         // The driver's speed control runs on wheel odometry, i.e. relative to the deck: speed
         // over the world would make it push a deck that gives way further away.
         state.speed = v.wheel_speed;
+        let front = v.params.body.wheel_positions(&state)[..2]
+            .iter()
+            .map(|w| self.setup.layout.station_of(self.setup.frame.world_to_local(w)))
+            .fold(f64::MIN, f64::max);
+        let held = !self.authority.may_proceed(now, front, state.speed);
         let input = match (&self.driver, emergency) {
             (_, true) | (DriverMode::Stop, _) => DriverInput { throttle: 0.0, brake: 1.0, steer: 0.0 },
             (DriverMode::Manual(i), _) => *i,
+            (DriverMode::Cruise(_) | DriverMode::CruiseTo { .. }, _) if held => DriverInput { throttle: 0.0, brake: 1.0, steer: 0.0 },
             (DriverMode::CruiseTo { station, .. }, _)
                 if self.setup.layout.station_of(self.setup.frame.world_to_local(&state.position)) >= *station =>
             {
@@ -314,6 +340,13 @@ impl Session {
                         "recycle" => self.metrics.completed_recycles += 1,
                         _ => self.metrics.completed_exchanges += 1,
                     }
+                }
+            }
+            // The coordinator's planner notes whenever they change, so a run explains its choices.
+            if tel.role == Role::Coordinator && !tel.notes.is_empty() && tel.notes != self.last_plan_notes {
+                self.last_plan_notes = tel.notes.clone();
+                for n in &tel.notes {
+                    self.metrics.notes.push(format!("t={t:.3} {id} plan: {n}"));
                 }
             }
             if tel.emergency && self.metrics.emergency_time.is_none() {

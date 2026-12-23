@@ -79,6 +79,9 @@ pub struct DockParams {
     pub capture_radius: f64,
     /// Maximum angular misalignment for capture (rad).
     pub capture_angle: f64,
+    /// Half angle of the receptacle cone (rad). Withdrawing the probe by `a` opens
+    /// `a · tan(half angle)` of lateral clearance.
+    pub cone_half_angle: f64,
     pub stiffness_translational: f64,
     pub stiffness_rotational: f64,
     pub damping_ratio: f64,
@@ -87,6 +90,10 @@ pub struct DockParams {
     pub moment_limit: f64,
     /// Passive latch retention force (N).
     pub latch_retention: f64,
+    /// Force (N) and stroke (m) of the ejector that pushes the probe out while the bolt is
+    /// retracted.
+    pub ejector_force: f64,
+    pub ejector_stroke: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -178,12 +185,15 @@ pub mod fixtures {
             dock: DockParams {
                 capture_radius: 0.012,
                 capture_angle: 5f64.to_radians(),
+                cone_half_angle: 30f64.to_radians(),
                 stiffness_translational: 2.0e5,
                 stiffness_rotational: 300.0,
                 damping_ratio: 0.1,
                 force_limit: 300.0,
                 moment_limit: 8.0,
                 latch_retention: 400.0,
+                ejector_force: 8.0,
+                ejector_stroke: 0.006,
             },
             battery: BatteryParams {
                 usable_energy_j: 0.8 * 194.4 * 3600.0,

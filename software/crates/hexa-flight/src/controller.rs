@@ -2,7 +2,7 @@
 //! → `mc_rate_control` → control allocation.
 
 use hexa_core::params::ModuleParams;
-use hexa_hal::{FlightCommand, NavState};
+use hexa_hal::{FlightCommand, FlightProfile, NavState};
 use nalgebra::{Matrix3, Rotation3, UnitQuaternion, Vector3, Vector4};
 use serde::{Deserialize, Serialize};
 
@@ -102,6 +102,21 @@ impl FlightController {
 
     pub fn set_vertical_gain_scale(&mut self, scale: f64) {
         self.vertical_gain_scale = scale;
+    }
+
+    /// Applies a gain schedule. Leaving a structure (back to `FlightProfile::FREE`) clears the
+    /// horizontal velocity integrator: while docked it has wound up against the structure's
+    /// offset from the module's slot, and a free module would fly that offset back into its
+    /// neighbours.
+    pub fn set_profile(&mut self, p: &FlightProfile) {
+        let was_free = self.vertical_gain_scale == FlightProfile::FREE.vertical_gain_scale && self.effective_inertia == self.inertia;
+        let leaving = *p == FlightProfile::FREE && !was_free;
+        if leaving {
+            self.vel_int.x = 0.0;
+            self.vel_int.y = 0.0;
+        }
+        self.set_inertia_scale(p.inertia_scale);
+        self.set_vertical_gain_scale(p.vertical_gain_scale);
     }
 
     pub fn reset(&mut self) {

@@ -15,6 +15,9 @@ use nalgebra::Vector3;
 
 use crate::faces::FaceView;
 
+/// Time constant (s) with which the pocket estimate follows the structure during the stroke.
+const INSERT_TRACKING: f64 = 0.5;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct InsertionConfig {
     pub standoff: f64,
@@ -128,6 +131,11 @@ impl Insertion {
     pub fn step(&mut self, nav: &NavState, views: &[FaceView; 6], pocket: &Pocket, dt: f64) -> (Vector3<f64>, f64, Outcome) {
         let c = self.cfg;
         let base = pocket.slot_world + self.bias;
+        if pocket.all_bearing {
+            // Latched on every target face, whatever the phase: a structure drifting into the
+            // module can complete the capture before the insertion stroke starts.
+            return (base - pocket.out * c.press, self.yaw_ref, Outcome::Seated);
+        }
         match self.phase {
             Phase::Align { settled } => {
                 let target = pocket.slot_world + self.bias + pocket.out * c.standoff;
@@ -146,9 +154,10 @@ impl Insertion {
                 (target, self.yaw_ref, Outcome::Continue)
             }
             Phase::Insert { depth, time } => {
-                if pocket.all_bearing {
-                    return (base - pocket.out * c.press, self.yaw_ref, Outcome::Seated);
-                }
+                // Keep following the pocket while pressing in: a floating structure moves by
+                // centimetres in the seconds the stroke takes.
+                self.observe(nav, views, pocket, (dt / INSERT_TRACKING).min(1.0));
+                let base = pocket.slot_world + self.bias;
                 let depth = (depth + c.insert_speed * dt).min(c.standoff + c.press);
                 let time = time + dt;
                 if time > c.insert_timeout {
@@ -235,6 +244,49 @@ mod tests {
         assert!(inserted, "went through the insert phase");
         assert!(pocket.all_bearing, "reached the seat");
         assert!((p.y - slot.y - 0.01).abs() < 0.002, "followed the neighbour laterally: {p:?}");
+    }
+
+    #[test]
+    fn the_stroke_follows_a_pocket_that_moves_during_insertion() {
+        let targets: BTreeSet<Face> = [Face::new(3).unwrap()].into();
+        let slot = Vector3::new(1.0, 0.0, 0.6);
+        let mut pocket =
+            Pocket { slot_world: slot, out: Vector3::new(1.0, 0.0, 0.0), targets: &targets, dock_gap: 0.004, all_bearing: false };
+        let mut ins = Insertion::new(InsertionConfig::default(), 0.0);
+        let mut p = slot + Vector3::new(0.05, 0.0, 0.0);
+        // The structure (and with it the pocket) drifts 3 cm sideways once the stroke starts.
+        let mut drift = 0.0;
+        for _ in 0..3000 {
+            if matches!(ins.phase, Phase::Insert { .. }) {
+                drift = (drift + 0.0002f64).min(0.03);
+            }
+            let gap_vec = Vector3::new(-(p.x - slot.x) - 0.004, drift - (p.y - slot.y), 0.0);
+            let (target, _, out) = ins.step(&nav(p), &views(gap_vec), &pocket, 0.02);
+            p += (target - p) * 0.3;
+            assert_ne!(out, Outcome::Failed);
+            if out == Outcome::Seated {
+                break;
+            }
+            // The cone centres what arrives within its capture radius (12 mm).
+            if (p.x - slot.x).abs() < 0.001 && (p.y - slot.y - drift).abs() < 0.008 {
+                pocket.all_bearing = true;
+            }
+        }
+        assert!(pocket.all_bearing, "seated in the moved pocket: {p:?}, drift {drift}");
+        assert_eq!(ins.retries, 0, "seated on the first stroke, not after a fresh alignment");
+    }
+
+    #[test]
+    fn a_capture_during_alignment_seats_the_module() {
+        // The structure drifted into the module while it was still aligning at the standoff:
+        // every target face latched. The module must seat, not keep pulling to the standoff.
+        let targets: BTreeSet<Face> = [Face::new(3).unwrap()].into();
+        let slot = Vector3::new(1.0, 0.0, 0.6);
+        let pocket = Pocket { slot_world: slot, out: Vector3::new(1.0, 0.0, 0.0), targets: &targets, dock_gap: 0.004, all_bearing: true };
+        let mut ins = Insertion::new(InsertionConfig::default(), 0.0);
+        assert!(matches!(ins.phase, Phase::Align { .. }));
+        let (_, _, out) = ins.step(&nav(slot), &views(Vector3::new(-0.004, 0.0, 0.0)), &pocket, 0.02);
+        assert_eq!(out, Outcome::Seated);
     }
 
     #[test]

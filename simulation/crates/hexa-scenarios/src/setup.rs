@@ -87,6 +87,8 @@ pub struct Setup {
     pub modules: Vec<ModuleSpawn>,
     pub vehicle: Option<(VehicleSimParams, Vector3<f64>, f64)>,
     pub statics: Vec<(Vector3<f64>, Vector3<f64>)>,
+    /// Plates only the wheels touch (centre, half extents): see `SimWorld::add_wheel_plate`.
+    pub wheel_plates: Vec<(Vector3<f64>, Vector3<f64>)>,
     pub duration: f64,
     pub events: Vec<(f64, Event)>,
     pub criteria: Vec<Criterion>,

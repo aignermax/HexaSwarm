@@ -105,9 +105,37 @@ impl StructureGraph {
         Face::ALL.into_iter().any(|f| self.face(m, f).is_some_and(|r| r.state.is_engaged()))
     }
 
+    /// Partners of the faces of `m` that are engaged.
+    pub fn engaged_partners(&self, m: ModuleId) -> Vec<ModuleId> {
+        Face::ALL.into_iter().filter_map(|f| self.face(m, f).filter(|r| r.state.is_engaged()).and_then(|r| r.partner)).collect()
+    }
+
     /// Every face of `m` is either load-bearing or free: no docking or undocking in progress.
     pub fn is_settled(&self, m: ModuleId) -> bool {
         Face::ALL.into_iter().all(|f| self.face(m, f).is_none_or(|r| matches!(r.state, DockState::LoadBearing | DockState::Free)))
+    }
+
+    /// No dock of `m` is on its way into the structure. Its own release (Unload, Unlock,
+    /// Depart) is the departure itself and does not count against it.
+    pub fn is_settled_for_departure(&self, m: ModuleId) -> bool {
+        Face::ALL.into_iter().all(|f| {
+            self.face(m, f).is_none_or(|r| {
+                matches!(r.state, DockState::LoadBearing | DockState::Free | DockState::Unload | DockState::Unlock | DockState::Depart)
+            })
+        })
+    }
+
+    /// Neighbours `m` is still latched to on both sides, including links it is releasing.
+    pub fn latched_neighbors(&self, m: ModuleId) -> Vec<ModuleId> {
+        Face::ALL
+            .into_iter()
+            .filter_map(|f| {
+                let mine = self.face(m, f)?;
+                let partner = mine.partner?;
+                let theirs = self.face(partner, f.opposite())?;
+                (mine.state.is_latched() && theirs.state.is_latched() && theirs.partner == Some(m)).then_some(partner)
+            })
+            .collect()
     }
 
     /// Connected component over load-bearing links that contains `start`, ignoring `excluded`.

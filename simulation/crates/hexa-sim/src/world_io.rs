@@ -88,8 +88,7 @@ impl SimWorld {
             m.power_mode = p;
         }
         if let Some(p) = hal.profile {
-            m.fc.set_inertia_scale(p.inertia_scale);
-            m.fc.set_vertical_gain_scale(p.vertical_gain_scale);
+            m.fc.set_profile(&p);
         }
         if !m.radio_alive {
             return;
