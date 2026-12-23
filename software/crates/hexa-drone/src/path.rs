@@ -20,6 +20,19 @@ pub fn outward(slot: Axial, occupied: &BTreeSet<Axial>, fallback: Vector2<f64>) 
     if v.norm() < 1e-6 { fallback } else { v.normalize() }
 }
 
+/// World direction (unit, horizontal) that backs a module straight out of the probes on
+/// `faces`: against the sum of their normals. `None` without faces or when they cancel.
+pub fn withdraw_direction(frame: &RoadFrame, faces: &BTreeSet<Face>) -> Option<Vector3<f64>> {
+    let v: Vector2<f64> = faces
+        .iter()
+        .map(|f| {
+            let (x, y) = f.normal();
+            -Vector2::new(x, y)
+        })
+        .sum();
+    (v.norm() > 1e-6).then(|| frame.local_to_world(v.normalize()) - frame.local_to_world(Vector2::zeros()))
+}
+
 /// Point `distance` outside the slot, at road altitude.
 pub fn staging(frame: &RoadFrame, slot: Axial, occupied: &BTreeSet<Axial>, fallback: Vector2<f64>, distance: f64) -> Vector3<f64> {
     let (x, y) = slot.to_xy(frame.pitch);
@@ -97,5 +110,18 @@ mod tests {
         c.advance(0.11);
         assert!(c.finished());
         assert!((c.position() - Vector3::new(1.0, 1.0, 0.0)).norm() < 1e-9);
+    }
+
+    #[test]
+    fn withdrawal_runs_against_the_bisector_of_the_engaged_probes() {
+        let frame = RoadFrame { origin: Vector3::new(1.0, 2.0, 0.6), yaw: 0.3, pitch: 0.504 };
+        let faces: BTreeSet<Face> = [Face::new(0).unwrap(), Face::new(5).unwrap()].into();
+        let d = withdraw_direction(&frame, &faces).unwrap();
+        // Faces at 0° and −60°: straight out is 150°, turned by the road heading.
+        let a = 150f64.to_radians() + 0.3;
+        assert!((d - Vector3::new(a.cos(), a.sin(), 0.0)).norm() < 1e-9, "{d:?}");
+        let opposite: BTreeSet<Face> = [Face::new(0).unwrap(), Face::new(3).unwrap()].into();
+        assert!(withdraw_direction(&frame, &opposite).is_none());
+        assert!(withdraw_direction(&frame, &BTreeSet::new()).is_none());
     }
 }

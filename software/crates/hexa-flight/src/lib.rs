@@ -33,12 +33,15 @@ pub(crate) mod tests {
             dock: DockParams {
                 capture_radius: 0.012,
                 capture_angle: 0.087,
+                cone_half_angle: 30f64.to_radians(),
                 stiffness_translational: 2e5,
                 stiffness_rotational: 300.0,
                 damping_ratio: 0.1,
                 force_limit: 300.0,
                 moment_limit: 8.0,
                 latch_retention: 400.0,
+                ejector_force: 8.0,
+                ejector_stroke: 0.006,
             },
             battery: BatteryParams {
                 usable_energy_j: 5.6e5,

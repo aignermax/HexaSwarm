@@ -21,6 +21,9 @@ pub const SEAT_LATERAL: f64 = 0.002;
 pub const LATCH_TRAVEL_TIME: f64 = 0.15;
 /// Stiffness of the cone guidance relative to the locked stiffness.
 const CONE_RATIO: f64 = 0.15;
+/// Radial play of the seated probe in its bore (m), from the module drawing: an unlatched
+/// probe tilts this far over its length before it bears on the bore.
+pub const PROBE_FLOAT: f64 = 0.0003;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DockLink {
@@ -69,6 +72,11 @@ pub struct DockStiffness {
     /// Damping ratio of the latched joint.
     pub zeta: f64,
     pub capture_radius: f64,
+    /// tan of the cone half angle: lateral clearance gained per metre of withdrawal.
+    pub cone_tan: f64,
+    /// Ejector: pushes an unlatched probe out while its owner's bolt is retracted (N, m).
+    pub ejector_force: f64,
+    pub ejector_stroke: f64,
     pub flat_to_flat: f64,
     pub dock_gap: f64,
 }
@@ -137,13 +145,40 @@ pub fn link_forces(link: &mut DockLink, a: &BodyState, b: &BodyState, s: &DockSt
         let e = n * axial_err + lateral;
         (e * s.k_t + dv * s.c_t_lock, rot_err * s.k_r + dw * s.c_r_lock)
     } else {
-        // Cone guidance: lateral and angular centring, axial contact in compression only.
+        // Cone guidance: lateral and angular centring, axial contact in compression only. The
+        // cone wall is only touched beyond the clearance that withdrawal has opened, so a module
+        // held by two probes at 60° can still back out along their bisector.
         let k = CONE_RATIO;
-        let mut f = lateral * (s.k_t * k) + (dv - n * dv.dot(&n)) * (s.c_t * k.sqrt());
+        let clearance = PROBE_FLOAT + (gap - s.dock_gap).max(0.0) * s.cone_tan;
+        let lat = lateral.norm();
+        let pressed = if lat > clearance { lateral * ((lat - clearance) / lat) } else { Vector3::zeros() };
+        // Damping acts only through wall contact, so a probe sliding freely in its clearance
+        // does not drag the neighbour along.
+        let mut f = Vector3::zeros();
+        if lat > clearance {
+            let dir = lateral / lat;
+            f += pressed * (s.k_t * k) + dir * (dv.dot(&dir) * s.c_t * k.sqrt());
+        }
         if axial_err < 0.0 {
             f += n * (axial_err * s.k_t + dv.dot(&n).min(0.0) * s.c_t);
         }
-        (f, rot_err * (s.k_r * k) + dw * (s.c_r * k.sqrt()))
+        if !plunger_forward && axial_err < s.ejector_stroke {
+            // The ejector pushes the probe (body a) out of the receptacle, fading over its stroke.
+            f -= n * (s.ejector_force * (1.0 - axial_err.max(0.0) / s.ejector_stroke));
+        }
+        // The probe resists tilting in proportion to how deep it still sits in the cone, and
+        // only beyond the angular play of the probe in its bore, which grows as the cone
+        // opens: a module that backs out has to tilt to fly, and must not tilt its neighbour.
+        let depth = (1.0 - (gap - s.dock_gap).max(0.0) / PROBE_LENGTH).clamp(0.0, 1.0);
+        let play = (PROBE_FLOAT + (gap - s.dock_gap).max(0.0) * s.cone_tan) / PROBE_LENGTH;
+        let tilt = rot_err.norm();
+        let torque = if tilt > play {
+            let dir = rot_err / tilt;
+            dir * ((tilt - play) * s.k_r * k) + dir * (dw.dot(&dir) * s.c_r * k.sqrt())
+        } else {
+            Vector3::zeros()
+        };
+        (f, torque * depth)
     };
     link.force = force;
     link.moment = torque;
@@ -179,6 +214,9 @@ mod tests {
             latch_retention: 400.0,
             zeta: 0.7,
             capture_radius: 0.012,
+            cone_tan: 30f64.to_radians().tan(),
+            ejector_force: 8.0,
+            ejector_stroke: 0.006,
             flat_to_flat: 0.5,
             dock_gap: 0.004,
         }

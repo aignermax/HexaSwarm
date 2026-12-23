@@ -29,6 +29,9 @@ pub fn trace(s: &Session) {
         latch_retention: 0.0,
         zeta: 0.0,
         capture_radius: 0.0,
+        cone_tan: 0.0,
+        ejector_force: 0.0,
+        ejector_stroke: 0.0,
         flat_to_flat: g.flat_to_flat,
         dock_gap: g.dock_gap,
     };

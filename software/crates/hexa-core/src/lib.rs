@@ -5,6 +5,7 @@
 //! layout, the wheel-load model, departure eligibility and formation planning.
 //! No I/O, clocks or threads live here (enforced by `tools/arch_guard.mjs`).
 
+pub mod authority;
 pub mod docking;
 pub mod eligibility;
 pub mod formation;

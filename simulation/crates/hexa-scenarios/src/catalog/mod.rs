@@ -23,6 +23,7 @@ pub fn all() -> Vec<(&'static str, Builder)> {
         ("S05", s05_static_payload),
         ("S06", s06_vehicle_crosses_platform),
         ("S07", s07_fast_crossing),
+        ("S09", s09_recycling_road),
         ("S13", s13_network_impairment),
         ("S14", s14_module_radio_loss),
         ("S15", s15_coordinator_failover),

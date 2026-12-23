@@ -249,14 +249,22 @@ pub fn plan(input: &PlannerInput) -> Plan {
         let mut surplus: Vec<(Axial, ModuleId)> =
             held.iter().filter(|(s, m)| !desired.contains(*s) && !departing.contains(*m)).map(|(s, m)| (*s, *m)).collect();
         surplus.sort_by(|a, b| input.layout.station_of_cell(a.0).total_cmp(&input.layout.station_of_cell(b.0)));
-        let candidate = surplus.into_iter().find(|(_, m)| ok(*m, &departing).is_ok());
+        let mut refused = Vec::new();
+        let candidate = surplus.into_iter().find(|(_, m)| match ok(*m, &departing) {
+            Ok(()) => true,
+            Err(why) => {
+                refused.push(format!("{m} {why:?}"));
+                false
+            }
+        });
         if let Some((from, m)) = candidate {
             tasks.insert(m, Task::Recycle { from, to: target });
             departing.insert(m);
             claimed.insert(target);
             moves += 1;
         } else {
-            notes.push(format!("slot {target:?} missing: no spare and no eligible surplus module"));
+            let why = if refused.is_empty() { "no surplus behind the window".to_string() } else { refused.join(", ") };
+            notes.push(format!("slot {target:?} missing: no spare and no eligible surplus module ({why})"));
             break;
         }
     }

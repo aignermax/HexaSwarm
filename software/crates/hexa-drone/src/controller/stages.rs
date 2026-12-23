@@ -8,7 +8,7 @@ use hexa_core::formation::{Phase, Task};
 use hexa_hal::{FlightCommand, NavState};
 use nalgebra::Vector3;
 
-use super::{Directive, DroneController, Stage, wrap_angle};
+use super::{Directive, DroneController, Stage, WITHDRAW_CLEAR, wrap_angle};
 use crate::faces::FaceView;
 use crate::insertion::{Insertion, InsertionConfig, Outcome, Pocket};
 use crate::path::{self, Carrot};
@@ -110,6 +110,7 @@ impl DroneController {
         &mut self,
         nav: &NavState,
         d: &Directive,
+        views: &[FaceView; 6],
         visible: &BTreeSet<Face>,
         engage: &mut BTreeSet<Face>,
         release: &mut BTreeSet<Face>,
@@ -119,7 +120,10 @@ impl DroneController {
             _ => d.frame.cell_at(&nav.position),
         };
         let hold = position(self.slot_hold(nav, d, from), d.frame.yaw, d.load_ff);
-        if !d.departure_ok {
+        // Once a latch is opening the module is leaving: its own links no longer count as
+        // structure, so the re-check cannot judge it any more and is not asked.
+        let committed = Face::ALL.into_iter().any(|f| matches!(self.faces.state(f), DockState::Unlock | DockState::Depart));
+        if !d.departure_ok && !committed {
             // Re-check failed: stay latched. After the timeout report failure and keep holding;
             // the planner turns a latched failure back into Hold of this slot.
             if self.stage_time >= self.cfg.release_timeout {
@@ -131,10 +135,26 @@ impl DroneController {
         release.extend(Face::ALL);
         let all_free = Face::ALL.into_iter().all(|f| matches!(self.faces.state(f), DockState::Free | DockState::Depart));
         if all_free && !self.faces.any_latched() {
+            let engaged: BTreeSet<Face> = Face::ALL
+                .into_iter()
+                .filter(|f| {
+                    let s = &views[f.index() as usize].sensing;
+                    s.partner_visible && s.gap < WITHDRAW_CLEAR
+                })
+                .collect();
+            // Back out straight along the probes, against the sum of the engaged face normals,
+            // and relative to where the module is: probes at 60° to each other open both
+            // cones only on their bisector, and any other direction drags a neighbour along by
+            // its cone wall. A module whose probes face each other cannot leave sideways.
             let mut occ = d.occupied.clone();
             occ.remove(&from);
-            let out = path::staging(&d.frame, from, &occ, self.side_of(d, from), self.cfg.staging_distance);
-            self.carrot = Some(Carrot::new(nav.position, vec![out], 0.15));
+            let away = path::withdraw_direction(&d.frame, &engaged)
+                .map(|dir| dir * self.cfg.withdraw_distance)
+                .unwrap_or_else(|| {
+                    path::staging(&d.frame, from, &occ, self.side_of(d, from), self.cfg.withdraw_distance) - d.frame.slot_world(from)
+                });
+            self.carrot = Some(Carrot::new(nav.position, vec![nav.position + away], 0.05));
+            self.withdraw_from = self.neighbour_anchor(nav, views, &engaged).map(|a| (a, engaged));
             self.set_stage(Stage::Withdraw);
         }
         hold

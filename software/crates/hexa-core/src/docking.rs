@@ -188,7 +188,16 @@ impl DockMachine {
             self.time_in_state = 0.0;
         }
         DockOutput {
-            latch: if matches!(self.state, DockState::Unlock | DockState::Depart) { LatchCommand::Release } else { LatchCommand::Hold },
+            // The bolt is spring-forward: a free face catches any probe that seats. A face the
+            // module is backing away from keeps it retracted, so a probe that swings back into
+            // the cone does not latch again.
+            latch: if matches!(self.state, DockState::Unlock | DockState::Depart)
+                || (self.state == DockState::Free && intent == DockIntent::Release)
+            {
+                LatchCommand::Release
+            } else {
+                LatchCommand::Hold
+            },
             may_close_in: self.state == DockState::Capture,
             transitioned: (next != from).then_some((from, next)),
         }

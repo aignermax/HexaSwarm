@@ -128,6 +128,11 @@ impl Insertion {
     pub fn step(&mut self, nav: &NavState, views: &[FaceView; 6], pocket: &Pocket, dt: f64) -> (Vector3<f64>, f64, Outcome) {
         let c = self.cfg;
         let base = pocket.slot_world + self.bias;
+        if pocket.all_bearing {
+            // Latched on every target face, whatever the phase: a structure drifting into the
+            // module can complete the capture before the insertion stroke starts.
+            return (base - pocket.out * c.press, self.yaw_ref, Outcome::Seated);
+        }
         match self.phase {
             Phase::Align { settled } => {
                 let target = pocket.slot_world + self.bias + pocket.out * c.standoff;
@@ -146,9 +151,6 @@ impl Insertion {
                 (target, self.yaw_ref, Outcome::Continue)
             }
             Phase::Insert { depth, time } => {
-                if pocket.all_bearing {
-                    return (base - pocket.out * c.press, self.yaw_ref, Outcome::Seated);
-                }
                 let depth = (depth + c.insert_speed * dt).min(c.standoff + c.press);
                 let time = time + dt;
                 if time > c.insert_timeout {
@@ -235,6 +237,19 @@ mod tests {
         assert!(inserted, "went through the insert phase");
         assert!(pocket.all_bearing, "reached the seat");
         assert!((p.y - slot.y - 0.01).abs() < 0.002, "followed the neighbour laterally: {p:?}");
+    }
+
+    #[test]
+    fn a_capture_during_alignment_seats_the_module() {
+        // The structure drifted into the module while it was still aligning at the standoff:
+        // every target face latched. The module must seat, not keep pulling to the standoff.
+        let targets: BTreeSet<Face> = [Face::new(3).unwrap()].into();
+        let slot = Vector3::new(1.0, 0.0, 0.6);
+        let pocket = Pocket { slot_world: slot, out: Vector3::new(1.0, 0.0, 0.0), targets: &targets, dock_gap: 0.004, all_bearing: true };
+        let mut ins = Insertion::new(InsertionConfig::default(), 0.0);
+        assert!(matches!(ins.phase, Phase::Align { .. }));
+        let (_, _, out) = ins.step(&nav(slot), &views(Vector3::new(-0.004, 0.0, 0.0)), &pocket, 0.02);
+        assert_eq!(out, Outcome::Seated);
     }
 
     #[test]

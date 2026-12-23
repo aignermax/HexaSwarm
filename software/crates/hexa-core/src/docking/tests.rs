@@ -181,3 +181,13 @@ fn fault_reset_reverifies_when_still_latched() {
     m.step(DockIntent::Reset, &seated_latched(10.0), DT);
     assert_eq!(m.state(), DockState::Verify);
 }
+
+#[test]
+fn a_face_backed_away_from_keeps_its_bolt_retracted_when_free() {
+    let mut m = machine();
+    let out = m.step(DockIntent::Release, &visible(0.01), DT);
+    assert_eq!(m.state(), DockState::Free);
+    assert_eq!(out.latch, LatchCommand::Release);
+    // Without the intent the spring-forward bolt is out again.
+    assert_eq!(m.step(DockIntent::Hold, &visible(0.01), DT).latch, LatchCommand::Hold);
+}

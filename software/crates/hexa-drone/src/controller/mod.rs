@@ -13,7 +13,7 @@ use hexa_hal::{FlightCommand, FlightProfile, ModuleHal, NavState};
 use nalgebra::{Vector2, Vector3};
 use serde::{Deserialize, Serialize};
 
-use crate::faces::Faces;
+use crate::faces::{FaceView, Faces};
 use crate::insertion::{Insertion, InsertionConfig};
 use crate::path::{self, Carrot};
 use crate::platform;
@@ -34,12 +34,21 @@ pub struct Directive {
     pub occupants: BTreeMap<Axial, ModuleId>,
 }
 
+/// Face gap (m) beyond which a probe is out of its 20 mm cone and the module may fly sideways.
+const WITHDRAW_CLEAR: f64 = 0.03;
+/// Longest back-out before moving on regardless (a neighbour that cannot be seen any more).
+const WITHDRAW_TIMEOUT: f64 = 8.0;
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DroneConfig {
     /// Landing pad of this module (world).
     pub home: Vector3<f64>,
     pub lane_offset: f64,
     pub staging_distance: f64,
+    /// How far a released module backs out of its slot before it turns away (m): enough to pull
+    /// its probes clear (probe length / cos 30° plus margin), short enough to stay clear of an
+    /// abutment or of structure behind it.
+    pub withdraw_distance: f64,
     pub transit_speed: f64,
     pub approach_speed: f64,
     pub climb_speed: f64,
@@ -59,6 +68,7 @@ impl DroneConfig {
             home,
             lane_offset: 0.9,
             staging_distance: 0.45,
+            withdraw_distance: 0.045,
             transit_speed: 1.0,
             approach_speed: 0.08,
             climb_speed: 0.8,
@@ -110,6 +120,9 @@ pub struct DroneController {
     stage: Stage,
     phase: Phase,
     carrot: Option<Carrot>,
+    /// Backing out of a structure: where the neighbours' faces were when the module started
+    /// (mean, world frame) and which faces must come clear.
+    withdraw_from: Option<(Vector3<f64>, BTreeSet<Face>)>,
     stage_time: f64,
     /// Low-passed offset between where the neighbours say we are and the nominal slot.
     bias: Vector3<f64>,
@@ -134,6 +147,7 @@ impl DroneController {
             stage: Stage::Landed,
             phase: Phase::InProgress,
             carrot: None,
+            withdraw_from: None,
             stage_time: 0.0,
             bias: Vector3::zeros(),
             goal: None,
@@ -263,7 +277,22 @@ impl DroneController {
         }
     }
 
+    /// Mean world position of the neighbour faces seen on `faces` (from the face cameras).
+    fn neighbour_anchor(&self, nav: &NavState, views: &[FaceView; 6], faces: &BTreeSet<Face>) -> Option<Vector3<f64>> {
+        let half = self.params.geometry.flat_to_flat / 2.0;
+        let seen: Vec<Vector3<f64>> = faces
+            .iter()
+            .filter_map(|f| {
+                let o = views[f.index() as usize].observation.as_ref()?;
+                let (nx, ny) = f.normal();
+                Some(nav.position + nav.attitude * (Vector3::new(nx, ny, 0.0) * half + o.offset))
+            })
+            .collect();
+        (!seen.is_empty()).then(|| seen.iter().sum::<Vector3<f64>>() / seen.len() as f64)
+    }
+
     fn after_withdraw(&mut self, nav: &NavState, d: &Directive) {
+        self.withdraw_from = None;
         match self.goal {
             Some(slot) => {
                 let st = path::staging(&d.frame, slot, &d.occupied, self.side_of(d, slot), self.cfg.staging_distance);
@@ -331,6 +360,11 @@ impl DroneController {
                 release.insert(f);
             }
         }
+        if self.stage == Stage::Withdraw
+            && let Some((_, faces)) = &self.withdraw_from
+        {
+            release.extend(faces.iter().copied());
+        }
         if !matches!(self.stage, Stage::Docking | Stage::Docked) {
             // Fly with the road's heading, so body faces and lattice faces coincide.
             self.yaw_ref = d.frame.yaw;
@@ -353,8 +387,23 @@ impl DroneController {
                 FlightCommand::Land { descent_rate: 0.5 }
             }
             Stage::Climb | Stage::Transit | Stage::Withdraw => {
-                let (p, v) = self.carrot.as_mut().map(|c| c.advance(dt)).unwrap_or((nav.position, Vector3::zeros()));
-                let done = self.carrot.as_ref().is_none_or(Carrot::finished) && (nav.position - p).norm() < 0.08;
+                let (mut p, v) = self.carrot.as_mut().map(|c| c.advance(dt)).unwrap_or((nav.position, Vector3::zeros()));
+                let carrot_done = self.carrot.as_ref().is_none_or(Carrot::finished);
+                let mut done = carrot_done && (nav.position - p).norm() < 0.08;
+                if self.stage == Stage::Withdraw
+                    && let Some((start, faces)) = self.withdraw_from.clone()
+                {
+                    // Back out relative to the neighbours, which move with the structure, and
+                    // finish when every probe is out of its cone.
+                    if let Some(now) = self.neighbour_anchor(&nav, &views, &faces) {
+                        p += now - start;
+                    }
+                    let clear = faces.iter().all(|f| {
+                        let s = &views[f.index() as usize].sensing;
+                        !s.partner_visible || s.gap > WITHDRAW_CLEAR
+                    });
+                    done = carrot_done && (clear || self.stage_time > WITHDRAW_TIMEOUT);
+                }
                 if self.stage == Stage::Withdraw {
                     release.extend(Face::ALL);
                 }
@@ -392,7 +441,7 @@ impl DroneController {
             }
             Stage::Docking => self.docking(&nav, d, &views, &visible, &mut engage, dt),
             Stage::Docked => self.docked(&nav, d, &visible, &release, &mut engage, dt),
-            Stage::Releasing => self.releasing(&nav, d, &visible, &mut engage, &mut release),
+            Stage::Releasing => self.releasing(&nav, d, &views, &visible, &mut engage, &mut release),
             Stage::Descend => {
                 if self.touched_down(&nav) {
                     self.set_stage(Stage::Landed);
