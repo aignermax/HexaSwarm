@@ -62,6 +62,8 @@ pub struct FlightController {
     rate_int: Vector3<f64>,
     prev_rate_err: Vector3<f64>,
     land_hold: Option<Vector3<f64>>,
+    /// Multiple of the vertical position and velocity gains (docked modules hold height stiffer).
+    vertical_gain_scale: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -85,6 +87,7 @@ impl FlightController {
             rate_int: Vector3::zeros(),
             prev_rate_err: Vector3::zeros(),
             land_hold: None,
+            vertical_gain_scale: 1.0,
         }
     }
 
@@ -95,6 +98,10 @@ impl FlightController {
     /// Schedules the attitude loops for a plant `scale` times the module's own inertia.
     pub fn set_inertia_scale(&mut self, scale: Vector3<f64>) {
         self.effective_inertia = Matrix3::from_diagonal(&scale) * self.inertia;
+    }
+
+    pub fn set_vertical_gain_scale(&mut self, scale: f64) {
+        self.vertical_gain_scale = scale;
     }
 
     pub fn reset(&mut self) {
@@ -125,6 +132,11 @@ impl FlightController {
                 (hold, Vector3::zeros(), Vector3::zeros(), yaw, 0.0, Some(descent_rate))
             }
         };
+
+        let mut gains = *g;
+        gains.pos_p.z *= self.vertical_gain_scale;
+        gains.vel_p.z *= self.vertical_gain_scale;
+        let g = &gains;
 
         // Position → velocity setpoint.
         let mut vel_sp = g.pos_p.component_mul(&(pos_sp - nav.position)) + vel_ff;

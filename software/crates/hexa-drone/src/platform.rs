@@ -46,6 +46,12 @@ pub fn rigid_slot_target(frame: &RoadFrame, slot: Axial, occupied: &BTreeSet<Axi
 /// Roll and pitch keep the free module's tuning: the structure's roll and pitch are held by
 /// every module holding its own height (thrust differences over long lever arms), not by the
 /// modules' own small roll and pitch torques.
+/// Vertical gain multiple of a docked module (see `FlightProfile::vertical_gain_scale`).
+/// With ×2 the velocity loop crosses over near 8 rad/s, a third of the motor pole (τ = 0.04 s).
+/// Slow crossings (0.04 m/s) let the deck sag under the wheels long enough to push the
+/// platform sideways with ×1; ×1.5 to ×2.5 hold it (S06 at 0.04 and 0.3 m/s).
+pub const DOCKED_VERTICAL_GAIN: f64 = 2.0;
+
 pub fn docked_profile(mass: f64, izz: f64, slots: &BTreeSet<Axial>, pitch: f64) -> FlightProfile {
     let n = slots.len().max(1) as f64;
     let xy = |a: &Axial| {
@@ -55,7 +61,7 @@ pub fn docked_profile(mass: f64, izz: f64, slots: &BTreeSet<Axial>, pitch: f64) 
     let c = slots.iter().map(xy).sum::<Vector2<f64>>() / n;
     let spread: f64 = slots.iter().map(|a| (xy(a) - c).norm_squared()).sum();
     let share = izz + mass * spread / n;
-    FlightProfile { inertia_scale: Vector3::new(1.0, 1.0, share / izz) }
+    FlightProfile { inertia_scale: Vector3::new(1.0, 1.0, share / izz), vertical_gain_scale: DOCKED_VERTICAL_GAIN }
 }
 
 fn wrap(a: f64) -> f64 {
