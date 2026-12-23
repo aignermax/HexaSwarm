@@ -26,13 +26,13 @@ pub fn s01_single_module_join(p: &Parameters, seed: u64) -> Setup {
         }))
 }
 
-/// S02: a module joins a lone docked neighbour in a steady crosswind with gusts, so the final
-/// approach starts misaligned and the cone must capture it.
+/// S02: a module joins a lone docked neighbour in a steady crosswind with gusts. The run reports
+/// the misalignment the cone actually captured; it does not force the 12 mm / 5° extremes.
 pub fn s02_capture_in_crosswind(p: &Parameters, seed: u64) -> Setup {
     let mut s = base(
         "S02",
         "Docking capture in a gusty crosswind",
-        "Module 0 holds slot (0,0). Module 1 takes off and docks to it in a 2 m/s crosswind with 0.8 m/s gusts.",
+        "Module 0 holds slot (0,0). Module 1 takes off and docks to it in a 2 m/s crosswind with 0.8 m/s gusts; the misalignment at first cone contact is measured.",
         p,
         seed,
     );
@@ -42,6 +42,10 @@ pub fn s02_capture_in_crosswind(p: &Parameters, seed: u64) -> Setup {
     s.stop_when_passed = true;
     let s = s.at(0.0, Event::Fault(hexa_sim::faults::Fault::Wind { velocity: nalgebra::Vector3::new(0.0, 2.0, 0.0), gust_sigma: 0.8 }));
     s.expect(no_crash())
+        .expect(crit("captured misalignment within the cone's range", "REQ-DOCK-001", |m| {
+            let (lat, ang) = (m.value("capture_lateral_max_mm"), m.value("capture_angle_max_deg"));
+            (lat <= 12.0 && ang <= 5.0, format!("{lat:.1} mm, {ang:.2}° at first contact"))
+        }))
         .expect(no_broken_links())
         .expect(crit("join completed", "REQ-DOCK-001", |m| (m.completed_joins >= 1, format!("{} joins", m.completed_joins))))
         .expect(crit("both modules docked", "REQ-DOCK-001", |m| (m.docked_modules_end == 2, format!("{}/2", m.docked_modules_end))))
@@ -94,7 +98,8 @@ pub fn s04_platform_hold(p: &Parameters, seed: u64) -> Setup {
         .expect(tilt_within_limit())
 }
 
-/// S05: an unannounced static payload, first on an inner module, then on an edge module.
+/// S05: an unannounced static payload, first on a module halfway along the platform, then on
+/// its last module.
 ///
 /// The vehicle's own load is fed forward from its transponder; a load nobody announced is only
 /// felt through height error, and the per-module height integrators are slow. Measured
@@ -103,8 +108,8 @@ pub fn s04_platform_hold(p: &Parameters, seed: u64) -> Setup {
 pub fn s05_static_payload(p: &Parameters, seed: u64) -> Setup {
     let mut s = base(
         "S05",
-        "Unannounced static payload at the centre and at the edge",
-        "An 8-module platform carries a 0.5 kg block dropped on an inner module, then a second one on an edge module. Nobody tells the swarm about them.",
+        "Unannounced static payload midway and at the end",
+        "An 8-module, two-row platform carries a 0.5 kg block dropped on a module halfway along it, then a second one on its last module. Nobody tells the swarm about them.",
         p,
         seed,
     );

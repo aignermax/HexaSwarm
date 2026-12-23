@@ -1,20 +1,19 @@
-//! Faults during a loaded crossing (S13–S20). REQ-SYS-004: any one rotor, dock joint or module
+//! Faults during a loaded crossing (S13–S17). REQ-SYS-004: any one rotor, dock joint or module
 //! radio may fail without the vehicle dropping.
 
-use hexa_core::{Face, ModuleId};
 use hexa_sim::faults::Fault;
 
 use super::vehicle::{crossing, crossing_criteria};
 use crate::common::*;
 use crate::params::Parameters;
-use crate::setup::{Event, Setup};
+use crate::setup::{Event, Setup, WheelFault};
 
-/// Module whose deck carries the front wheels about `t` s into a 0.3 m/s crossing of the
-/// two-row platform: the vehicle starts driving at 3 s from x = -0.6 m.
-fn module_under_vehicle(t: f64) -> ModuleId {
-    let x: f64 = -0.6 + 0.13 + 0.3 * (t - 3.0);
-    // Row r = 0 holds the even ids at x = 0, 0.504, ...; the lane runs between the rows.
-    ModuleId((2.0 * (x / 0.504).round()).max(0.0) as u16)
+/// The fault landed on a module that was carrying the front wheel (simulation truth).
+fn fault_hit_loaded_module() -> crate::setup::Criterion {
+    crit("fault injected under a loaded wheel", "REQ-SYS-004", |m| {
+        let load = m.values.get("fault_target_wheel_load").copied().unwrap_or(0.0);
+        (load > 1.0, format!("front wheel load on the victim {load:.1} N"))
+    })
 }
 
 pub fn s13_network_impairment(p: &Parameters, seed: u64) -> Setup {
@@ -32,18 +31,24 @@ pub fn s13_network_impairment(p: &Parameters, seed: u64) -> Setup {
 }
 
 pub fn s14_module_radio_loss(p: &Parameters, seed: u64) -> Setup {
-    let victim = module_under_vehicle(8.0);
     let s = crossing(
         "S14",
         "A module's radio fails under the vehicle",
-        "During an S06 crossing the radio of the module carrying the front wheels goes silent. It keeps flying on its last task; the others declare it lost.",
+        "During an S06 crossing the radio (transmit and receive) of the module carrying the front-left wheel goes silent; the others must stop counting on it.",
         p,
         seed,
         3.0,
         0.3,
     )
-    .at(8.0, Event::Fault(Fault::RadioLoss { module: victim }));
-    crossing_criteria(s, p, 2.3).expect(no_broken_links()).expect(single_coordinator())
+    .at(8.0, Event::UnderFrontWheel(WheelFault::RadioLoss));
+    crossing_criteria(s, p, 2.3).expect(fault_hit_loaded_module()).expect(no_broken_links()).expect(single_coordinator()).expect(crit(
+        "silent module declared lost within 0.6 s",
+        "REQ-SW-003",
+        |m| match m.values.get("loss_detected_after") {
+            Some(t) => (*t <= 0.6, format!("{t:.2} s")),
+            None => (false, "never declared lost".into()),
+        },
+    ))
 }
 
 pub fn s15_coordinator_failover(p: &Parameters, seed: u64) -> Setup {
@@ -68,32 +73,32 @@ pub fn s15_coordinator_failover(p: &Parameters, seed: u64) -> Setup {
 }
 
 pub fn s16_rotor_failure_under_load(p: &Parameters, seed: u64) -> Setup {
-    let victim = module_under_vehicle(8.0);
     let s = crossing(
         "S16",
         "Rotor failure under the vehicle",
-        "During an S06 crossing one rotor of the module carrying the front wheels stops.",
+        "During an S06 crossing one rotor of the module carrying the front-left wheel stops.",
         p,
         seed,
         3.0,
         0.3,
     )
-    .at(8.0, Event::Fault(Fault::RotorFailure { module: victim, rotor: 0 }));
-    crossing_criteria(s, p, 2.3).expect(no_broken_links())
+    .at(8.0, Event::UnderFrontWheel(WheelFault::Rotor(0)));
+    crossing_criteria(s, p, 2.3).expect(fault_hit_loaded_module()).expect(no_broken_links())
 }
 
 pub fn s17_dock_failure_under_load(p: &Parameters, seed: u64) -> Setup {
-    let victim = module_under_vehicle(8.0);
     let s = crossing(
         "S17",
         "Dock joint fails under the vehicle",
-        "During an S06 crossing the forward joint of the module carrying the front wheels opens for good.",
+        "During an S06 crossing the forward joint of the module carrying the front-left wheel opens for good.",
         p,
         seed,
         3.0,
         0.3,
     )
-    .at(8.0, Event::Fault(Fault::DockFailure { module: victim, face: Face::ALL[0] }));
-    crossing_criteria(s, p, 2.3)
-        .expect(crit("no further joint lost", "REQ-SYS-004", |m| (m.links_broken <= 1, format!("{} broken (1 injected)", m.links_broken))))
+    .at(8.0, Event::UnderFrontWheel(WheelFault::ForwardDock));
+    crossing_criteria(s, p, 2.3).expect(fault_hit_loaded_module()).expect(crit("exactly the injected joint lost", "REQ-SYS-004", |m| {
+        let opened = m.values.get("fault_joints_opened").copied().unwrap_or(0.0);
+        (opened == 1.0 && m.links_broken == 1, format!("{opened} opened by the fault, {} broken in all", m.links_broken))
+    }))
 }

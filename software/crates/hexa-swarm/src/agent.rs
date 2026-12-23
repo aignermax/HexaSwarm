@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use hexa_core::eligibility::Ineligible;
 use hexa_core::formation::{ModuleStatus, Phase, PlannerConfig, Task};
 use hexa_core::graph::{FaceReport, StructureGraph};
-use hexa_core::load::{VehicleParams, VehicleState};
+use hexa_core::load::{LoadEvidence, VehicleParams, VehicleState, feed_forward};
 use hexa_core::params::ModuleParams;
 use hexa_core::road::{RoadFrame, RoadLayout};
 use hexa_core::{Axial, ModuleId, Term};
@@ -17,10 +17,6 @@ use crate::coordinator::{CoordinatorInput, CoordinatorState};
 
 /// Age (µs) up to which the vehicle's broadcast state counts as current.
 const VEHICLE_FRESH: Micros = 1_000_000;
-/// Time constant (s) with which a stale load feed-forward fades out.
-const LOAD_FADE: f64 = 1.5;
-/// How long (µs) a module keeps predicting a vehicle it no longer hears.
-const DEAD_RECKON: Micros = 3_000_000;
 use crate::election::{Election, ElectionConfig};
 use crate::view::{self, DepartureCheck, Peer};
 
@@ -122,20 +118,27 @@ impl SwarmAgent {
         Envelope { version: PROTOCOL_VERSION, src: self.id, seq: self.seq, sent_us: now, body }
     }
 
-    /// Extra thrust for the wheel load this module carries. Computed locally from the vehicle's
-    /// own broadcast when it is heard; otherwise the coordinator's last share, then the last
-    /// value fading out (τ = LOAD_FADE) so a radio loss does not drop the load all at once.
-    fn load_feed_forward(&mut self, now: Micros, vehicle: Option<&(VehicleParams, VehicleState)>, graph: &StructureGraph) -> f64 {
-        let value = if let Some((vp, vs)) = vehicle {
-            let shares = crate::coordinator::load_shares(vp, vs, graph, &self.cfg.frame, &self.cfg.module, &self.cfg.planner);
-            shares.get(&self.id).copied().unwrap_or(0.0)
-        } else if now.saturating_sub(self.load_ff.1) < 500_000 {
-            self.load_ff.0
-        } else {
-            let age = now.saturating_sub(self.applied_ff.1) as f64 * 1e-6;
-            return self.applied_ff.0 * (-age / LOAD_FADE).exp();
+    /// Extra thrust for the wheel load this module carries: gathers the evidence and leaves the
+    /// rules to `hexa_core::load::feed_forward`. The module's own vehicle state (heard directly
+    /// or relayed) comes first; the coordinator's share is used only without one.
+    fn load_feed_forward(&mut self, now: Micros, graph: &StructureGraph) -> f64 {
+        let secs = |t: Micros| now.saturating_sub(t) as f64 * 1e-6;
+        let evidence = match (self.cfg.vehicle, self.vehicle) {
+            (Some(vp), Some((vs, t))) => {
+                let age = secs(t);
+                let share = |s: &VehicleState| {
+                    let all = crate::coordinator::load_shares(&vp, s, graph, &self.cfg.frame, &self.cfg.module, &self.cfg.planner);
+                    all.get(&self.id).copied().unwrap_or(0.0)
+                };
+                LoadEvidence::Vehicle { age, predicted: share(&vs.predict(age)) }
+            }
+            (_, None) if self.load_ff.1 > 0 => LoadEvidence::Coordinator { age: secs(self.load_ff.1), share: self.load_ff.0 },
+            _ => LoadEvidence::None,
         };
-        self.applied_ff = (value, now);
+        let (value, confirmed) = feed_forward(evidence, self.applied_ff.0, secs(self.applied_ff.1));
+        if confirmed {
+            self.applied_ff = (value, now);
+        }
         value
     }
 
@@ -180,10 +183,12 @@ impl SwarmAgent {
                     }
                 }
                 Message::Coordinator { vehicle, .. } => {
-                    if let Some(v) = vehicle
-                        && self.vehicle.is_none_or(|(_, t)| now.saturating_sub(t) > 200_000)
-                    {
-                        self.vehicle = Some((*v, now));
+                    // Keep whichever state is newest at its source: the relay says how old it is.
+                    if let Some((v, age_us)) = vehicle {
+                        let at = now.saturating_sub(Micros::from(*age_us));
+                        if self.vehicle.is_none_or(|(_, t)| at > t) {
+                            self.vehicle = Some((*v, at));
+                        }
                     }
                     out_msgs.extend(self.election.on_message(env.src, &env.body, now));
                 }
@@ -219,6 +224,7 @@ impl SwarmAgent {
                 frame: &self.cfg.frame,
                 vehicle: vp,
                 vehicle_stale,
+                vehicle_age: self.vehicle.map_or(0, |(_, t)| now.saturating_sub(t)),
                 module: &self.cfg.module,
                 planner: self.cfg.planner,
             });
@@ -276,15 +282,7 @@ impl SwarmAgent {
                 },
             )
         };
-        // Only a current vehicle state gives a load estimate; otherwise the share fades out.
-        // A vehicle no longer heard keeps driving: predict it for a while, then let the share fade.
-        let estimate = match self.vehicle {
-            Some((vs, t)) if now.saturating_sub(t) <= DEAD_RECKON => {
-                self.cfg.vehicle.map(|p| (p, vs.predict(now.saturating_sub(t) as f64 * 1e-6)))
-            }
-            _ => None,
-        };
-        let load_ff = self.load_feed_forward(now, estimate.as_ref(), &graph);
+        let load_ff = self.load_feed_forward(now, &graph);
         let outputs = SwarmOutputs {
             task: self.task,
             frame: self.cfg.frame,

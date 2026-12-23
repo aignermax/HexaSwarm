@@ -44,8 +44,8 @@ pub fn s06_vehicle_crosses_platform(p: &Parameters, seed: u64) -> Setup {
 pub fn s07_fast_crossing(p: &Parameters, seed: u64) -> Setup {
     let s = crossing(
         "S07",
-        "Vehicle crosses at its speed limit and brakes hard",
-        "Same platform as S06, driven at the demonstrator's 1.0 m/s cruise and braked to a stop on the last modules.",
+        "Vehicle crosses at 1.0 m/s and brakes hard",
+        "Same platform as S06, driven at 1.0 m/s and braked to a stop on the last modules. The demonstrator's software limit is 1.5 m/s; that speed is not tested yet.",
         p,
         seed,
         4.0,

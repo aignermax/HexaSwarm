@@ -35,7 +35,7 @@ Two configurations are distinguished:
 
 | ID | Requirement | Criterion | Verify |
 |---|---|---|---|
-| REQ-DOCK-001 | Self-aligning capture | lateral misalignment ≤ 12 mm, angular ≤ 5° captured | A, S02 |
+| REQ-DOCK-001 | Self-aligning capture | lateral misalignment ≤ 12 mm, angular ≤ 5° captured | A; S02 measures the misalignment actually captured in a gusty crosswind (a few mm), not the 12 mm / 5° extremes |
 | REQ-DOCK-002 | Passive retention | latch holds without power, ≥ 400 N axial per face | A |
 | REQ-DOCK-003 | Load verification before use | module counted load-bearing only after latch sensors + force check pass | V (unit tests) |
 | REQ-DOCK-004 | Explicit state machine | states Approach, Align, Capture, Lock, Verify, LoadBearing, Unload, Unlock, Depart, Fault; illegal transitions rejected | V |

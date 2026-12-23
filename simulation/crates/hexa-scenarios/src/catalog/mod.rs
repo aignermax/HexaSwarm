@@ -1,5 +1,5 @@
-//! The scenario catalogue (S01–S21), numbered as in documentation/requirements. Each scenario
-//! states which requirements it verifies.
+//! The scenario catalogue, numbered as in documentation/requirements (S01–S21 planned; the
+//! ones listed in `all()` exist). Each scenario states which requirements it verifies.
 
 mod faults;
 mod structure;

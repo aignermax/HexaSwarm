@@ -61,6 +61,50 @@ pub(crate) mod tests {
     }
 
     /// Closed-loop check with an ideal rigid body (no motor lag): hover converges to setpoint.
+    /// Collective thrust (N) after `secs` of a module held at its setpoint while its velocity
+    /// reads `vz` (pushed up by a neighbour, or pulled down by an unknown load).
+    fn collective_after_windup(vz: f64, secs: f64) -> f64 {
+        use crate::{FlightController, Gains};
+        use hexa_hal::{FlightCommand, NavState};
+        use nalgebra::UnitQuaternion;
+        let p = params();
+        let mut fc = FlightController::new(&p, Gains::default());
+        let nav = NavState {
+            t_us: 0,
+            position: Vector3::zeros(),
+            velocity: Vector3::new(0.0, 0.0, vz),
+            attitude: UnitQuaternion::identity(),
+            angular_rate: Vector3::zeros(),
+            valid: true,
+        };
+        let cmd = FlightCommand::Position {
+            position: Vector3::zeros(),
+            velocity: Vector3::zeros(),
+            accel: Vector3::zeros(),
+            yaw: 0.0,
+            thrust_ff: 0.0,
+        };
+        let mut c = 0.0;
+        for _ in 0..(secs / 0.002) as usize {
+            c = fc.update(&cmd, &nav, 0.002).collective;
+        }
+        c
+    }
+
+    #[test]
+    fn vertical_integrator_winds_up_for_load_but_not_far_down() {
+        let p = params();
+        let g = crate::Gains::default();
+        let hover = p.mass * p.gravity;
+        // Pushed up for long: lift may drop by at most the ordinary limit (plus the P term).
+        let pushed = collective_after_windup(0.5, 30.0);
+        assert!(pushed >= p.mass * (p.gravity - g.vel_i_limit - g.vel_p.z * 0.5) - 1e-6, "{pushed} of {hover}");
+        // Pulled down for long: the integrator may use the spare thrust, not more.
+        let pulled = collective_after_windup(-0.5, 30.0);
+        assert!(pulled > hover + 0.5 * p.spare_thrust(0.3), "{pulled}");
+        assert!(pulled <= hover + p.spare_thrust(0.3) + p.mass * g.vel_p.z * 0.5 + 1e-6, "{pulled}");
+    }
+
     #[test]
     fn closed_loop_rigid_body_reaches_setpoint() {
         use crate::{FlightController, Gains};

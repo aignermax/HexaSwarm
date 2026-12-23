@@ -38,6 +38,8 @@ pub struct CoordinatorInput<'a> {
     /// limit: it is still used for load and emergency checks, but no module may be sent away.
     pub vehicle: Option<(VehicleParams, VehicleState)>,
     pub vehicle_stale: bool,
+    /// Age of that state (µs), relayed with it.
+    pub vehicle_age: u64,
     pub module: &'a ModuleParams,
     pub planner: PlannerConfig,
 }
@@ -77,7 +79,7 @@ impl CoordinatorState {
         self.notes = p.notes.clone();
         self.plan_seq = self.plan_seq.wrapping_add(1);
 
-        let relayed = if c.vehicle_stale { None } else { c.vehicle.map(|v| v.1) };
+        let relayed = if c.vehicle_stale { None } else { c.vehicle.map(|v| (v.1, c.vehicle_age.min(u64::from(u32::MAX)) as u32)) };
         let mut out = vec![Message::Coordinator { term: c.term, plan_seq: self.plan_seq, frame: *c.frame, vehicle: relayed }];
         for (id, task) in &p.tasks {
             if unreachable.contains(id) {
@@ -98,7 +100,8 @@ impl CoordinatorState {
                 self.assigned.remove(id);
             }
         }
-        if let Some((vp, vs)) = c.vehicle {
+        // A stale state gives no shares: modules then dead-reckon on their own and fade out.
+        if let Some((vp, vs)) = c.vehicle.filter(|_| !c.vehicle_stale) {
             let loads = load_shares(&vp, &vs, c.graph, c.frame, c.module, &c.planner);
             out.push(Message::LoadShare { term: c.term, loads: loads.into_iter().map(|(m, f)| (m, f as f32)).collect() });
         }
@@ -221,9 +224,20 @@ mod tests {
             frame: &frame,
             vehicle: Some((car, at)),
             vehicle_stale,
+            vehicle_age: if vehicle_stale { 2_000_000 } else { 50_000 },
             module: &module,
             planner: PlannerConfig::default(),
         })
+    }
+
+    #[test]
+    fn stale_vehicle_state_sends_no_load_shares_and_no_relay() {
+        let msgs = recycle_situation(true);
+        assert!(!msgs.iter().any(|m| matches!(m, Message::LoadShare { .. })));
+        assert!(msgs.iter().any(|m| matches!(m, Message::Coordinator { vehicle: None, .. })));
+        let fresh = recycle_situation(false);
+        assert!(fresh.iter().any(|m| matches!(m, Message::LoadShare { .. })));
+        assert!(fresh.iter().any(|m| matches!(m, Message::Coordinator { vehicle: Some((_, 50_000)), .. })));
     }
 
     fn departures(msgs: &[Message]) -> usize {

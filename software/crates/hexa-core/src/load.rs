@@ -105,6 +105,49 @@ impl VehicleParams {
     }
 }
 
+/// How long (s) a vehicle state is dead-reckoned before the load share starts to fade.
+pub const DEAD_RECKON: f64 = 3.0;
+/// Time constant (s) with which a load share nobody can confirm fades out.
+pub const LOAD_FADE: f64 = 1.5;
+/// Age (s) up to which a share broadcast by the coordinator is used.
+pub const SHARE_FRESH: f64 = 0.5;
+
+/// What a module knows about the wheel load on it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum LoadEvidence {
+    /// A vehicle state `age` s old: the module's share at that state dead-reckoned to now.
+    Vehicle {
+        age: f64,
+        predicted: f64,
+    },
+    /// No vehicle state of its own; the coordinator's share, `age` s old.
+    Coordinator {
+        age: f64,
+        share: f64,
+    },
+    None,
+}
+
+/// Feed-forward thrust (N) for the wheel load a module carries, and whether it is confirmed
+/// (`true`) or only the fading `last` value (`last_age` s old).
+///
+/// While dead-reckoning, the vehicle is assumed to keep its speed and yaw rate. After
+/// `DEAD_RECKON` nothing confirms the load any more and the last value fades out for good: a
+/// coordinator share alone cannot revive it, since it rests on the same stale state.
+///
+/// Known gap: a vehicle that brakes on a module whose radio is dead is predicted to drive on,
+/// so that module drops its share and relies on its height integrator. Keeping the share
+/// instead ("fail toward carrying") was measured in S14 and is worse: the silent module lifts a
+/// deck the wheel has already left by 9 cm, saturates its rotors and tips the vehicle off. Only
+/// a measured face load can tell the two cases apart (issue #4).
+pub fn feed_forward(evidence: LoadEvidence, last: f64, last_age: f64) -> (f64, bool) {
+    match evidence {
+        LoadEvidence::Vehicle { age, predicted } if age <= DEAD_RECKON => (predicted, true),
+        LoadEvidence::Coordinator { age, share } if age <= SHARE_FRESH => (share, true),
+        _ => (last * (-last_age / LOAD_FADE).exp(), false),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,6 +158,30 @@ mod tests {
 
     fn at(x: f64) -> VehicleState {
         VehicleState { position: Vector3::new(x, 0.2, 0.0), yaw: 0.0, speed: 0.0, accel: 0.0, yaw_rate: 0.0 }
+    }
+
+    #[test]
+    fn a_dead_reckoned_vehicle_moves_the_load_on() {
+        // The prediction has moved the car one module on: this module no longer carries.
+        let (ff, ok) = feed_forward(LoadEvidence::Vehicle { age: 2.0, predicted: 0.0 }, 12.0, 0.0);
+        assert_eq!((ff, ok), (0.0, true));
+    }
+
+    #[test]
+    fn silence_beyond_dead_reckoning_fades_even_with_coordinator_shares() {
+        let stale = LoadEvidence::Vehicle { age: DEAD_RECKON + 0.1, predicted: 12.0 };
+        let (ff, ok) = feed_forward(stale, 12.0, 1.5);
+        assert!(!ok && (ff - 12.0 * (-1.0f64).exp()).abs() < 1e-12);
+        // Later still, it keeps decaying.
+        let (later, _) = feed_forward(stale, 12.0, 6.0);
+        assert!(later < 0.3);
+    }
+
+    #[test]
+    fn a_module_without_its_own_vehicle_state_uses_a_fresh_coordinator_share() {
+        assert_eq!(feed_forward(LoadEvidence::Coordinator { age: 0.2, share: 5.0 }, 0.0, 9.0), (5.0, true));
+        let (ff, ok) = feed_forward(LoadEvidence::Coordinator { age: 0.8, share: 5.0 }, 5.0, 0.0);
+        assert_eq!((ff, ok), (5.0, false));
     }
 
     #[test]
