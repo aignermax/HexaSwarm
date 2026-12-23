@@ -9,12 +9,7 @@ node_modules/
 .claude/settings.local.json
 *.log
 
-# CAD bulk outputs: regenerate with `python engineering/cad/build_all.py` (CI artifact hx500-cad).
-# Kept in git: views (PNG/SVG), drawing PDFs, the viewer GLB, small JSON reports.
-/engineering/cad/out/**/*.step
-/engineering/cad/out/*.step
-/engineering/cad/out/stl/
-/engineering/cad/out/dxf/
-/engineering/cad/out/drawings/*.svg
-/engineering/cad/out/drawings/*.dxf
-/engineering/cad/out/hx500_module_full.glb
+# CAD outputs: regenerate with `python engineering/cad/build_all.py` (CI artifact hx500-cad).
+# Nothing under out/ is committed (views, GLB, STEP, STL, DXF, drawings, reports). The data the
+# simulation and docs need is committed elsewhere: engineering/generated/*.json, bom.csv.
+/engineering/cad/out/
