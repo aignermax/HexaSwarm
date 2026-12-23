@@ -102,3 +102,39 @@ pub fn s17_dock_failure_under_load(p: &Parameters, seed: u64) -> Setup {
         (opened == 1.0 && m.links_broken == 1, format!("{opened} opened by the fault, {} broken in all", m.links_broken))
     }))
 }
+
+/// S20: an unrecoverable fault. Every joint of the module under the front-left wheel opens, so
+/// the wheel stands on a module cut out of the structure. The swarm declares an emergency: the
+/// vehicle brakes and the whole platform descends together, no module flies off.
+pub fn s20_controlled_emergency(p: &Parameters, seed: u64) -> Setup {
+    const FAULT_AT: f64 = 8.0;
+    let mut s = crossing(
+        "S20",
+        "Controlled emergency descent",
+        "During an S06 crossing every joint of the module carrying the front-left wheel opens. The structure is broken under a wheel: the platform must brake the vehicle and descend at no more than 1 m/s with no module leaving.",
+        p,
+        seed,
+        3.0,
+        0.3,
+    )
+    .at(FAULT_AT, Event::UnderFrontWheel(WheelFault::AllDocks));
+    s.duration = 20.0;
+    s.expect(fault_hit_loaded_module())
+        .expect(crit("emergency declared within 1 s of the fault", "REQ-SYS-006", |m| match m.emergency_time {
+            Some(t) => (t - FAULT_AT <= 1.0 && t >= FAULT_AT, format!("after {:.2} s", t - FAULT_AT)),
+            None => (false, "no emergency".into()),
+        }))
+        .expect(crit("modules descend at no more than 1.0 m/s", "REQ-SYS-006", |m| {
+            let v = m.value("emergency_max_sink_rate");
+            (v <= 1.0, format!("max sink rate {v:.2} m/s"))
+        }))
+        .expect(crit("vehicle brakes to a stop within 2 s", "REQ-SYS-006", |m| {
+            let (t, v) = (m.value("emergency_vehicle_stopped_after"), m.value("emergency_vehicle_speed"));
+            (t <= 2.0 && v > 0.1, format!("moving at {v:.2} m/s, stopped after {t:.2} s"))
+        }))
+        .expect(crit("no module leaves the platform (≤ 0.3 m horizontal)", "REQ-SYS-006", |m| {
+            let d = m.value("emergency_max_stray");
+            (d <= 0.3, format!("max horizontal stray {d:.2} m"))
+        }))
+        .expect(no_crash())
+}

@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::graph::StructureGraph;
-use crate::hex::Axial;
+use crate::hex::{Axial, Face};
 use crate::ids::ModuleId;
 use crate::params::ModuleParams;
 
@@ -32,6 +32,8 @@ pub enum Ineligible {
     /// The vehicle has been seen but its state is no longer current: where the wheels are is
     /// unknown, so nothing may leave.
     VehicleStateStale,
+    /// Neighbours on opposite faces: with fixed probes no direction pulls every probe out.
+    Trapped,
 }
 
 #[derive(Clone, Debug)]
@@ -81,6 +83,12 @@ pub fn check_departure(m: ModuleId, ctx: &DepartureContext) -> Result<(), Inelig
         && g.load_bearing_component(anchor, Some(m)).len() != remaining.len()
     {
         return Err(Ineligible::WouldSplitStructure);
+    }
+    // Geometry, not latch state: a fixed probe pins the module to any neighbour whose
+    // receptacle it sits in, latched or not.
+    let neighbours: BTreeSet<Face> = Face::ALL.into_iter().filter(|f| g.module_at(slot.neighbor(*f)).is_some()).collect();
+    if !Face::can_back_out_of(&neighbours) {
+        return Err(Ineligible::Trapped);
     }
 
     // Modules carrying wheels keep enough load paths.

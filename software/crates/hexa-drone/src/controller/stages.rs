@@ -17,11 +17,55 @@ use crate::platform;
 /// Time constant (s) with which a docked module forgets the neighbours' correction and heading.
 const DOCKED_RELAX: f64 = 3.0;
 
+/// Descent rate of an emergency landing (m/s); REQ-SYS-006 allows up to 1.0.
+const EMERGENCY_DESCENT: f64 = 0.5;
+/// Height above touchdown (m) below which an emergency descent slows to `EMERGENCY_TOUCHDOWN`.
+const EMERGENCY_FLARE_HEIGHT: f64 = 0.15;
+const EMERGENCY_TOUCHDOWN: f64 = 0.15;
+
 fn position(target: Vector3<f64>, yaw: f64, thrust_ff: f64) -> FlightCommand {
     FlightCommand::Position { position: target, velocity: Vector3::zeros(), accel: Vector3::zeros(), yaw, thrust_ff }
 }
 
 impl DroneController {
+    /// On the ground. A module still latched into a structure must be all the way down before
+    /// it lets go of its thrust, or its neighbours drop the last few centimetres with it.
+    pub(super) fn touched_down(&self, nav: &NavState) -> bool {
+        let margin = if self.faces.any_latched() { 0.01 } else { 0.06 };
+        nav.position.z < self.params.geometry.body_height / 2.0 + margin && nav.velocity.norm() < 0.25
+    }
+
+    /// Emergency landing. Docked, the structure descends as one, each module keeping its share
+    /// of the load (REQ-SYS-006): a plain land command would drop the load feed-forward and let
+    /// the loaded modules sink faster than the rest. The last `EMERGENCY_FLARE_HEIGHT` is flown
+    /// slowly, so modules touching down first do not jerk the rest of the structure. A free
+    /// module that still carries load (a wheel on a module cut out of the structure) descends
+    /// the same way; an unloaded free one simply lands.
+    pub(super) fn emergency_descent(&mut self, nav: &NavState, d: &Directive, dt: f64) -> FlightCommand {
+        if self.touched_down(nav) {
+            self.set_stage(Stage::Landed);
+        }
+        if !self.faces.any_latched() && d.load_ff <= 0.0 {
+            return FlightCommand::Land { descent_rate: EMERGENCY_DESCENT };
+        }
+        let ground = self.params.geometry.body_height / 2.0;
+        let flare = ground + EMERGENCY_FLARE_HEIGHT;
+        let at = |z: f64| Vector3::new(nav.position.x, nav.position.y, z);
+        if let Some(c) = self.carrot.as_ref().filter(|c| c.finished() && c.speed > EMERGENCY_TOUCHDOWN) {
+            let from = c.position();
+            self.carrot = Some(Carrot::new(from, vec![Vector3::new(from.x, from.y, ground)], EMERGENCY_TOUCHDOWN));
+        }
+        let carrot = self.carrot.get_or_insert_with(|| {
+            if nav.position.z > flare {
+                Carrot::new(nav.position, vec![at(flare)], EMERGENCY_DESCENT)
+            } else {
+                Carrot::new(nav.position, vec![at(ground)], EMERGENCY_TOUCHDOWN)
+            }
+        });
+        let (p, v) = carrot.advance(dt);
+        FlightCommand::Position { position: p, velocity: v, accel: Vector3::zeros(), yaw: self.yaw_ref, thrust_ff: d.load_ff }
+    }
+
     /// World position of each neighbour face seen on `faces` (from the face cameras).
     pub(super) fn neighbour_anchors(&self, nav: &NavState, views: &[FaceView; 6], faces: &BTreeSet<Face>) -> BTreeMap<Face, Vector3<f64>> {
         let half = self.params.geometry.flat_to_flat / 2.0;

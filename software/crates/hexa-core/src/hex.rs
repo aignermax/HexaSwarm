@@ -38,6 +38,15 @@ impl Face {
         f64::from(self.0) * std::f64::consts::FRAC_PI_3
     }
 
+    /// Can a module with neighbours on `faces` back out in the plane? A fixed probe comes out of
+    /// its receptacle along any direction with a positive component along its axis (the cone
+    /// gives way), so one direction must pull away from every face: the faces must lie within an
+    /// open half-plane, i.e. within three adjacent faces. Neighbours on opposite faces trap the
+    /// module. Static obstacles (abutments) are not considered here.
+    pub fn can_back_out_of(faces: &std::collections::BTreeSet<Face>) -> bool {
+        faces.is_empty() || (0..6u8).any(|k| faces.iter().all(|f| (f.0 + 6 - k) % 6 <= 2))
+    }
+
     /// Outward unit normal in the module plane.
     pub fn normal(self) -> (f64, f64) {
         let a = self.normal_angle();
@@ -127,6 +136,18 @@ fn round_axial(q: f64, r: f64) -> Axial {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_module_backs_out_of_up_to_three_adjacent_faces_but_not_from_between_two() {
+        let set = |v: &[u8]| v.iter().map(|i| Face::new(*i).unwrap()).collect::<std::collections::BTreeSet<_>>();
+        assert!(Face::can_back_out_of(&set(&[])));
+        assert!(Face::can_back_out_of(&set(&[0, 1])));
+        assert!(Face::can_back_out_of(&set(&[5, 0, 1])));
+        assert!(Face::can_back_out_of(&set(&[4, 5])));
+        assert!(!Face::can_back_out_of(&set(&[0, 3])), "opposite faces");
+        assert!(!Face::can_back_out_of(&set(&[0, 2, 4])));
+        assert!(!Face::can_back_out_of(&set(&[0, 1, 2, 3])));
+    }
 
     #[test]
     fn opposite_faces_pair_probe_with_receptacle() {

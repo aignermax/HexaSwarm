@@ -81,6 +81,8 @@ pub struct Session {
     lost_at: Option<(f64, ModuleId)>,
     /// Module whose radio was cut under the wheel, and when, until most others stop hearing it.
     radio_victim: Option<(f64, ModuleId)>,
+    /// Where every module was when the first emergency was seen (truth).
+    pub(crate) emergency_poses: Option<BTreeMap<ModuleId, nalgebra::Vector3<f64>>>,
 }
 
 impl Session {
@@ -157,6 +159,7 @@ impl Session {
             recognised: None,
             lost_at: None,
             radio_victim: None,
+            emergency_poses: None,
         }
     }
 
@@ -264,6 +267,25 @@ impl Session {
                     return;
                 };
                 Fault::DockFailure { module: victim, face }
+            }
+            WheelFault::AllDocks => {
+                let faces: Vec<_> = self
+                    .world
+                    .links
+                    .iter()
+                    .filter(|l| l.latched && (l.probe == victim || l.receptacle == victim))
+                    .map(|l| if l.probe == victim { l.probe_face } else { l.probe_face.opposite() })
+                    .collect();
+                let before = self.world.links.iter().filter(|l| l.broken).count();
+                for face in faces {
+                    self.world.inject(Fault::DockFailure { module: victim, face });
+                }
+                let opened = self.world.links.iter().filter(|l| l.broken).count() - before;
+                if opened == 0 {
+                    self.metrics.notes.push(format!("t={t:.3} {victim} has no latched joint: fault not injected"));
+                }
+                self.metrics.values.insert("fault_joints_opened".into(), opened as f64);
+                return;
             }
         };
         let before = self.world.links.iter().filter(|l| l.broken).count();

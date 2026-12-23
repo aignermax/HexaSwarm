@@ -200,13 +200,29 @@ pub fn plan(input: &PlannerInput) -> Plan {
         )
     };
 
-    // 2. Exchange depleted or faulty modules when it is safe.
+    // 2. Exchange depleted or faulty modules when it is safe. A module that is merely low and
+    // holds a slot of the window waits until a spare can take the slot: leaving would open a
+    // hole in the road. Below a third of the exchange threshold, or faulty, it leaves anyway,
+    // while it still has the energy to reach a pad. Holes already open have a spare's claim
+    // first, so they count against the spares too.
+    let spares = tasks
+        .iter()
+        .filter(|(m, t)| **t == Task::Standby && input.modules[*m].healthy)
+        .filter(|(m, _)| input.modules[*m].energy >= 2.0 * input.config.exchange_energy)
+        .count();
+    let mut exchanges_planned = desired.iter().filter(|s| !claimed.contains(s)).count();
     for (&slot, &m) in &held {
         let st = &input.modules[&m];
         let needs_out = st.energy < input.config.exchange_energy || !st.healthy;
+        let can_wait = st.healthy && st.energy >= input.config.exchange_energy / 3.0;
+        if needs_out && can_wait && desired.contains(&slot) && exchanges_planned >= spares {
+            notes.push(format!("{m}: exchange waits for a spare"));
+            continue;
+        }
         if needs_out && moves < input.config.max_concurrent_moves {
             match ok(m, &departing) {
                 Ok(()) => {
+                    exchanges_planned += 1;
                     tasks.insert(m, Task::Exchange { from: slot });
                     departing.insert(m);
                     claimed.remove(&slot);
@@ -253,8 +269,13 @@ pub fn plan(input: &PlannerInput) -> Plan {
             moves += 1;
             continue;
         }
-        let mut surplus: Vec<(Axial, ModuleId)> =
-            held.iter().filter(|(s, m)| !desired.contains(*s) && !departing.contains(*m)).map(|(s, m)| (*s, *m)).collect();
+        let mut surplus: Vec<(Axial, ModuleId)> = held
+            .iter()
+            .filter(|(s, m)| !desired.contains(*s) && !departing.contains(*m))
+            // A module due out is not moved forward, however far behind the window it sits.
+            .filter(|(_, m)| input.modules[*m].healthy && input.modules[*m].energy >= input.config.exchange_energy)
+            .map(|(s, m)| (*s, *m))
+            .collect();
         surplus.sort_by(|a, b| input.layout.station_of_cell(a.0).total_cmp(&input.layout.station_of_cell(b.0)));
         let mut refused = Vec::new();
         let candidate = surplus.into_iter().find(|(_, m)| match ok(*m, &departing) {

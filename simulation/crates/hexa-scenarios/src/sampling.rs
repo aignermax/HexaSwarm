@@ -36,6 +36,7 @@ pub fn sample(s: &mut Session) {
     let mut crashed = Vec::new();
     let mut min_energy: f64 = 1.0;
     let mut slot_error: f64 = 0.0;
+    let (mut drift_sum, mut drift_n) = (nalgebra::Vector2::zeros(), 0usize);
     for sm in &w.modules {
         let b = w.body_state(sm.body);
         min_energy = min_energy.min(sm.battery.fraction_above_reserve());
@@ -49,7 +50,12 @@ pub fn sample(s: &mut Session) {
             (t.stage == hexa_drone::Stage::Docked).then(|| t.task.target_slot()).flatten()
         });
         if let Some(slot) = held {
-            slot_error = slot_error.max((b.position - s.setup.frame.slot_world(slot)).norm());
+            let off = b.position - s.setup.frame.slot_world(slot);
+            slot_error = slot_error.max(off.norm());
+            if docked_here {
+                drift_sum += off.xy();
+                drift_n += 1;
+            }
         }
         if docked_here {
             docked += 1;
@@ -65,12 +71,51 @@ pub fn sample(s: &mut Session) {
         }
     }
     m.docked_modules_end = docked;
+    // How far the docked deck as a whole has moved off its lattice (horizontal mean offset).
+    if drift_n > 0 {
+        let d = (drift_sum / drift_n as f64).norm();
+        let v = m.values.entry("max_deck_drift".into()).or_insert(0.0);
+        *v = v.max(d);
+    }
+
+    // After an emergency: how fast the modules sink, how far any of them strays from where it
+    // was, and when the vehicle has stopped (REQ-SYS-006).
+    if m.emergency_time.is_some() {
+        let poses = s.emergency_poses.get_or_insert_with(|| w.modules.iter().map(|sm| (sm.id, w.body_state(sm.body).position)).collect());
+        let mut sink: f64 = 0.0;
+        let mut strayed: f64 = 0.0;
+        for sm in &w.modules {
+            let b = w.body_state(sm.body);
+            sink = sink.max(-b.velocity.z);
+            if let Some(p0) = poses.get(&sm.id) {
+                strayed = strayed.max((b.position - p0).xy().norm());
+            }
+        }
+        let v = m.values.entry("emergency_max_sink_rate".into()).or_insert(0.0);
+        *v = v.max(sink);
+        let v = m.values.entry("emergency_max_stray".into()).or_insert(0.0);
+        *v = v.max(strayed);
+        if let Some(state) = w.vehicle_state() {
+            m.values.entry("emergency_vehicle_speed".into()).or_insert(state.speed.abs());
+        }
+        if let Some(state) = w.vehicle_state()
+            && state.speed.abs() < 0.02
+            && !m.values.contains_key("emergency_vehicle_stopped_after")
+        {
+            let t0 = m.emergency_time.unwrap_or(w.time);
+            m.values.insert("emergency_vehicle_stopped_after".into(), w.time - t0);
+        }
+    }
     m.values.insert("final_slot_error".into(), slot_error);
     m.min_energy = m.min_energy.min(min_energy);
 
     // Vehicle.
     if let (Some(v), Some(state)) = (w.vehicle.as_ref(), w.vehicle_state()) {
         m.vehicle_end_x = state.position.x;
+        let station = s.setup.layout.station_of(s.setup.frame.world_to_local(&state.position));
+        m.values.insert("vehicle_end_station".into(), station);
+        // Station at the start of every whole second, for criteria on intermediate stops.
+        m.values.entry(format!("vehicle_station_t{}", w.time.floor() as i64)).or_insert(station);
         m.vehicle_max_speed = m.vehicle_max_speed.max(state.speed.abs());
         m.vehicle_min_z = m.vehicle_min_z.min(state.position.z);
         let mut unsupported = false;

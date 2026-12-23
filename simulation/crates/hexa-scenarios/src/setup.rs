@@ -57,6 +57,8 @@ pub enum WheelFault {
     Rotor(usize),
     /// The module's latched joint that points furthest along the road opens for good.
     ForwardDock,
+    /// Every latched joint of the module opens for good: it is cut out of the structure.
+    AllDocks,
 }
 
 /// Evaluates the metrics: passed, and a one-line account of the measured value.
