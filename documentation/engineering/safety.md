@@ -11,15 +11,15 @@ platform the wakes merge and decay more slowly.
 
 | case | disk loading | wake velocity | Beaufort (WMO) |
 |---|---|---|---|
-| free module, 3.59 kg (6S2P) | 321 N/m² | 22.9 m/s | 9, strong gale |
-| 7-module platform with the 2.5 kg car | 353 N/m² | 24.0 m/s | 9, strong gale |
-| 19-module platform with the car | 333 N/m² | 23.3 m/s | 9, strong gale |
+| free module, 4.08 kg (6S3P, CAD dock mass) | 371 N/m² | 24.6 m/s | 10, storm |
+| 7-module platform with the 2.5 kg car | 404 N/m² | 25.7 m/s | 10, storm |
+| 19-module platform with the car | 383 N/m² | 25.0 m/s | 10, storm |
 
-Six 6" rotors lifting 3.6 kg work at a high disk loading; directly below a module the air moves
-at strong-gale speed. Consequences for the test plan (REQ-SAFE-002): loose objects, dust and
+Six 6" rotors lifting 4.1 kg work at a high disk loading; directly below a module the air moves
+at storm speed. Consequences for the test plan (REQ-SAFE-002): loose objects, dust and
 netting below the platform must be secured; nobody under or beside the platform
-(REQ-SAFE-001); safety netting has to take the wake load (~350 Pa over the platform footprint,
-~0.5 kN for 7 modules).
+(REQ-SAFE-001); safety netting has to take the wake load (~400 Pa over the platform footprint,
+~0.6 kN for 7 modules).
 
 ## Noise
 
@@ -37,13 +37,14 @@ bench before the 7-module cage test; plan hearing protection for the team in the
 ## Other safety notes
 
 * The car body over the deck blocks the inflow of the rotors below it and is sucked onto the
-  deck with about 1.3× its weight (`propulsion.md` §4, order-of-magnitude model). Bench-test
+  deck with about 1.5× its weight (`propulsion.md` §4, order-of-magnitude model). Bench-test
   before the first loaded flight; prefer an open, high-clearance chassis for the demonstrator.
 * Re-docking from above costs the lower rotors ~30 % thrust (`propulsion.md` §5): approach
   from the side.
-* A 7-module platform with the car has ~2 % thrust margin after losing one module
-  (`structure.md` §3); loaded tests should start with 19 modules or a lighter payload.
-* The first platform elastic mode (2.9 Hz for 19 modules) lies within the attitude-control
+* A 7-module platform with the car has no thrust margin after losing one module: the remaining
+  rotors would need 13.2 N of 12.1 N (`structure.md` §3); loaded tests must start with 19
+  modules or a lighter payload.
+* The first platform elastic mode (2.6 Hz for 19 modules) lies within the attitude-control
   bandwidth (`structure.md` §5): tethered tests must include structural-mode identification.
 
 ## Cost (assumed retail prices, Dec 2026, EUR; labour excluded)

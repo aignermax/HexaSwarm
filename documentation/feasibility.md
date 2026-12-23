@@ -61,16 +61,19 @@ joint may fail, REQ-SYS-004, shown structurally below), reconfigurable shape and
 units. These matter for **light, temporary, reconfigurable platforms** at demonstrator scale,
 and as a research vehicle for distributed docking and control, not for heavy-lift transport.
 
-> **Update 2026-12-23 (CAD reconciliation, PR feat/cad-module).** `docking.dock_mass` is now 0.105 kg per face, taken from the CAD (was 0.025 kg), which adds 0.48 kg to the module. With it, 6S3P gives T/W 1.85 and fails REQ-PROP-002, so the closure rule picks **6S2P** again: 3.51 kg, T/W 2.12, hover power 903 W, 7.6 min hover to the reserve (6.1 min at end of life). The current numbers are in `engineering/generated/results.json`; the tables in this section still show the 0.025 kg dock assumption. Mass and options: `documentation/mechanical/module_design.md` section 6.
-
-**The HX-500 demonstrator closes** (calculated): 3.52 kg module (6S3P Molicel P45B), hover
-power **929 W**, **11.4 min** hover to the 20 % reserve (9.1 min at end of life, 9.3 min docked
-with 1/7 of the car), thrust-to-weight **2.05** (1.81 docked with 1/7 of the car; both include what the canted rotors give up, ADR-0009), joint loads at 4 % (force) and 27 % (moment)
-of the dock limits under a moving 1:10 car with load factor 2. Open problems found: a 2 g
-manoeuvre near the reserve draws 152 A against a 135 A continuous rating (REQ-ELEC-004
-violated by 13 %); the car body blocks the inflow of the rotors beneath it; re-docking from
-above costs the lower rotors ~30 % thrust; platform elastic modes (2.9 Hz for 19 modules) sit
-inside the attitude-control bandwidth; the downwash reaches strong-gale speed (23 m/s).
+**The HX-500 demonstrator flies, but misses REQ-PROP-002** (calculated): 4.08 kg module (6S3P
+Molicel P45B, dock mass 0.118 kg per face from the CAD rev A3), hover power **1 155 W**,
+**9.0 min** hover to the 20 % reserve (7.2 min at end of life, 7.5 min docked with 1/7 of the
+car), thrust-to-weight **1.77** against the required 2.0 (1.58 docked with 1/7 of the car; both
+include what the canted rotors give up, ADR-0009), joint loads at 4 % (force) and 27 % (moment)
+of the dock limits under a moving 1:10 car with load factor 2. The pack stays 6S3P (decision
+2026-12-23); 6S2P would give T/W 2.02 but only 7.1 min. Open problems found: T/W 1.77
+(REQ-PROP-002); the module cannot fly 2 g, and 2 g power would draw 158 A at full charge
+against a 135 A continuous rating (REQ-ELEC-004); the car body blocks the inflow of the rotors
+beneath it; re-docking from above costs the lower rotors ~30 % thrust; a 7-module platform
+with the car cannot hold its height after a module failure; platform elastic modes (2.6 Hz for
+19 modules) sit inside the attitude-control bandwidth; the downwash reaches storm speed
+(25 m/s).
 
 ## 1. Demonstrator propulsion (details: engineering/propulsion.md)
 
@@ -92,24 +95,24 @@ thrust is a short-time rating.
 
 | demonstrator hover (calculated) | free, empty | docked, 1/7 car |
 |---|---|---|
-| mass | 3.52 kg | 3.88 kg |
-| thrust per rotor / rpm | 5.85 N / 17 190 | 6.44 N / 18 290 |
-| disk loading / induced velocity | 321 N/m² / 11.4 m/s | 353 N/m² / 12.0 m/s |
-| battery power | **929 W** | 1 121 W |
-| thrust-to-weight | 2.05 | 1.81 |
+| mass | 4.08 kg | 4.44 kg |
+| thrust per rotor / rpm | 6.77 N / 18 470 | 7.37 N / 19 530 |
+| disk loading / induced velocity | 371 N/m² / 12.3 m/s | 404 N/m² / 12.8 m/s |
+| battery power | **1 155 W** | 1 368 W |
+| thrust-to-weight | **1.77** (REQ-PROP-002: 2.0) | 1.58 |
 
 ## 2. Demonstrator energy (details: engineering/electrical.md)
 
-> **Update 2026-12-23 (CAD reconciliation, PR feat/cad-module).** `docking.dock_mass` is now 0.105 kg per face, taken from the CAD (was 0.025 kg), which adds 0.48 kg to the module. With it, 6S3P gives T/W 1.85 and fails REQ-PROP-002, so the closure rule picks **6S2P** again: 3.51 kg, T/W 2.12, hover power 903 W, 7.6 min hover to the reserve (6.1 min at end of life). The current numbers are in `engineering/generated/results.json`; the tables in this section still show the 0.025 kg dock assumption. Mass and options: `documentation/mechanical/module_design.md` section 6.
-
 Mass closure over the parallel count of 6S·P Molicel P45B (documented cell: 4.5 Ah, 16.2 Wh,
-70 g, 45 A): endurance rises to a maximum of 13.9 min at P = 8 and then falls; T/W ≥ 2 allows
-P ≤ 3. **Decision: 6S3P** (was 6S2P): 292 Wh, 1.49 kg, 11.4 min. Continuous closure converges
-below 0.1 % (REQ-ELEC-001); 20 min has no closure. Rint model with assumed 15 mΩ cells:
-hover current 46 A at the reserve SOC. REQ-ELEC-004: the 2 g manoeuvre draws 152 A at the
-reserve (121 A full), above 135 A; the flight software should cap the load factor at 1.88 g
-near the reserve, and the requirement should be reworded. Energy per km of road: 1.45 kWh/km
-(7 modules) and 3.61 kWh/km (19 modules) at 1.5 m/s. Running cost ~1.4 EUR per module flight
+70 g, 45 A), with the CAD dock mass: endurance rises to a maximum of 12.3 min at P = 11 and
+then falls; T/W ≥ 2 allows only P ≤ 2. **Decision: 6S3P** (kept on 2026-12-23): 292 Wh,
+1.49 kg, 9.0 min, T/W 1.77, so REQ-PROP-002 is open (6S2P: 7.1 min, T/W 2.02, 90 A).
+Continuous closure converges below 0.1 % (REQ-ELEC-001); 20 min has no closure. Rint model
+with assumed 15 mΩ cells: hover current 58 A at the reserve SOC. REQ-ELEC-004: 2 g is above
+the maximum thrust; its power would draw 158 A at full charge (212 A at the reserve), above
+135 A; the flight software should cap the load factor at 1.62 g near the reserve, and the
+requirement has to be revisited with REQ-PROP-002. Energy per km of road: 1.77 kWh/km
+(7 modules) and 4.46 kWh/km (19 modules) at 1.5 m/s. Running cost ~1.8 EUR per module flight
 hour, 78 % of it battery wear.
 
 ## 3. Structure (details: engineering/structure.md)
@@ -120,17 +123,18 @@ moving 1:10 car with load factor 2, all modules lifting.
 
 | | 7 modules | 19 modules | limit |
 |---|---|---|---|
-| max joint shear, rigid allocation | 10.8 N | 11.4 N | 300 N |
-| max joint moment | 1.69 N·m | 2.14 N·m | 8 N·m |
-| max deflection (relative) | 2.0 mm | 10.7 mm | 0.10 m (REQ-SYS-003) |
-| worst module without thrust: joint shear / max rotor thrust | 18.5 N / 11.6 N | 15.2 N / 7.7 N | 300 N / 12.1 N |
-| worst joint failed: shear | 11.4 N | 12.9 N | 300 N |
-| first elastic mode | 7.5 Hz (4.0–10.3) | 2.9 Hz (1.5–3.9) | control 5–20 Hz |
+| max joint shear, rigid allocation | 10.3 N | 10.6 N | 300 N |
+| max joint moment | 1.70 N·m | 2.19 N·m | 8 N·m |
+| max deflection (relative) | 2.0 mm | 11.2 mm | 0.10 m (REQ-SYS-003) |
+| worst module without thrust: joint shear / max rotor thrust | 19.1 N / **13.2 N** | 16.2 N / 8.9 N | 300 N / 12.1 N |
+| worst joint failed: shear | 10.8 N | 12.1 N | 300 N |
+| first elastic mode | 6.5 Hz (3.5–8.7) | 2.6 Hz (1.4–3.5) | control 5–20 Hz |
 
-Purely local thrust allocation would unload the joints but needs 23 N per rotor under a wheel
+Purely local thrust allocation would unload the joints but needs 24 N per rotor under a wheel
 (12.1 N available): load sharing through the joints is necessary, and the joints have ample
-capacity. Deck grating (PA12-CF, 12 mm): 4 % of the allowable stress, 0.08 mm deflection
-(REQ-MECH-002 met; 4.1 mm would suffice). Arm root stress 8 MPa. Dock pin Goodman factor 37 at
+capacity. A lost module in the loaded 7-module platform needs 13.2 N from the remaining rotors,
+more than they have (calculated with the 4.08 kg module). Deck grating (PA12-CF, 12 mm): 4 % of the allowable stress, 0.08 mm deflection
+(REQ-MECH-002 met; 4.1 mm would suffice). Arm root stress 8 MPa. Dock pin Goodman factor 38 at
 the demonstrator loads, 3.0 at the joint limits.
 
 ## 4. Module geometry (details: engineering/geometry.md, ADR-0003)
@@ -250,8 +254,8 @@ Per full-scale module: 150 EUR/kW propulsion, 500 EUR/kWh pack, 150 EUR/kg struc
 
 ## 6. Demonstrator downwash, noise and safety (details: engineering/safety.md)
 
-Wake velocity 23 m/s (Beaufort 9) under every module; netting and test area must take
-~350 Pa. No absolute noise level is stated (no measurement or validated model): 7 modules
+Wake velocity 25 m/s (Beaufort 10) under every module; netting and test area must take
+~400 Pa. No absolute noise level is stated (no measurement or validated model): 7 modules
 +8.5 dB, 19 modules +12.8 dB relative to one module. Bench-measure one installed module first.
 
 ## 7. Decisions changed in hx500.yaml
@@ -260,8 +264,8 @@ Wake velocity 23 m/s (Beaufort 9) under every module; netting and test area must
 |---|---|---|---|
 | `deck.open_area_ratio` | 0.62 | 0.75 | grating hover-power penalty 17 % → 7 %; grating mass −34 % |
 | `battery.parallel` | 2 | 3 | longest endurance that keeps T/W ≥ 2 when free (11.4 min) |
-| `battery.parallel` (2026-12-23) | 3 | 2 | CAD dock mass 0.105 kg per face: 6S3P gives T/W 1.85; 6S2P gives 2.12 and 7.6 min |
-| `docking.dock_mass` (2026-12-23) | 0.025 | 0.105 | mean of the CAD probe and receptacle faces |
+| `docking.dock_mass` (2026-12-23) | 0.025 | 0.118 | mean of the CAD rev A3 probe and receptacle faces; T/W of 6S3P falls to 1.77 |
+| `battery.parallel` (2026-12-23) | 3 | 3 | kept against the 6S2P of the CAD branch: 9.0 min instead of 7.1 min, 135 A instead of 90 A; REQ-PROP-002 open |
 | `structure.arm_section`, `rim_section` (new, assumed) | – | 15×15×1, 8×20×1 mm 6061 | frame stress < 5 % of yield |
 
 ## 8. Open issues
@@ -269,7 +273,8 @@ Wake velocity 23 m/s (Beaufort 9) under every module; netting and test area must
 1. Bench test of one installed rotor + motor + grating (thrust, power, temperature, noise).
 2. Car body over a powered module: suction and thrust loss.
 3. Measured dock stiffness; structure-aware platform control for 3–8 Hz modes.
-4. REQ-ELEC-004 rewording (2 g near the reserve) or a documented P45B pulse rating.
+4. REQ-PROP-002 (T/W 1.77 with 6S3P and the CAD dock mass) and REQ-ELEC-004 (2 g not flyable,
+   158 A at full charge): mass reduction, a measured thrust, or a requirement change.
 5. Low-Reynolds grating loss; side-approach docking procedure in the simulation.
 6. Full-scale: independent check of the deck sizing (the dominant result), and of the
    assumed structural/propulsion specific values.

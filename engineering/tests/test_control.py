@@ -32,6 +32,15 @@ def test_design_cant_pushes_sideways_level_and_keeps_four_failures():
         assert all(stray_force_after_failure(r, w, f) < 3.2 for f in (0, 1, 4, 5))
 
 
+def test_design_cant_keeps_only_two_failures_at_the_6s3p_cad_mass():
+    # ADR-0009 addendum: 6S3P with the CAD rev A3 dock gives a 4.08 kg module (results.json).
+    # The chosen set then keeps full control after rotor 0 or 5 failing only (calculated).
+    r = rotors(DESIGN_CANT)
+    w = 4.08 * 9.80665
+    assert 2.4 < lateral_authority(r, w) < 2.5
+    assert full_control_after_failure(r, w) == [0, 5]
+
+
 def test_design_cant_cancels_at_equal_thrust():
     # The level thrust share equals cos 10° only because the cants cancel; this is the check
     # that caught the first pattern (-+-+00 at 15°), which looked like 97.7 % but holds 83 %.

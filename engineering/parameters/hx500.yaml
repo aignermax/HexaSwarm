@@ -52,7 +52,7 @@ battery:
   cell_current_continuous: {value: 45.0, unit: A, kind: documented, source: "Molicel P45B datasheet"}
   cell_mass:        {value: 0.070, unit: kg, kind: documented, source: "Molicel P45B datasheet (approx.)"}
   series:           {value: 6, unit: "-", kind: decision}
-  parallel:         {value: 2, unit: "-", kind: decision, note: "set by the mass closure (documentation/engineering/electrical.md): longest endurance that keeps T/W >= 2. Was 3 with docking.dock_mass 0.025 kg; with the CAD dock mass (0.105 kg per face) 6S3P gives T/W 1.85 (analysis) / 1.93 (CAD mass), so the closure picks 6S2P again. The CAD core fits a 6S3P pack: going back to 3 needs about 0.14 kg off the CAD module (documentation/mechanical/module_design.md section 6)"}
+  parallel:         {value: 3, unit: "-", kind: decision, note: "decision 2026-12-23: stay with 6S3P (18 cells); the CAD core bay holds the 3-layer pack (engineering/cad/parts/core.py). With the CAD rev A3 dock mass (docking.dock_mass) 6S3P misses REQ-PROP-002 (T/W >= 2, calculated in engineering/generated/results.json): an open issue, closed by mass reduction or a requirement change, documentation/engineering/electrical.md section 3. 6S2P was rejected: shorter hover time and a larger REQ-ELEC-004 current violation"}
   pack_overhead_fraction: {value: 0.18, unit: "-", kind: assumed, range: [0.12, 0.25], note: "BMS, wiring, holder, wrap"}
   usable_fraction:  {value: 0.80, unit: "-", kind: assumed, range: [0.70, 0.85], note: "depth-of-discharge window of the pack; the reserve (reserve_fraction) and end-of-life fade (battery_model.capacity_at_end_of_life) are applied separately"}
   reserve_fraction: {value: 0.20, unit: "-", kind: decision, source: "REQ-ELEC-003 emergency reserve"}

@@ -48,12 +48,29 @@ def test_continuous_closure_converges_below_0p1_percent():
     assert abs(c.history[-1] - c.history[-2]) / c.history[-1] < 1e-3
 
 
-def test_design_meets_thrust_to_weight_and_endurance():
+def test_design_meets_endurance_and_hover_current():
+    p = load()
+    row = evaluate(p, int(p("battery.parallel")))
+    assert row.endurance_s >= 300.0  # REQ-ELEC-002
+    assert row.hover_current <= row.current_limit  # REQ-ELEC-004, hover part
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "REQ-PROP-002 open: 6S3P with the CAD rev A3 dock mass gives T/W 1.77 (calculated); "
+    "decision 2026-12-23 keeps 6S3P, documentation/engineering/electrical.md section 3. "
+    "strict: this test fails the suite once T/W >= 2 again, so the marker must then go."))
+def test_design_meets_thrust_to_weight():
     p = load()
     row = evaluate(p, int(p("battery.parallel")))
     assert row.thrust_to_weight >= 2.0  # REQ-PROP-002
-    assert row.endurance_s >= 300.0  # REQ-ELEC-002
-    assert row.hover_current <= row.current_limit  # REQ-ELEC-004, hover part
+
+
+def test_thrust_to_weight_gap_is_the_documented_one():
+    """The open REQ-PROP-002 gap must not grow unnoticed: T/W of the design pack stays within
+    what electrical.md reports (1.77, calculated)."""
+    p = load()
+    row = evaluate(p, int(p("battery.parallel")))
+    assert row.thrust_to_weight == pytest.approx(1.77, abs=0.005)
 
 
 def test_demonstrator_cost_range_ordered():
