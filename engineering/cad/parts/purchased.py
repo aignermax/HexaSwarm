@@ -16,7 +16,7 @@ from parts import core, dock
 FC_POS = (0.0, 47.0)        # on edge, +y crescent
 LIDAR_POS = (14.0, 63.0)    # +y crescent, clear of the core-shell screw tab at 60 deg, looks down through the hub-plate window
 CM5_POS = (0.0, -46.0)      # on edge, -y crescent
-ESC_X = 71.6                # on edge in the +-x corners of the core hexagon
+ESC_X = 70.6                # on edge in the +-x corners of the core hexagon, >= 1 mm from the wall
 UWB_POS = (0.0, 66.0, 26.0)
 
 
@@ -41,7 +41,7 @@ def cm5_carrier() -> cq.Workplane:
 def esc(side=1) -> cq.Workplane:
     """4-in-1 ESC on edge (board plane y-z) in the +-x corner of the core hexagon."""
     x, y, z = mm("cad.avionics_cad.esc_box")
-    z0 = G.z_hub_top + 1.0
+    z0 = core.TRAY_TOP + 4.0 + 0.5  # above the 4 mm tray rim, which it overlaps in plan
     cx = side * ESC_X
     return box(cx - z / 2, cx + z / 2, -y / 2, y / 2, z0, z0 + x)
 

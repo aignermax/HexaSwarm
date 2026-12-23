@@ -166,7 +166,8 @@ then give (*calculated*, `results.json → control` for 3.59 kg; 4.08 kg from th
 | stray push after such a failure | 2.9–3.1 N | 3.7 N |
 
 At 4.08 kg the chosen set would keep full roll, pitch and yaw control after only two of the six
-single rotor failures, as the upright set does. This, with T/W 1.77, decided the pack: 6S2P
+single rotor failures, no more than the upright set keeps at that mass ({0, 3}; at 3.59 kg the
+upright set keeps {0, 1, 2, 3}). This, with T/W 1.77, decided the pack: 6S2P
 (`documentation/engineering/electrical.md` section 1), which keeps the four tolerated failures
 of this ADR. S16 fails rotor 0, which is tolerated with either pack.
 

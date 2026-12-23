@@ -96,7 +96,7 @@ def catalogue() -> dict[str, Part]:
         P("HX-AL-01", "Motor arm", frame.arm, "al6061_t6", "CNC mill, 3 mm plate, 2 setups",
           plate_2d=True),
         P("HX-AL-09", "Canted motor seat (10 deg, ADR-0009)", motor_seat.build, "al6061_t6",
-          "CNC mill, 10 mm plate, 3 setups (2 on a 10 deg angle block)"),
+          "CNC mill, 10 mm plate, 3 setups (1 on a 10 deg angle block)"),
         P("HX-AL-02", "Dock spoke", frame.spoke, "al6061_t6", "CNC mill, 3 mm plate, 1 setup",
           plate_2d=True),
         P("HX-AL-03", "Hub plate", frame.hub_plate, "al6061_t6", "CNC mill, 2 mm plate, 1 setup",

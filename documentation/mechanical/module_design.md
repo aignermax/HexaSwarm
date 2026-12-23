@@ -101,12 +101,14 @@ posts disappear for a pack that fills the bay. In plan the tray rim locates the 
 25–33 % squeeze takes about 20–50 kPa, so the four pads (314 mm²) press with 6–16 N against a
 pack weight of 9.7 N; the pack stays on the tray down to a load factor of about −0.6 g, and
 friction (μ ≈ 0.4, assumed) holds it sideways up to about 0.6 g before it meets the rim. The
-posts add 5.6 g to the hatch. The foam grade has to be chosen and the preload measured.
+posts add 5.6 g to the hatch. The foam grade has to be chosen and the preload measured. Open: the squeeze tolerance stack
+(cell diameter, holder wall, tray, hatch rib and post print tolerances, foam thickness; a few
+tenths of a millimetre each against a 1 mm nominal squeeze) is not analysed.
 
 | Item | Where | Note |
 |---|---|---|
 | Battery 6S2P (`battery.parallel` = 2): 131 × 72.5 × 45 envelope (21.5 mm cells [A], 1 mm holder wall [A]) | core, on the tray, which lies on the hub plate (top of tray at z = −36); pack top at z = 9.0, 23.0 mm under the hatch ribs | Tool-less exchange: lift the hatch after two quarter-turn latches. REQ-MECH-005 asks for ≤ 60 s, which still has to be demonstrated. Retention: see "Battery hold-down" below. The bay is sized for a 3-layer pack (66.5 mm, 1.5 mm under the ribs), so a return to 6S3P needs no core change. |
-| ESCs (2× 4-in-1) | on edge in the ±x corners of the core, x = ±71.6 (0.35 mm outside the tray rim) | short motor leads along the arms |
+| ESCs (2× 4-in-1) | on edge in the ±x corners of the core, x = ±70.6, bottom 0.5 mm above the tray rim (z = −31.5); 1.04 mm to the core-shell wall, 1.1 mm to the pack (0.5 mm with 21.7 mm cells), 0.5 mm to the tray rim [C] | short motor leads along the arms. Open: the ESC mounting (bracket or standoffs; modelled as a floating envelope) and its cooling in the closed core are not designed |
 | Flight controller | on edge in the +y crescent of the core, (0, 47) | |
 | CM5 + carrier | on edge at (0, −46) | |
 | Downward rangefinder | +y crescent at (14, 63), optics over a 22 × 12 window in the hub plate beside the 90° arm | baro vent Ø6 in the hub plate under the FC |
@@ -177,7 +179,9 @@ All values calculated. **Decision 2026-12-23: 6S2P.** With 6S3P the module would
 budget (T/W 1.84 from the CAD mass, 1.77 in the analysis) and keep full control after only two
 of the six single rotor failures (ADR-0009 addendum); 6S2P keeps T/W above 2 and four tolerated
 failures, at 7.1 min instead of 9.0 min (`documentation/engineering/electrical.md` section 1).
-The CAD test `test_module_mass_within_budget` checks the budget. The analysis mass (3.59 kg)
+The CAD test `test_module_mass_within_budget` checks the budget. The simulation
+(`hexa-scenarios`) uses the CAD mass, 3.539 kg, with its centre of mass and inertia from
+`module_mass_properties.json`; the analysis (`results.json`) uses its own bottom-up 3.59 kg. The analysis mass (3.59 kg)
 sits above the CAD mass (3.54 kg) because its frame and deck items are first estimates; the
 analysis margin is the smaller one (about 0.03 kg). Most of the mass that pushed the module
 over the budget is docking hardware: the analysis budgeted 0.025 kg per face, and the CAD

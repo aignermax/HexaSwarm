@@ -1,15 +1,21 @@
 """Are the committed CAD outputs current? Run after build_all.py (CI job `cad`).
 
 Compares the rebuilt files in engineering/generated and engineering/manufacturing/bom.csv
-with the committed versions (git HEAD). Text must be identical, except that a number may
-differ by one unit of its last committed digit: every value is rounded to a fixed quantum
-(rounding.py), and OpenCascade on another platform can move a value that sits on a rounding
-boundary by one step. Anything more, and any added, removed or renamed file, fails.
+with the committed versions (git HEAD). Keys, strings, structure and every integer must be
+identical. A CAD value may move by one step of the quantum its generator rounds it to
+(rounding.q; QUANTA below): OpenCascade on another platform can move a value that sits on a
+rounding boundary by one step. The tolerance is the field's quantum, not the last written
+digit (8.0 is written for a value rounded to 0.01, so 8.09 must fail). Fields without a
+quantum (results.json, propulsion.json, text) must match exactly. Any added, removed or
+renamed file fails.
 
     python engineering/cad/check_generated.py
 """
 from __future__ import annotations
 
+import csv
+import io
+import json
 import re
 import subprocess
 import sys
@@ -18,8 +24,22 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 PATHS = ("engineering/generated", "engineering/manufacturing/bom.csv")
-# a number on its own (not part of a name such as HX-AL-09); integers must match exactly
-NUMBER = re.compile(r"(?<![\w.\-])-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?(?![\w.])")
+NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
+
+# (file, field path pattern with * as wildcard, quantum): the rounding steps of the CAD generators
+# (mass_properties.py, rotor_mount.py, dock_geometry.py, bom.py); paths as fields() writes them.
+QUANTA = [
+    ("module_mass_properties.json", "mass_kg", "1e-4"),
+    ("module_mass_properties.json", "parts[].mass_kg", "1e-5"),
+    ("module_mass_properties.json", "com_m[]", "1e-5"),
+    ("module_mass_properties.json", "inertia_kgm2[][]", "1e-6"),
+    ("rotor_mounts.json", "rotors[].*[]", "1e-6"),
+    ("rotor_mounts.json", "*_mm*", "0.01"),
+    ("dock_geometry.json", "*_m", "1e-6"),
+    ("dock_geometry.json", "*_m[]*", "1e-6"),
+    ("dock_geometry.json", "faces[].*[]", "1e-6"),
+    ("bom.csv", "mass g (each)", "0.1"),
+]
 
 
 def git(*args) -> str:
@@ -27,32 +47,70 @@ def git(*args) -> str:
                           text=True, encoding="utf-8").stdout
 
 
-def _ulp(literal: str) -> Decimal:
-    """One unit of the last digit of a number literal, e.g. '0.11016' -> 0.00001."""
-    return Decimal(1).scaleb(Decimal(literal).as_tuple().exponent)
+def quantum(name: str, path: str) -> Decimal:
+    """Rounding step of a field; 0 (exact) when its generator does not round it."""
+    for f, pattern, qu in QUANTA:
+        if f == name and re.fullmatch(re.escape(pattern).replace(r"\*", ".*"), path):
+            return Decimal(qu)
+    return Decimal(0)
 
 
-def same(committed: str, fresh: str) -> list[str]:
-    """Differences between two versions of a text file, numbers compared to one last digit."""
+class _Num(str):
+    """A JSON number kept as its literal, so numbers and strings stay apart."""
+
+
+def fields(name: str, text: str):
+    """(skeleton, [(field path, number literal)]) of a JSON or CSV file. The skeleton is the
+    file with every number replaced by '#'; it must match exactly."""
+    nums: list[tuple[str, str]] = []
+    if name.endswith(".json"):
+        def walk(v, path):
+            if isinstance(v, dict):
+                return {k: walk(x, f"{path}.{k}" if path else k) for k, x in v.items()}
+            if isinstance(v, list):
+                return [walk(x, path + "[]") for x in v]
+            if isinstance(v, _Num):
+                nums.append((path, str(v)))
+                return "#"
+            return v
+        return walk(json.loads(text, parse_float=_Num, parse_int=_Num), ""), nums
+    rows = list(csv.reader(io.StringIO(text)))
+    head = next((r for r in rows if len(r) > 1), [])
+    skel = []
+    for r in rows:
+        out = []
+        for i, c in enumerate(r):
+            if r is not head and NUMBER.fullmatch(c):
+                nums.append((head[i] if i < len(head) else "", c))
+                out.append("#")
+            else:
+                out.append(c)
+        skel.append(out)
+    return skel, nums
+
+
+def same(committed: str, fresh: str, name: str) -> list[str]:
+    """Differences between two versions of a generated file (see the module docstring)."""
+    if committed == fresh:
+        return []
+    if not name.endswith((".json", ".csv")):
+        return ["text differs"]
+    try:
+        (sa, na), (sb, nb) = fields(name, committed), fields(name, fresh)
+    except ValueError as e:
+        return [f"unreadable: {e}"]
+    if sa != sb or len(na) != len(nb):
+        return ["keys, strings or structure differ (not only numbers)"]
     problems = []
-    a, b = committed.splitlines(), fresh.splitlines()
-    if len(a) != len(b):
-        return [f"line count {len(a)} -> {len(b)}"]
-    for n, (la, lb) in enumerate(zip(a, b), 1):
-        if la == lb:
+    for (path, xa), (_, xb) in zip(na, nb):
+        if xa == xb:
             continue
-        if NUMBER.sub("#", la) != NUMBER.sub("#", lb):
-            problems.append(f"line {n}: {la.strip()!r} -> {lb.strip()!r}")
+        if not any(ch in xa + xb for ch in ".eE"):
+            problems.append(f"{path}: {xa} -> {xb} (integer)")
             continue
-        for xa, xb in zip(NUMBER.findall(la), NUMBER.findall(lb)):
-            if xa == xb:
-                continue
-            if not any(ch in xa + xb for ch in ".eE"):
-                problems.append(f"line {n}: {xa} -> {xb} (integer)")
-                continue
-            tol = max(_ulp(xa), _ulp(xb))
-            if abs(Decimal(xa) - Decimal(xb)) > tol:
-                problems.append(f"line {n}: {xa} -> {xb} (more than {tol})")
+        tol = quantum(name, path)
+        if abs(Decimal(xa) - Decimal(xb)) > tol:
+            problems.append(f"{path}: {xa} -> {xb} (more than {tol or 'exact'})")
     return problems
 
 
@@ -66,10 +124,10 @@ def main() -> int:
             continue
         committed = git("show", f"HEAD:{path}")
         fresh = (REPO / path).read_text(encoding="utf-8")
-        for p in same(committed, fresh):
-            failures.append(f"{path}: {p}")
-        if not same(committed, fresh):
-            print(f"{path}: differs only within the last digit of its numbers (accepted)")
+        problems = same(committed, fresh, Path(path).name)
+        failures += [f"{path}: {p}" for p in problems]
+        if not problems:
+            print(f"{path}: differs only by one rounding step of its fields (accepted)")
     if failures:
         print("Generated CAD files are not current. Rebuild with engineering/cad/build_all.py "
               "and commit:", file=sys.stderr)

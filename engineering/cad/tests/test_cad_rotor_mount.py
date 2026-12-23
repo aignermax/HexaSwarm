@@ -6,7 +6,7 @@ import pytest
 
 import rotor_mount as RM
 from assembly import catalogue, module
-from params import G, mm, rotor_angle_deg, val
+from params import REPO, G, mm, rotor_angle_deg, val
 from parts import motor_seat
 
 
@@ -110,6 +110,19 @@ def test_seat_holds_the_motor_on_the_tilted_face_and_sits_on_the_arm():
     a = cq.Vector(*RM.axis_local())
     assert seat.intersect(motor.moved(cq.Location(-a * 0.1))).Volume() > 1.0
     assert motor_seat.head_inside_seat_margin() > 0.1
+
+
+def test_plus_seat_is_high_on_the_cw_side_and_leans_ccw():
+    """manufacturing.md (assembly step 2, inspection): on a "+" rotor the seat's high edge is
+    towards the CW tangent (-y, pod-local) and the motor axis leans towards the CCW tangent
+    (+y). The "-" rotors use the same part turned 180 deg, so both signs follow from this."""
+    r = 10.0  # mm either side of the seat centre, along the tangent
+    c = RM.seat_plan_centre()
+    assert RM.seat_top_z(c[0], c[1] - r) > RM.seat_top_z(c[0], c[1] + r)
+    assert RM.axis_local()[1] > 0
+    text = (REPO / "engineering" / "manufacturing" / "manufacturing.md").read_text(encoding="utf-8")
+    assert "high edge is towards the CW tangent, opposite to the lean" in text
+    assert "high edge is on the clockwise side of the arm" in text
 
 
 def test_arm_and_guard_serve_both_cant_signs():

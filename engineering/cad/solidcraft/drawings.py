@@ -79,7 +79,7 @@ def seat_spec():
                      "stays on the duct axis. 4x Ø3.3 on the 16 x 16 motor square and Ø10 shaft bore square to "
                      "the top face; 4x Ø6.2 spot faces from below, 2.2 under the top face (M3x6 DIN 7984). "
                      "2x M3 tapped through in the ears, vertical. 10 mm plate, 3 setups: flat; on a 10 deg "
-                     "angle block; upside down on the angle block. Turned 180 deg on the negative-cant rotors.")}
+                     "angle block; top face down on parallels. Turned 180 deg on the negative-cant rotors.")}
 
 
 def spoke_spec():

@@ -8,8 +8,8 @@ spot faces perpendicular to the motor axis.
 
 Machined on the 3-axis mill from 10 mm plate in 3 setups: (1) flat, profile and the two
 tapped ear holes; (2) on a 10 deg angle block, face the top plane and drill the motor holes
-and the shaft bore square to it; (3) upside down on the angle block, spot-face the four
-screw-head seats.
+and the shaft bore square to it; (3) top face down on parallels, which makes the motor axis
+vertical, spot-face the four screw-head seats from below.
 """
 from __future__ import annotations
 

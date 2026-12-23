@@ -6,23 +6,23 @@
   "com_m": [
     0.00099,
     0.00013,
-    -0.00908
+    -0.00903
   ],
   "inertia_kgm2": [
     [
-      0.046007,
+      0.046006,
       0.000195,
-      -4.4e-05
+      -4.3e-05
     ],
     [
       0.000195,
-      0.047744,
+      0.047737,
       -2.6e-05
     ],
     [
-      -4.4e-05,
+      -4.3e-05,
       -2.6e-05,
-      0.089332
+      0.089327
     ]
   ],
   "parts": [
@@ -71,7 +71,7 @@
       "material": "EN AW-6061-T6 (plate or bar, see process)",
       "count": 6,
       "mass_kg": 0.01455,
-      "process": "CNC mill, 10 mm plate, 3 setups (2 on a 10 deg angle block)",
+      "process": "CNC mill, 10 mm plate, 3 setups (1 on a 10 deg angle block)",
       "mass_source": "CAD volume x density"
     },
     {

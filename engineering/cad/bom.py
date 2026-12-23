@@ -17,6 +17,8 @@ OUT = REPO / "engineering" / "manufacturing" / "bom.csv"
 STATUS = "PRELIMINARY - not manufacturing-released - not flight-qualified"
 
 # unit cost EUR (estimate) and supplier type / example category. No supplier quotes.
+# Purchased electronics and propulsion prices come from hx500.yaml cost_demo (one source with
+# the analysis cost model); the rest are CAD-only estimates.
 COST = {
     "HX-PR-01": (28.0, "in-house FDM (PA12-CF filament, hardened nozzle)"),
     "HX-PR-02": (4.0, "in-house FDM (PETG)"),
@@ -29,7 +31,7 @@ COST = {
     "HX-PR-09": (3.0, "in-house FDM (PA12-CF)"),
     "HX-PR-10": (0.5, "in-house FDM (PA12-CF)"),
     "HX-AL-01": (14.0, "in-house CNC or online CNC service; 6061-T6 plate from a metals stockist"),
-    "HX-AL-09": (12.0, "in-house CNC; 6061-T6 10 mm plate, 10 deg angle block (sine plate) for setups 2 and 3"),
+    "HX-AL-09": (12.0, "in-house CNC; 6061-T6 10 mm plate, 10 deg angle block (sine plate) for setup 2"),
     "HX-AL-02": (8.0, "in-house CNC; 6061-T6 plate"),
     "HX-AL-03": (22.0, "in-house CNC; 6061-T6 plate"),
     "HX-AL-04": (18.0, "in-house CNC; 6061-T6 block"),
@@ -47,18 +49,18 @@ COST = {
     "HX-BY-03": (12.0, "RC hobby retailer, 9 g metal-gear micro servo"),
     "HX-BY-04": (15.0, "electronics distributor (Hall ICs, magnet, strain gauges + HX711-class ADC)"),
     "HX-BY-05": (1.0, "PU sheet ~25 Shore A from a rubber stockist, cut in-house"),
-    "HX-BY-10": (30.0, "FPV retailer, 2207-class motor"),
-    "HX-BY-11": (2.0, "FPV retailer, 6 in propeller, CCW"),
-    "HX-BY-12": (2.0, "FPV retailer, 6 in propeller, CW"),
+    "HX-BY-10": (val("cost_demo.motors"), "FPV retailer, 2207-class motor"),
+    "HX-BY-11": (val("cost_demo.propellers"), "FPV retailer, 6 in propeller, CCW"),
+    "HX-BY-12": (val("cost_demo.propellers"), "FPV retailer, 6 in propeller, CW"),
     "HX-BY-20": (68.0 + PACK_S * PACK_P * val("battery_model.cell_cost"),  # assembly + cells
                  "pack built from Molicel P45B cells by a battery assembler"),
-    "HX-BY-21": (180.0, "Holybro distributor"),
-    "HX-BY-22": (110.0, "Raspberry Pi distributor + carrier board"),
-    "HX-BY-23": (70.0, "FPV retailer, 4-in-1 ESC"),
+    "HX-BY-21": (val("cost_demo.flight_controller"), "Holybro distributor"),
+    "HX-BY-22": (val("cost_demo.companion"), "Raspberry Pi distributor + carrier board"),
+    "HX-BY-23": (val("cost_demo.esc"), "FPV retailer, 4-in-1 ESC"),
     "HX-BY-24": (25.0, "electronics distributor"),
-    "HX-BY-25": (30.0, "electronics distributor, DW3000 module"),
-    "HX-BY-26": (60.0, "Raspberry Pi distributor, global-shutter camera"),
-    "HX-BY-27": (20.0, "electronics distributor"),
+    "HX-BY-25": (val("cost_demo.uwb"), "electronics distributor, DW3000 module"),
+    "HX-BY-26": (val("cost_demo.camera"), "Raspberry Pi distributor, global-shutter camera"),
+    "HX-BY-27": (val("cost_demo.radio"), "electronics distributor"),
     "HX-BY-28": (2.0, "foam supplier, adhesive-backed closed-cell EPDM, cut to d10"),
     "HX-BY-30": (15.0, "in-house harness"),
     "HX-BY-31": (3.0, "in-house harness"),

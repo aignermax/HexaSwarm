@@ -10,7 +10,7 @@ HX-PR-07,Probe housing,3,"PA12-CF, FDM",FDM print,27.9,5.0,in-house FDM (PA12-CF
 HX-PR-08,Receptacle housing,3,"PA12-CF, FDM",FDM print,19.4,5.0,in-house FDM (PA12-CF),make
 HX-PR-09,Floating lead-in cone,3,"PA12-CF, FDM",FDM print,4.8,3.0,in-house FDM (PA12-CF),make
 HX-AL-01,Motor arm,6,"EN AW-6061-T6 (plate or bar, see process)","CNC mill, 3 mm plate, 2 setups",31.3,14.0,in-house CNC or online CNC service; 6061-T6 plate from a metals stockist,make
-HX-AL-09,"Canted motor seat (10 deg, ADR-0009)",6,"EN AW-6061-T6 (plate or bar, see process)","CNC mill, 10 mm plate, 3 setups (2 on a 10 deg angle block)",14.5,12.0,"in-house CNC; 6061-T6 10 mm plate, 10 deg angle block (sine plate) for setups 2 and 3",make
+HX-AL-09,"Canted motor seat (10 deg, ADR-0009)",6,"EN AW-6061-T6 (plate or bar, see process)","CNC mill, 10 mm plate, 3 setups (1 on a 10 deg angle block)",14.5,12.0,"in-house CNC; 6061-T6 10 mm plate, 10 deg angle block (sine plate) for setup 2",make
 HX-AL-02,Dock spoke,6,"EN AW-6061-T6 (plate or bar, see process)","CNC mill, 3 mm plate, 1 setup",12.2,8.0,in-house CNC; 6061-T6 plate,make
 HX-AL-03,Hub plate,1,"EN AW-6061-T6 (plate or bar, see process)","CNC mill, 2 mm plate, 1 setup",104.0,22.0,in-house CNC; 6061-T6 plate,make
 HX-AL-04,Pin block,3,"EN AW-6061-T6 (plate or bar, see process)","CNC mill, block, 3 setups",22.3,18.0,in-house CNC; 6061-T6 block,make
@@ -28,13 +28,13 @@ HX-BY-02,Latch spring (compression),3,purchased component,purchased,0.5,0.8,spri
 HX-BY-05,"Float pad set: 8 PU pads ~25 Shore A, bonded (per receptacle)",3,PU sheet ~25 Shore A,"cut from sheet, bonded",0.7,1.0,"PU sheet ~25 Shore A from a rubber stockist, cut in-house",make
 HX-BY-03,"Latch servo, 9 g micro class",3,purchased component,purchased,9.0,12.0,"RC hobby retailer, 9 g metal-gear micro servo",buy
 HX-BY-04,"Dock sensors (2 Hall, magnet, strain-gauge bridge)",3,purchased component,purchased,4.0,15.0,"electronics distributor (Hall ICs, magnet, strain gauges + HX711-class ADC)",buy
-HX-BY-10,Motor 2207-class,6,purchased component,purchased,33.0,30.0,"FPV retailer, 2207-class motor",buy
-HX-BY-11,"Propeller 6 in, CCW on rotors 0, 1, 3 (rotor_spin_pattern)",3,purchased component,purchased,6.0,2.0,"FPV retailer, 6 in propeller, CCW",buy
-HX-BY-12,"Propeller 6 in, CW on rotors 2, 4, 5 (rotor_spin_pattern)",3,purchased component,purchased,6.0,2.0,"FPV retailer, 6 in propeller, CW",buy
+HX-BY-10,Motor 2207-class,6,purchased component,purchased,33.0,25.0,"FPV retailer, 2207-class motor",buy
+HX-BY-11,"Propeller 6 in, CCW on rotors 0, 1, 3 (rotor_spin_pattern)",3,purchased component,purchased,6.0,3.0,"FPV retailer, 6 in propeller, CCW",buy
+HX-BY-12,"Propeller 6 in, CW on rotors 2, 4, 5 (rotor_spin_pattern)",3,purchased component,purchased,6.0,3.0,"FPV retailer, 6 in propeller, CW",buy
 HX-BY-20,Battery 6S2P Molicel P45B,1,purchased component,purchased,991.2,140.0,pack built from Molicel P45B cells by a battery assembler,buy
 HX-BY-21,Flight controller Pixhawk 6C Mini,1,purchased component,purchased,40.0,180.0,Holybro distributor,buy
 HX-BY-22,Raspberry Pi CM5 + carrier,1,purchased component,purchased,45.0,110.0,Raspberry Pi distributor + carrier board,buy
-HX-BY-23,4-in-1 ESC,2,purchased component,purchased,20.0,70.0,"FPV retailer, 4-in-1 ESC",buy
+HX-BY-23,4-in-1 ESC,2,purchased component,purchased,20.0,60.0,"FPV retailer, 4-in-1 ESC",buy
 HX-BY-24,Downward rangefinder,1,purchased component,purchased,7.0,25.0,electronics distributor,buy
 HX-BY-25,UWB module DW3000,1,purchased component,purchased,4.0,30.0,"electronics distributor, DW3000 module",buy
 HX-BY-26,Global-shutter camera,1,purchased component,purchased,14.0,60.0,"Raspberry Pi distributor, global-shutter camera",buy

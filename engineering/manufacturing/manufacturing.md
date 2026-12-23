@@ -54,7 +54,7 @@ In git: the sources, the tests, `bom.csv` and the generated JSON in `engineering
 | Finishing | HX-AL-05, -06 hard anodise (type III, about 25 µm); others deburred, optionally clear anodised | external finishing shop |
 
 All Al parts are 2.5D and fit the 300 × 300 mill envelope (REQ-MECH-004). The canted motor
-seat HX-AL-09 is 2.5D in each of its setups: its 10° faces are cut with the part on a 10° angle
+seat HX-AL-09 is 2.5D in each of its setups: its 10° top face is cut with the part on a 10° angle
 block (or a sine vise), so the mill stays 3-axis. The latch core needs
 4 setups, all other machined parts 1 to 3; the count per part is in section 3. Checked by tests:
 the mill and printer envelopes (`engineering/cad/tests/test_cad_geometry.py`), and for the dock
@@ -102,8 +102,9 @@ The carrier is 33 wide (t) in every view; the 31 of rev A2 is gone.
      the 16 × 16 square and the Ø10 shaft bore (Ø8 end mill, helical), all square to the top
      face. The motor axis lies 4.08 mm off the rotor axis towards the high edge: it keeps the
      propeller hub on the duct axis.
-  3. Upside down on the angle block, top face down, so the motor axis is vertical: 4 × Ø6.2
-     spot faces (Ø6 end mill) to 2.2 mm under the top face, for the M3 × 6 DIN 7984 heads.
+  3. Top face down on parallels (the faced top plane is square to the motor axis, so the axis
+     is then vertical; no angle block): 4 × Ø6.2 spot faces from the bottom side (Ø6 end mill)
+     to 2.2 mm under the top face, for the M3 × 6 DIN 7984 heads.
   Check the 10° ±0.25° angle with a sine bar or an angle gauge. Deburr; clear anodise optional.
 - **Pin block HX-AL-04, 3 setups.**
   1. Profile and the leg window from one side.
@@ -211,7 +212,8 @@ whichever is larger [A].
    thread-locker. Orientation per `geometry.rotor_cant` [+10, −10, +10, −10, +10, −10]: on a
    "+" rotor the seat's high edge is on the clockwise side of the arm, so that the thrust axis
    leans towards the counter-clockwise tangent; on a "−" rotor the seat is turned 180°. Route
-   the motor leads beside the arms.
+   the motor leads beside the arms. A motor change means taking the seat off the arm first:
+   the motor screw heads sit between the seat and the arm.
 3. Probe faces 0, 2, 4:
    1. Press the dowel into the probe housing.
    2. Insert the pin into the pin block.
@@ -262,10 +264,10 @@ Time estimate [A]: about 3 h of assembly per module after the parts are made; fi
 |---|---|---|
 | CNC Al and steel parts (6 arms, 6 motor seats, 6 spokes, hub, 3 pin blocks, 3 cores, 6 carrier halves, 3 bolts, 3 pins, 3 plungers) | about 13 h of machine time + 5 h setup | about 560 in material and in-house rate, or the online-CNC equivalent |
 | FDM parts (6 pod shells at about 10 h each, others) | about 80 h of printer time (parallel printers) | about 250 in filament and machine time |
-| Purchased (motors, props, ESCs, FC, CM5, sensors, 6S2P battery, foam pads, springs, magnets, hardware) | | about 1 060 |
+| Purchased (motors, props, ESCs, FC, CM5, sensors, 6S2P battery, foam pads, springs, magnets, hardware; electronics and propulsion prices from `hx500.yaml` cost_demo) | | about 1 020 |
 | Hard anodise (cores, bolts) | batch | in the CNC line |
 | Assembly and inspection | about 3 h | labour not costed |
-| **Total per module, parts only** | | **about 1 874** (`bom.csv`, column total) |
+| **Total per module, parts only** | | **about 1 830** (`bom.csv`, column total) |
 
 ## 7. Inspection checks
 
@@ -280,7 +282,7 @@ Time estimate [A]: about 3 h of assembly per module after the parts are made; fi
 | Pull-out load sensor | pull the docked probe with 50 / 200 / 400 N on the bench fixture | monotonic, repeatable within 5 %; record the calibration factor per receptacle |
 | Latch function | dock a probe on a bench fixture | cams in at ≤ 20 N push; holds 400 N for 10 s without slip; both Hall sensors switch; cam holds the bolt retracted unpowered; ejector pushes the probe out 6 mm; corner withdrawal at 30° on a two-face fixture without jamming |
 | Duct bore and tip clearance | gauge disc, r 84.2 | ≥ 8 mm tip clearance all round |
-| Motor seat angle and orientation | angle gauge on the seat top face; check the high edge is on the side the rotor's cant points to (ADR-0009: + towards the CCW tangent) | 10° ±0.25°; sign as `geometry.rotor_cant` |
+| Motor seat angle and orientation | angle gauge on the seat top face. "+" rotor (`geometry.rotor_cant` > 0): the seat's high edge is towards the CW tangent, opposite to the lean; verify with a square on the motor face that the motor axis leans towards the CCW tangent (ADR-0009). "−" rotor: the seat turned 180°, high edge towards the CCW tangent, axis leaning CW | 10° ±0.25°; lean sign as `geometry.rotor_cant` |
 | Tilted blade tips | turn each propeller by hand with a feeler gauge at the duct wall and a rule to the grating | ≥ 8 mm to the duct wall at the radial tips; tips 13 mm up / down (calculated, `engineering/generated/rotor_mounts.json`) |
 | Grating integrity | visual, light table | no broken walls or under-extrusion |
 | Module mass and COM | scale; COM by suspension on two points | mass ±3 %, COM within 3 mm of `module_mass_properties.json` |

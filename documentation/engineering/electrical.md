@@ -25,7 +25,8 @@ separately (capacity 0.80 at end of life, assumed).
 > REQ-PROP-003, REQ-SYS-004) outweigh the 1.9 min of hover time that 6S3P would add. The
 > lower current limit (90 A) is held by a load-factor cap in the flight software (section 5).
 > The CAD core still holds a three-layer pack; the two-layer pack is held down by hatch posts
-> on foam pads (`documentation/mechanical/module_design.md` section 3). Every number in this
+> on foam pads (`documentation/mechanical/module_design.md` section 3). The simulation flies
+> the CAD mass (3.539 kg, `module_mass_properties.json`); this analysis uses 3.59 kg. Every number in this
 > document is calculated, in `engineering/generated/results.json`.
 
 **Decision: `battery.parallel` = 2** (6S2P, 12 cells).
