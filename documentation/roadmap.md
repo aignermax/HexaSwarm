@@ -32,8 +32,8 @@ What to measure, and which model it checks:
 
 | measurement | model it checks | today's value |
 |---|---|---|
-| thrust and electrical power against RPM, with and without the deck grating | propeller model and grating loss (`engineering/propulsion.md`) | calculated: 5.85 N per rotor at 929 W per module in hover |
-| ESC current at full throttle; pack voltage sag | electrical model (`engineering/electrical.md`) and REQ-ELEC-004 | calculated: 152 A for a 2 g manoeuvre against a 135 A rating, violated |
+| thrust and electrical power against RPM, with and without the deck grating | propeller model and grating loss (`documentation/engineering/propulsion.md`) | calculated: 5.95 N per rotor at 954 W per module in hover |
+| ESC current at full throttle; pack voltage sag | electrical model (`documentation/engineering/electrical.md`) and REQ-ELEC-004 | calculated: 142 A for a 2 g manoeuvre against the 90 A pack rating, violated; capped in software at 1.40 g |
 | reaction torque per newton of thrust | yaw authority, `yaw_k` | calculated: 0.0106 m |
 | motor and ESC temperature after 10 min at hover thrust | thermal margin | not modelled |
 | the HAL against PX4 in SITL, then against the real Pixhawk on the bench, propellers off | `hexa-hal-px4`: arming, offboard, setpoints, failsafe timeout | in development: unit tests against a fake PX4 (PX4 adapter PR) |
@@ -42,12 +42,13 @@ Gate 0:
 
 - measured thrust and power are within ±15 % of the model, or the model is updated and
   every downstream number is regenerated;
-- the current problem of REQ-ELEC-004 has a decision: a larger pack, a different cell, or a
-  load-factor cap of 1.88 g in software.
+- the current problem of REQ-ELEC-004 is closed on the bench: the load-factor cap of 1.40 g
+  (`battery_model.load_factor_cap`, calculated limit 1.41 g at the reserve) is implemented in
+  the flight software and keeps the measured pack current under 90 A.
 
 ## Stage 1: one module, tethered
 
-What to build: one complete HX-500 module (BOM in `engineering/cad/`) with 6S3P pack, flight
+What to build: one complete HX-500 module (BOM in `engineering/cad/`) with 6S2P pack, flight
 controller, companion computer and one dock face with a latch.
 
 Tests, each on a short tether in a netted area:
@@ -55,11 +56,11 @@ Tests, each on a short tether in a netted area:
 1. Hover with PX4's own controller. Check the attitude tuning against the inertia from CAD.
 2. Fully actuated mode. Hold the attitude level and push sideways with the canted rotors.
    This path is *assumed* for PX4 and has never been tried (ADR-0009).
-   Measure the sideways force at hover against the calculated 2.6 N.
+   Measure the sideways force at hover against the calculated 2.6 N (ADR-0009, at 3.52 kg).
 3. Rotor failure. Stop one tolerated rotor (0, 1, 4 or 5) in flight on the tether.
    Measure the attitude excursion and the stray sideways push against the calculated
    2.6–3.0 N.
-4. Hover endurance to the 20 % reserve against the calculated 11.4 min.
+4. Hover endurance to the 20 % reserve against the calculated 7.1 min (5.7 min at end of life).
 
 Gate 1:
 

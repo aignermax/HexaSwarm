@@ -30,8 +30,8 @@ simulated it, from a single module up to the full-size car.
 
 ## What we found out
 
-**At small scale it works on the computer.** Each module weighs 3.5 kg and can hover for about
-11 minutes on one charge (*calculated*). In the simulation, eleven modules carry a 2.5 kg
+**At small scale it works on the computer.** Each module weighs 3.6 kg and can hover for about
+7 minutes on one charge (*calculated*). In the simulation, eleven modules carry a 2.5 kg
 model car along a platform, and the road rebuilds itself ahead of it (*simulated*).
 
 **A trick made it much better.** At first the road drifted sideways in wind like a raft, because
