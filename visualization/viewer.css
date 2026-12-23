@@ -38,4 +38,6 @@ select:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid 
   #panel{grid-column:1;grid-row:4;margin:0 12px 12px;max-height:32vh}
   #bar{grid-row:3;margin:0 12px 10px}
 }
+.embed #top,.embed #panel,.embed #bar{display:none}
+.embed #load{font-size:15px}
 @media(prefers-reduced-motion:reduce){#load{transition:none}}

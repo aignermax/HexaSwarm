@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HexaSwarm: the flying road</title>
+<meta name="description" content="Hexagonal flying modules dock into a road that rebuilds itself ahead of a car. Designed, calculated and simulated; nothing has been built or flown.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<a class="skip" href="#how">Skip to the explanation</a>
+
+<header class="hero" id="top">
+  <iframe class="hero-scene" src="viewer/index.html?embed#s09@8" title="Simulated replay S09: modules re-dock ahead of a small vehicle" tabindex="-1" loading="eager"></iframe>
+  <div class="hero-shade" aria-hidden="true"></div>
+  <nav class="topnav" aria-label="Sections">
+    <span class="brand">HexaSwarm</span>
+    <a href="#how">How it works</a><a href="#module">The module</a><a href="#scenarios">Tests</a><a href="#car">A real car?</a><a href="#roadmap">Next steps</a>
+  </nav>
+  <div class="hero-text">
+    <p class="kicker">Simulated replay · scenario S09 · seed 1</p>
+    <h1>A road that flies, and rebuilds itself ahead of the car.</h1>
+    <p class="lede">Small hexagonal drones click together into a platform. When the car has passed a module, it lets go, flies round to the front and clicks on again. The road never needs to be longer than the car.</p>
+    <p class="hero-actions"><a class="btn" href="#how">See how it works</a><a class="btn ghost" href="viewer/index.html#s09" target="_blank" rel="noopener">Open the replay viewer</a></p>
+  </div>
+</header>
+
+<aside class="status" aria-label="Project status">
+  <div class="wrap">
+    <strong>Status: preliminary engineering design and simulation.</strong>
+    Nothing here has been built, measured or flight-tested. The full-scale (1 800 kg car) case is a hypothesis under study, not a capability. Small, unoccupied demonstrators come first, and nothing flies without the project owner's approval.
+    <span class="legend">Every number on this page says how sure we are:
+      <i class="tag calculated">calculated</i> <i class="tag simulated">simulated</i> <i class="tag assumed">assumed</i> <i class="tag documented">documented</i> <i class="tag decision">decision</i>.
+      <a href="#labels">What the words mean</a></span>
+  </div>
+</aside>
+
+<main>
+<section id="how" class="wrap">
+  <h2>How it works, in five steps</h2>
+  <p class="intro">The idea came from the inventor; we designed it, calculated it and simulated it, from a single module up to the full-size car. The little drawings below are illustrations. The replays they link to are the physics simulation.</p>
+  <ol class="steps">
+    <li class="step">
+      <div class="anim" data-anim="module" role="img" aria-label="Illustration: a hexagonal module with six spinning propellers"></div>
+      <div class="step-text">
+        <h3><span>1</span> The module</h3>
+        <p>A hexagon of <b data-v="engineering.module.size_m"></b> across with <b data-v="engineering.module.rotors" data-plain></b> small propellers (<b data-v="engineering.module.rotor_diameter_in" data-plain></b>) in round ducts, a battery, a flight computer and a docking connector on each side. Aluminium parts come off a milling machine, the rest from a 3D printer.</p>
+        <ul class="facts">
+          <li>Mass <b data-v="engineering.module.mass_kg"></b></li>
+          <li>Hover power <b data-v="engineering.module.hover_power_W"></b></li>
+          <li>Hover time <b data-v="engineering.module.hover_min"></b> to the <b data-v="engineering.module.reserve_pct" data-plain></b> reserve</li>
+          <li>Parts list <b data-v="engineering.module.cost_eur"></b> per module</li>
+        </ul>
+      </div>
+    </li>
+    <li class="step">
+      <div class="anim" data-anim="dock" role="img" aria-label="Illustration: two modules approach, a pin slides into a cone and the latch clicks"></div>
+      <div class="step-text">
+        <h3><span>2</span> Docking</h3>
+        <p>Three sides carry a pin, three a cone with a spring latch. Two modules fly towards each other; the cone guides the pin in even when they are a little off, and the latch clicks shut by itself. A small servo opens it again.</p>
+        <ul class="facts">
+          <li>Catches a pin up to <b data-v="engineering.dock.capture_mm"></b> off centre</li>
+          <li>Pin <b data-v="engineering.dock.pin_mm"></b>, gap between modules <b data-v="engineering.dock.gap_mm"></b></li>
+        </ul>
+        <p class="watch-line"><a href="viewer/index.html#s03" target="_blank" rel="noopener">Watch S03: assembly from the ground</a></p>
+      </div>
+    </li>
+    <li class="step">
+      <div class="anim" data-anim="cant" role="img" aria-label="Illustration: side view, propellers tilted left and right push the module sideways without tilting it"></div>
+      <div class="step-text">
+        <h3><span>3</span> The tilted-propeller trick</h3>
+        <p>A level drone can only push up, so the first road drifted sideways in wind like a raft. Each propeller is now tilted by <b data-v="engineering.cant.deg"></b>, alternating left and right. The module can push sideways without tilting, and the road holds its place in a breeze. The first way we tilted them was wrong; a careful check found it before we built on it.</p>
+        <ul class="facts">
+          <li>Sideways push while level <b data-v="engineering.cant.lateral_N"></b></li>
+          <li>Vertical thrust kept <b data-v="engineering.cant.level_thrust_pct"></b></li>
+          <li>Single propeller failures it survives with full control: <b data-v="engineering.cant.tolerated_failures"></b></li>
+        </ul>
+        <p class="watch-line"><a href="viewer/index.html#s12" target="_blank" rel="noopener">Watch S12: crossing in a gusty crosswind</a></p>
+      </div>
+    </li>
+    <li class="step">
+      <div class="anim" data-anim="road" role="img" aria-label="Illustration: a model car drives across a platform of docked hexagons"></div>
+      <div class="step-text">
+        <h3><span>4</span> The road</h3>
+        <p>The modules elect one of them as coordinator, which hands out the places in the road. If the coordinator breaks, the others elect a new one. In the simulation, <b data-v="engineering.demo.s09_modules"></b> modules carry a <b data-v="engineering.demo.vehicle_kg"></b> model car, and the road holds when a propeller, a radio or a joint fails underneath it.</p>
+        <ul class="facts">
+          <li>Test missions passed: <b data-v="engineering.demo.scenarios_passed"></b></li>
+        </ul>
+        <p class="watch-line"><a href="viewer/index.html#s16" target="_blank" rel="noopener">Watch S16: a propeller fails under the car</a></p>
+      </div>
+    </li>
+    <li class="step">
+      <div class="anim" data-anim="recycle" role="img" aria-label="Illustration: the rear module lifts off, flies round the car and docks at the front"></div>
+      <div class="step-text">
+        <h3><span>5</span> Rebuilding ahead of the car</h3>
+        <p>Behind the car, the modules that are no longer needed undock, fly round and dock on again at the front, so the road moves with the car. This is the hardest part of the idea, and on the roadmap it is the last thing to try on real hardware.</p>
+        <p class="watch-line"><a href="viewer/index.html#s09" target="_blank" rel="noopener">Watch S09: the recycling road</a></p>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<section id="module" class="band">
+  <div class="wrap">
+    <h2>The HX-500 module in 3D</h2>
+    <p class="intro">This is the CAD model the parts list and the drawings come from, exported from CadQuery. Drag to turn it, pinch or scroll to zoom, and tap a part to see what it is, how it is made and what it costs.</p>
+    <div class="m3d">
+      <div class="m3d-stage" id="m3d-stage" aria-label="3D model of the HX-500 module">
+        <div class="m3d-load" id="m3d-load" role="status">The 3D model loads when you scroll here.</div>
+      </div>
+      <div class="m3d-side">
+        <label class="ctl">Explode the parts
+          <input type="range" id="m3d-explode" min="0" max="1" step="0.01" value="0">
+        </label>
+        <label class="ctl check"><input type="checkbox" id="m3d-axes"><span>Show the tilted propeller axes (<b data-v="engineering.cant.deg" data-plain></b>, alternating)</span></label>
+        <div class="part" id="m3d-part" aria-live="polite">
+          <p class="muted">No part selected. Tap one in the model.</p>
+        </div>
+        <ul class="key" id="m3d-key"></ul>
+        <p class="small muted" id="m3d-meta"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="scenarios" class="wrap">
+  <h2>Twenty test missions</h2>
+  <p class="intro">A physics simulation flies every module from the force of its propellers alone, with wind, gusts, radio dropouts and broken parts. Some missions failed at first and showed real problems, which were then fixed; that is what the tests are for. Results below are for random seed 1 <i class="tag simulated">simulated</i>.</p>
+  <div class="gallery" id="gallery"></div>
+  <p class="small muted" id="gallery-meta"></p>
+</section>
+
+<section id="car" class="band">
+  <div class="wrap">
+    <h2>Could it carry a real car?</h2>
+    <div class="demo-card">
+      <h3>First, at model scale: it works in the simulation</h3>
+      <p><b data-v="engineering.demo.s09_modules"></b> HX-500 modules of <b data-v="engineering.module.mass_kg"></b> carry the <b data-v="engineering.demo.vehicle_kg"></b> model car across a recycling road (S09). Each module needs <b data-v="engineering.module.hover_power_W"></b> and hovers for <b data-v="engineering.module.hover_min"></b>; its downwash reaches <b data-v="engineering.module.downwash_ms" data-kmh></b>. <a href="viewer/index.html#s09" target="_blank" rel="noopener">Watch S09</a></p>
+    </div>
+    <p class="intro">For a real car, this is the honest answer, and it matters most. Move the slider between a <b data-v="carry.min_kg" data-plain></b> kg vehicle and a <b data-v="engineering.full.car_kg" data-plain></b> car and compare two ways of flying it. Every value comes from the engineering model, computed in advance for the masses the slider stops at; nothing is interpolated or extrapolated in your browser.</p>
+
+    <div class="carry">
+      <div class="carry-ctl">
+        <div class="seg" role="radiogroup" aria-label="Mode">
+          <button type="button" role="radio" aria-checked="true" data-mode="road">Flying road<small>recycling, as in S09</small></button>
+          <button type="button" role="radio" aria-checked="false" data-mode="static">Ground start<small>static platform, the car drives on, then it lifts off</small></button>
+        </div>
+        <label class="ctl">Vehicle mass <output id="carry-mass"></output>
+          <input type="range" id="carry-slider" min="0" max="1" step="1" value="0">
+        </label>
+        <div class="anim carry-anim" id="carry-anim" role="img" aria-label="Illustration of the selected mode"></div>
+        <p class="mode-note" id="carry-mode-note"></p>
+      </div>
+      <div class="carry-out">
+        <dl class="readout" id="carry-readout"></dl>
+        <p class="small" id="carry-caveat"></p>
+        <p class="small muted">The module counts do not grow smoothly with the mass. At every mass the model picks the module size and platform width that need the least power, and when that choice switches to another module size the count jumps, for example to fewer, larger modules.</p>
+        <figure class="chart">
+          <svg id="carry-chart" viewBox="0 0 520 300" role="img" aria-label="Airborne mass against vehicle mass for the flying road, the ground start and a single multirotor"></svg>
+          <figcaption class="small muted">Airborne mass for a <span data-v="carry.reference_hover_min" data-plain></span>-minute hover, against vehicle mass (both axes logarithmic) <i class="tag calculated">calculated</i>.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <h3>At full size, next to a single big drone and a helicopter</h3>
+    <div class="table-wrap">
+      <table class="cmp">
+        <thead><tr><th scope="col"></th><th scope="col">Flying road</th><th scope="col">Ground start</th><th scope="col">One big electric multirotor</th><th scope="col">Helicopter <span data-v="engineering.full.heli_name" data-plain></span></th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Modules or rotors</th><td><b data-v="engineering.full.road_modules"></b> (<span data-v="engineering.full.road_transit" data-plain></span> flying round)</td><td><b data-v="engineering.full.static_modules"></b></td><td>1 airframe</td><td>2 rotors</td></tr>
+          <tr><th scope="row">Airborne mass</th><td><b data-v="engineering.full.road_mass_t"></b></td><td><b data-v="engineering.full.static_mass_t"></b></td><td><b data-v="engineering.full.single_mass_t"></b></td><td><b data-v="engineering.full.heli_gross_t"></b> gross, carries <span data-v="engineering.full.heli_payload_t" data-plain></span></td></tr>
+          <tr><th scope="row">Power in hover</th><td><b data-v="engineering.full.road_power_MW"></b></td><td><b data-v="engineering.full.static_power_MW"></b></td><td><b data-v="engineering.full.single_power_MW"></b></td><td><b data-v="engineering.full.heli_power_MW"></b> installed</td></tr>
+          <tr><th scope="row">Downwash</th><td><b data-v="engineering.full.road_wake_ms" data-kmh></b></td><td><b data-v="engineering.full.static_wake_ms" data-kmh></b></td><td><b data-v="engineering.full.single_wake_ms" data-kmh></b></td><td><b data-v="engineering.full.heli_wake_ms" data-kmh></b></td></tr>
+          <tr><th scope="row">Longest hover with today's cells</th><td><b data-v="engineering.full.road_tmax_min"></b></td><td><b data-v="engineering.full.static_tmax_min"></b></td><td><b data-v="engineering.full.single_tmax_min"></b></td><td>fuel, not batteries</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">Swarm and multirotor rows: the lowest-power design for a <span data-v="engineering.full.ref_min" data-plain></span>-minute hover; longest hover: best module size and platform width. Helicopter: published specifications <i class="tag documented">documented</i>, downwash from them <i class="tag calculated">calculated</i>. Source: <code>documentation/feasibility.md</code>.</p>
+
+    <div class="verdict">
+      <h3>The conclusion</h3>
+      <p><strong>With today's batteries it does not close for a real car.</strong> Even with unlimited size, a loaded module hovers for at most about <b data-v="engineering.full.road_tmax_min"></b> on the flying road and <b data-v="engineering.full.static_tmax_min"></b> on the ground-start platform. Ten minutes would need cells of about <b data-v="engineering.full.ecell_road_10min"></b> (road) or <b data-v="engineering.full.ecell_static_10min"></b> (platform); today's are about <b data-v="engineering.full.ecell_today"></b>. The air blown downwards would be as strong as a hurricane. One big drone, or a helicopter, carries the same car with far less energy.</p>
+      <p><strong>The ground start is the better of the two swarm modes.</strong> No module has to fly round to the front, so it needs <b data-v="engineering.full.static_modules" data-plain></b> modules instead of <b data-v="engineering.full.road_modules" data-plain></b>, <b data-v="engineering.full.static_mass_pct"></b> of the airborne mass and <b data-v="engineering.full.static_power_pct"></b> of the power. It also skips the hardest step, docking ahead of a moving car. What it cannot fix are the battery, the hover time and the downwash, which are the same for both.</p>
+      <p><strong>Where the idea is strong:</strong> a road made of many small parts keeps working when one part breaks, it can change its shape and it packs into boxes. That suits light things: a walkway for a robot, a stage, a platform for instruments, and research on robots that work together.</p>
+    </div>
+  </div>
+</section>
+
+<section id="roadmap" class="wrap">
+  <h2>What could come next: five stages, each with a gate</h2>
+  <p class="intro">From <code>documentation/roadmap.md</code>. The gates are the project's own pass marks <i class="tag decision">decision</i>; every value they check is calculated or simulated today.</p>
+  <p class="safety"><strong>Safety rule.</strong> Nothing is ordered, built, powered or flown without explicit approval from the project owner. Nobody ever stands on or under the platform. Every powered test has a battery kill switch, a second person as safety observer and eye protection. A gate is passed only when its measurements are recorded in the repository.</p>
+  <ol class="stages">
+    <li><h3><span>0</span> One propeller on a test stand</h3><p>Measure thrust, power, current and temperature on a bench, and run the flight software against the real flight controller with propellers off.</p><p class="gate"><b>Gate:</b> thrust and power within ±15 % of the model (or the model is updated and every number regenerated); the current limit holds on the bench.</p></li>
+    <li><h3><span>1</span> One module on a leash</h3><p>Hover on a short tether in a netted area: stable hover, the sideways push from the tilted propellers, one propeller stopped in flight, and hover time to the reserve.</p><p class="gate"><b>Gate:</b> stable tethered hover with our software in the loop; the sideways push works, or the design falls back to moorings; one propeller failure does not drop the module.</p></li>
+    <li><h3><span>2</span> Two modules dock</h3><p>Docking by hand on the bench, then in flight to a fixed stand, in still air and with a fan, then two tethered modules dock and undock.</p><p class="gate"><b>Gate:</b> ten dockings in a row without a miss, and dock loads within the limits read from the load cells.</p></li>
+    <li><h3><span>3</span> Seven modules in a netted cage</h3><p>Assembly from the ground, radio loss and coordinator failover, level under a weight on a pole, a tap test for the platform's wobble, and a fan wall for crosswind.</p><p class="gate"><b>Gate:</b> the simulated missions reproduced in the cage with measured values recorded next to the simulated ones, and no module lost.</p></li>
+    <li><h3><span>4</span> The small model car</h3><p>Inside the cage: the car crosses a static platform, brakes, survives a propeller failure, radio loss and crosswind. Only after all of these: the recycling road.</p><p class="gate"><b>Gate:</b> the static-platform missions pass on hardware with measured values. The recycling road (S09) is attempted last.</p></li>
+  </ol>
+  <p class="small muted">Not on the roadmap: a full-size car system (it does not close, and would need independent safety verification and certification) and outdoor flight (aviation authority rules and a separate risk assessment). Source: <code>documentation/roadmap.md</code>.</p>
+</section>
+</main>
+
+<footer class="foot" id="labels">
+  <div class="wrap">
+    <h2>How sure are we?</h2>
+    <dl class="labels" id="label-list"></dl>
+    <p>Right now everything is calculated, assumed or simulated. Nothing is measured yet; turning those words into <em>measured</em> is what the roadmap is for.</p>
+    <p class="links">Repository (private): <a href="https://github.com/aignermax/HexaSwarm">aignermax/HexaSwarm</a> ·
+      <a href="https://github.com/aignermax/HexaSwarm/blob/main/documentation/explainer.md">explainer</a> ·
+      <a href="https://github.com/aignermax/HexaSwarm/blob/main/documentation/feasibility.md">feasibility study</a> ·
+      <a href="https://github.com/aignermax/HexaSwarm/blob/main/documentation/roadmap.md">roadmap</a> ·
+      <a href="https://github.com/aignermax/HexaSwarm/tree/main/engineering/cad">CAD</a> ·
+      <a href="viewer/index.html">replay viewer</a></p>
+    <p class="small muted">Built by <code>site/build.py</code> from <code>engineering/generated/*.json</code>, <code>engineering/manufacturing/bom.csv</code>, the engineering model and the scenario results. three.js r147 (MIT) is vendored.</p>
+  </div>
+</footer>
+
+<script src="data/site-data.js"></script>
+<script src="vendor/three/three.min.js"></script>
+<script src="vendor/three/OrbitControls.js"></script>
+<script src="vendor/three/GLTFLoader.js"></script>
+<script src="js/common.js"></script>
+<script src="js/steps.js"></script>
+<script src="js/gallery.js"></script>
+<script src="js/carry.js"></script>
+<script src="js/module3d.js"></script>
+</body>
+</html>

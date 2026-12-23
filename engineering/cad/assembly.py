@@ -58,6 +58,12 @@ class Instance:
     name: str
     angle_deg: float = 0.0
     offset: tuple = (0.0, 0.0, 0.0)   # applied after the rotation
+    pod_angle_deg: float | None = None  # plan direction of the rotor pod, if it differs from angle_deg
+
+    @property
+    def plan_angle_deg(self) -> float:
+        """Plan direction from the module axis to the part's pod or dock face."""
+        return self.angle_deg if self.pod_angle_deg is None else self.pod_angle_deg
 
     def location(self) -> cq.Location:
         return cq.Location(cq.Vector(*self.offset), cq.Vector(0, 0, 1), self.angle_deg)
@@ -171,7 +177,7 @@ def module() -> list[Instance]:
         cant_ang, cant_off = placement(k, ang)
         prop = "HX-BY-11" if spin(k) > 0 else "HX-BY-12"
         for pn, nm in (("HX-AL-09", "motor_seat"), ("HX-BY-10", "motor"), (prop, "propeller")):
-            out.append(Instance(c[pn], f"{nm}_{k}", cant_ang, cant_off))
+            out.append(Instance(c[pn], f"{nm}_{k}", cant_ang, cant_off, pod_angle_deg=ang))
     for i in range(6):
         ang = 60.0 * i
         off = _rot((G.apothem, 0.0, 0.0), ang)

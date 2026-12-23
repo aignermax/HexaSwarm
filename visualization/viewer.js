@@ -3,6 +3,7 @@
 {
   const $ = (id) => document.getElementById(id);
   const stage = $("stage");
+  const embedded = new URLSearchParams(location.search).has("embed");
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -281,13 +282,28 @@
     // is left of it, so the followed vehicle is not hidden behind the panel.
     const panel = $("panel").getBoundingClientRect();
     const covered = panel.top < stage.getBoundingClientRect().bottom - 40 && panel.left > w / 2 ? w - panel.left : 0;
-    if (covered > 0) camera.setViewOffset(w, h, covered / 2, 0, w, h); else camera.clearViewOffset();
+    // embedded as a page's hero, the text sits on the left: show the scene in the right part
+    const shift = embedded && w > 900 ? -w * 0.2 : covered / 2;
+    if (shift) camera.setViewOffset(w, h, shift, 0, w, h); else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   });
   resize.observe(stage);
   resize.observe($("panel"));
 
+  // Opened from file:// a browser refuses fetch(); a page built by site/build.py then has the
+  // same JSON as a script next to it (replays/S09.js sets window.HX_JSON["replays/S09.json"]).
+  function loadScriptJson(url) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = url.replace(/\.json$/, ".js");
+      s.onload = () => (window.HX_JSON && window.HX_JSON[url] ? resolve(window.HX_JSON[url]) : reject(new Error(`${url}: no data`)));
+      s.onerror = () => reject(new Error(`${url}: not found`));
+      document.head.appendChild(s);
+    });
+  }
+
   async function fetchJson(url) {
+    if (location.protocol === "file:") return loadScriptJson(url);
     const res = await fetch(url);
     if (!res.ok) throw new Error(`${url}: ${res.status}`);
     const reader = res.body.getReader();
@@ -316,6 +332,12 @@
     } catch (e) {
       $("load").textContent = `Could not load ${entry.file}: ${e.message}`;
     }
+  }
+
+  // `?embed` (site hero): the scene only, no panels, always following the vehicle.
+  if (embedded) {
+    document.documentElement.classList.add("embed");
+    $("follow").checked = true;   // the hero always follows the vehicle; its controls are hidden
   }
 
   let list = [];

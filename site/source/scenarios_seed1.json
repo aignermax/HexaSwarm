@@ -1,0 +1,208 @@
+{
+ "label": "simulated",
+ "seed": 1,
+ "commit": "b27412b",
+ "command": "cargo run --release -p hexa-scenarios -- all --seed 1",
+ "scenarios": [
+  {
+   "id": "S01",
+   "title": "Single module take-off and slot hold",
+   "description": "One module takes off from its pad, flies to the first road slot and holds it.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 3,
+   "criteria": 3,
+   "sim_time_s": 7.0
+  },
+  {
+   "id": "S02",
+   "title": "Docking capture in a gusty crosswind",
+   "description": "Module 0 holds slot (0,0). Module 1 takes off and docks to it in a 2 m/s crosswind with 0.8 m/s gusts; the misalignment at first cone contact is measured.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 5,
+   "criteria": 5,
+   "sim_time_s": 17.0
+  },
+  {
+   "id": "S03",
+   "title": "Autonomous assembly from the ground",
+   "description": "Six modules start on their pads with no tasks; the elected coordinator assigns slots and they build the initial road section one by one. The road runs at 30\u00b0 to the world axes, so modules must fly the road's heading.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 4,
+   "criteria": 4,
+   "sim_time_s": 84.0
+  },
+  {
+   "id": "S04",
+   "title": "Pre-assembled platform holds",
+   "description": "Eight modules start docked as a two-row road; they latch, elect a coordinator and hold the platform level.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 6,
+   "criteria": 6,
+   "sim_time_s": 15.0
+  },
+  {
+   "id": "S05",
+   "title": "Unannounced static payload midway and at the end",
+   "description": "An 8-module, two-row platform carries a 0.5 kg block dropped on a module halfway along it, then a second one on its last module. Nobody tells the swarm about them.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 4,
+   "criteria": 4,
+   "sim_time_s": 20.0
+  },
+  {
+   "id": "S06",
+   "title": "Vehicle crosses a static platform",
+   "description": "A pre-assembled 3 m road of modules; the RC car drives off the abutment, across the platform at 0.3 m/s and stops near the end. The modules share the wheel loads.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 7,
+   "criteria": 7,
+   "sim_time_s": 22.0
+  },
+  {
+   "id": "S07",
+   "title": "Vehicle crosses at 1.0 m/s and brakes hard",
+   "description": "Same platform as S06, driven at 1.0 m/s and braked to a stop on the last modules. The demonstrator's software limit is 1.5 m/s; that speed is not tested yet.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 7,
+   "criteria": 7,
+   "sim_time_s": 16.0
+  },
+  {
+   "id": "S08",
+   "title": "Dynamic load redistribution",
+   "description": "S06, and at 5 s an unannounced 0.5 kg load lands on the module at (3,0), ahead of the vehicle and beside its wheel tracks; the vehicle then drives past it.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 7,
+   "criteria": 7,
+   "sim_time_s": 22.0
+  },
+  {
+   "id": "S09",
+   "title": "Recycling road: rear modules re-dock ahead",
+   "description": "A 2.6 m platform and a vehicle that drives 4 m. Modules that fall behind the vehicle undock, fly round it and dock ahead, so the road moves with the vehicle.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 8,
+   "criteria": 8,
+   "sim_time_s": 216.0
+  },
+  {
+   "id": "S10",
+   "title": "Vehicle accelerates and brakes on the platform",
+   "description": "A 4 m platform. The vehicle accelerates to 0.8 m/s, brakes to a stop at 1.8 m, waits 2 s, accelerates to 0.8 m/s again and brakes to a stop near the end.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 9,
+   "criteria": 9,
+   "sim_time_s": 20.0
+  },
+  {
+   "id": "S11",
+   "title": "Vehicle follows a bend",
+   "description": "A road that turns left by 60\u00b0 in two 30\u00b0 kinks; the vehicle crosses it at 0.3 m/s, steering along the centreline, and stops on the second leg.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 8,
+   "criteria": 8,
+   "sim_time_s": 23.7
+  },
+  {
+   "id": "S12",
+   "title": "Crossing in a gusty crosswind",
+   "description": "S06 in a 3 m/s crosswind across the road with 1 m/s gusts from the start; the deck must stay within 0.15 m of its lattice.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 8,
+   "criteria": 8,
+   "sim_time_s": 22.0
+  },
+  {
+   "id": "S13",
+   "title": "Crossing on an impaired network",
+   "description": "S06 with 50 ms radio latency, 20 ms jitter and 10 % packet loss from the start.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 8,
+   "criteria": 8,
+   "sim_time_s": 22.0
+  },
+  {
+   "id": "S14",
+   "title": "A module's radio fails under the vehicle",
+   "description": "During an S06 crossing the radio (transmit and receive) of the module carrying the front-left wheel goes silent; the others must stop counting on it.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 10,
+   "criteria": 10,
+   "sim_time_s": 22.0
+  },
+  {
+   "id": "S15",
+   "title": "Coordinator fails during the crossing",
+   "description": "During an S06 crossing the radio of the elected coordinator goes silent; the rest elect a new one.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 9,
+   "criteria": 9,
+   "sim_time_s": 22.0
+  },
+  {
+   "id": "S16",
+   "title": "Rotor failure under the vehicle",
+   "description": "During an S06 crossing one rotor of the module carrying the front-left wheel stops.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 8,
+   "criteria": 8,
+   "sim_time_s": 22.0
+  },
+  {
+   "id": "S17",
+   "title": "Dock joint fails under the vehicle",
+   "description": "During an S06 crossing the forward joint of the module carrying the front-left wheel opens for good.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 8,
+   "criteria": 8,
+   "sim_time_s": 22.0
+  },
+  {
+   "id": "S18",
+   "title": "Crossing on reduced battery capacity",
+   "description": "S06 with every module at 45 % charge; modules 2, 5 and 8 have aged packs at 60 % of that, below the exchange threshold with no spare to replace them. The crossing must succeed without any module reaching its reserve or leaving the road.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 8,
+   "criteria": 8,
+   "sim_time_s": 22.0
+  },
+  {
+   "id": "S19",
+   "title": "Replacement of a depleted module",
+   "description": "An eight-module platform with two charged spares on their pads. At 5 s the front module's pack drops to 30 % (a failing cell); it falls below the exchange threshold, it lands on a pad and a spare takes its slot.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 6,
+   "criteria": 6,
+   "sim_time_s": 38.0
+  },
+  {
+   "id": "S20",
+   "title": "Controlled emergency descent",
+   "description": "During an S06 crossing every joint of the module carrying the front-left wheel opens. The structure is broken under a wheel: the platform must brake the vehicle and descend at no more than 1 m/s with no module leaving.",
+   "seed": 1,
+   "passed": true,
+   "criteria_passed": 6,
+   "criteria": 6,
+   "sim_time_s": 20.0
+  }
+ ]
+}

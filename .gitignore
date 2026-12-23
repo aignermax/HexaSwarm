@@ -13,3 +13,8 @@ node_modules/
 # Nothing under out/ is committed (views, GLB, STEP, STL, DXF, drawings, reports). The data the
 # simulation and docs need is committed elsewhere: engineering/generated/*.json, bom.csv.
 /engineering/cad/out/
+
+# Website build outputs: regenerate with `python site/build.py` (CI artifact hexaswarm-site).
+/site/data/
+/site/assets/
+/site/viewer/

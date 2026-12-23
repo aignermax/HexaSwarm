@@ -1,0 +1,70 @@
+name: Site
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+
+permissions: { contents: read }
+
+# Builds the project website (site/) and uploads it as the artifact "hexaswarm-site".
+# It does NOT publish anything: deploying to GitHub Pages needs the repository owner's decision
+# (the repository is private, and a Pages site may be public). See the commented job below.
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: engineering/cad/requirements.txt
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglu1-mesa libxrender1
+      - run: pip install -r engineering/cad/requirements.txt
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # A compile error fails the job here.
+      - run: cargo build --release -p hexa-scenarios
+      # Pass/fail of every scenario on seed 1, plus recordings for the replays. Exit code 1 means
+      # an acceptance criterion failed: the build goes on and the gallery shows it as failed.
+      # Any other non-zero code (a panic, a missing file) fails the job.
+      - name: Run every scenario (seed 1)
+        run: |
+          set +e
+          cargo run --release -p hexa-scenarios -- all --seed 1 --out scenario-out
+          rc=$?
+          if [ "$rc" -eq 1 ]; then echo "::warning::some scenarios failed; the gallery shows them as failed"
+          elif [ "$rc" -ne 0 ]; then exit "$rc"; fi
+      - name: Build the site
+        run: python site/build.py --scenarios-from scenario-out
+      - run: python -m pytest site -q
+      - name: Site size
+        run: du -sh site && du -sh site/assets site/viewer/replays
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hexaswarm-site
+          path: |
+            site/
+            !site/tests/
+            !site/build.py
+            !site/source/
+          if-no-files-found: error
+
+  # Deployment to GitHub Pages is deliberately disabled. Before enabling it, the owner decides
+  # whether the site may be public, enables Pages (Settings > Pages > Source: GitHub Actions),
+  # and then uncomments this job and the `actions/upload-pages-artifact` step it needs.
+  #
+  # deploy:
+  #   needs: build
+  #   if: github.ref == 'refs/heads/main'
+  #   runs-on: ubuntu-latest
+  #   permissions: { pages: write, id-token: write }
+  #   environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
+  #   steps:
+  #     - uses: actions/download-artifact@v4
+  #       with: { name: hexaswarm-site, path: site }
+  #     - uses: actions/upload-pages-artifact@v3
+  #       with: { path: site }
+  #     - id: deployment
+  #       uses: actions/deploy-pages@v4

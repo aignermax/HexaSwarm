@@ -128,9 +128,11 @@ def explode_offset(inst: Instance, scale: float):
         radial = {"HX-PR-07": 1.0, "HX-PR-08": 1.0, "HX-ST-01": 1.6, "HX-BY-01": 1.4,
                   "HX-PR-09": 1.3, "HX-AL-07": 0.3, "HX-AL-08": 0.3}.get(pn, 0.6)
         dz += {"HX-AL-08": 0.5, "HX-BY-05": 0.25}.get(pn, 0.0)
-    if pn in ("HX-PR-01", "HX-PR-02", "HX-AL-01", "HX-BY-10", "HX-BY-11", "HX-BY-12"):
+    if pn in ("HX-PR-01", "HX-PR-02", "HX-AL-01", "HX-AL-09", "HX-BY-10", "HX-BY-11", "HX-BY-12"):
         radial = 0.35
-    a = math.radians(inst.angle_deg)
+    # the direction of the part's pod or dock face, not the placement angle: a negatively canted
+    # rotor is placed turned by 180 deg about its own axis (rotor_mount.placement)
+    a = math.radians(inst.plan_angle_deg)
     return np.array([radial * math.cos(a), radial * math.sin(a), dz]) * scale
 
 
