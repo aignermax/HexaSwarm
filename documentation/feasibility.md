@@ -61,6 +61,8 @@ joint may fail, REQ-SYS-004, shown structurally below), reconfigurable shape and
 units. These matter for **light, temporary, reconfigurable platforms** at demonstrator scale,
 and as a research vehicle for distributed docking and control, not for heavy-lift transport.
 
+> **Update 2026-12-23 (CAD reconciliation, PR feat/cad-module).** `docking.dock_mass` is now 0.105 kg per face, taken from the CAD (was 0.025 kg), which adds 0.48 kg to the module. With it, 6S3P gives T/W 1.85 and fails REQ-PROP-002, so the closure rule picks **6S2P** again: 3.51 kg, T/W 2.12, hover power 903 W, 7.6 min hover to the reserve (6.1 min at end of life). The current numbers are in `engineering/generated/results.json`; the tables in this section still show the 0.025 kg dock assumption. Mass and options: `documentation/mechanical/module_design.md` section 6.
+
 **The HX-500 demonstrator closes** (calculated): 3.52 kg module (6S3P Molicel P45B), hover
 power **929 W**, **11.4 min** hover to the 20 % reserve (9.1 min at end of life, 9.3 min docked
 with 1/7 of the car), thrust-to-weight **2.05** (1.81 docked with 1/7 of the car; both include what the canted rotors give up, ADR-0009), joint loads at 4 % (force) and 27 % (moment)
@@ -97,6 +99,8 @@ thrust is a short-time rating.
 | thrust-to-weight | 2.05 | 1.81 |
 
 ## 2. Demonstrator energy (details: engineering/electrical.md)
+
+> **Update 2026-12-23 (CAD reconciliation, PR feat/cad-module).** `docking.dock_mass` is now 0.105 kg per face, taken from the CAD (was 0.025 kg), which adds 0.48 kg to the module. With it, 6S3P gives T/W 1.85 and fails REQ-PROP-002, so the closure rule picks **6S2P** again: 3.51 kg, T/W 2.12, hover power 903 W, 7.6 min hover to the reserve (6.1 min at end of life). The current numbers are in `engineering/generated/results.json`; the tables in this section still show the 0.025 kg dock assumption. Mass and options: `documentation/mechanical/module_design.md` section 6.
 
 Mass closure over the parallel count of 6S·P Molicel P45B (documented cell: 4.5 Ah, 16.2 Wh,
 70 g, 45 A): endurance rises to a maximum of 13.9 min at P = 8 and then falls; T/W ≥ 2 allows
@@ -256,6 +260,8 @@ Wake velocity 23 m/s (Beaufort 9) under every module; netting and test area must
 |---|---|---|---|
 | `deck.open_area_ratio` | 0.62 | 0.75 | grating hover-power penalty 17 % → 7 %; grating mass −34 % |
 | `battery.parallel` | 2 | 3 | longest endurance that keeps T/W ≥ 2 when free (11.4 min) |
+| `battery.parallel` (2026-12-23) | 3 | 2 | CAD dock mass 0.105 kg per face: 6S3P gives T/W 1.85; 6S2P gives 2.12 and 7.6 min |
+| `docking.dock_mass` (2026-12-23) | 0.025 | 0.105 | mean of the CAD probe and receptacle faces |
 | `structure.arm_section`, `rim_section` (new, assumed) | – | 15×15×1, 8×20×1 mm 6061 | frame stress < 5 % of yield |
 
 ## 8. Open issues

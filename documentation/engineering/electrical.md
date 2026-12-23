@@ -16,6 +16,8 @@ constant pack power the cell current solves `R I² − OCV I + P_cell = 0`. Ener
 usable − reserve. The usable fraction covers depth-of-discharge; end-of-life fade is applied
 separately (capacity 0.80 at end of life, assumed).
 
+> **Update 2026-12-23 (CAD reconciliation, PR feat/cad-module).** `docking.dock_mass` is now 0.105 kg per face, taken from the CAD (was 0.025 kg), which adds 0.48 kg to the module. With it, 6S3P gives T/W 1.85 and fails REQ-PROP-002, so the closure rule picks **6S2P** again: 3.51 kg, T/W 2.12, hover power 903 W, 7.6 min hover to the reserve (6.1 min at end of life). The current numbers are in `engineering/generated/results.json`; the tables in this section still show the 0.025 kg dock assumption. Mass and options: `documentation/mechanical/module_design.md` section 6.
+
 **Decision changed: `battery.parallel` 2 → 3** (6S3P, 18 cells).
 
 | Pack 6S3P | value | label |
@@ -47,6 +49,8 @@ The arm and rim sections were reduced from 20×20×1.5 and 10×30×1.5 mm (first
 the frame stresses are below 5 % of yield (`structure.md`).
 
 ## 3. Mass closure and the endurance optimum (REQ-ELEC-001)
+
+> **Update 2026-12-23 (CAD reconciliation, PR feat/cad-module).** `docking.dock_mass` is now 0.105 kg per face, taken from the CAD (was 0.025 kg), which adds 0.48 kg to the module. With it, 6S3P gives T/W 1.85 and fails REQ-PROP-002, so the closure rule picks **6S2P** again: 3.51 kg, T/W 2.12, hover power 903 W, 7.6 min hover to the reserve (6.1 min at end of life). The current numbers are in `engineering/generated/results.json`; the tables in this section still show the 0.025 kg dock assumption. Mass and options: `documentation/mechanical/module_design.md` section 6.
 
 Hover power grows with mass as `m^1.5`, battery energy only linearly, so endurance
 `t ∝ m_b / (m_0 + m_b)^1.5` has a maximum at `m_b = 2 m_0`. The discrete sweep over P shows it:

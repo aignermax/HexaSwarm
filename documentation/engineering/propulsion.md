@@ -38,6 +38,8 @@ The installed value multiplies by the grating thrust ratio at constant power
 
 ## 2. Hover operating points (calculated)
 
+> **Update 2026-12-23 (CAD reconciliation, PR feat/cad-module).** `docking.dock_mass` is now 0.105 kg per face, taken from the CAD (was 0.025 kg), which adds 0.48 kg to the module. With it, 6S3P gives T/W 1.85 and fails REQ-PROP-002, so the closure rule picks **6S2P** again: 3.51 kg, T/W 2.12, hover power 903 W, 7.6 min hover to the reserve (6.1 min at end of life). The current numbers are in `engineering/generated/results.json`; the tables in this section still show the 0.025 kg dock assumption. Mass and options: `documentation/mechanical/module_design.md` section 6.
+
 | Case | mass | T/rotor | rpm | v_h | disk loading | battery power |
 |---|---|---|---|---|---|---|
 | free module, empty, 6S3P | 3.52 kg | 5.85 N | 17 190 | 11.4 m/s | 321 N/m² | **929 W** |
