@@ -39,13 +39,20 @@ pub fn rigid_slot_target(frame: &RoadFrame, slot: Axial, occupied: &BTreeSet<Axi
     w
 }
 
+/// Vertical gain multiple of a docked module (see `FlightProfile::vertical_gain_scale`).
+/// With ×2 the velocity loop crosses over near 8 rad/s for the module's own mass, a third of
+/// the motor pole (τ = 0.04 s); calculated, without a margin analysis. With ×1 the deck sags
+/// under a crawling vehicle (0.02 to 0.07 m/s) long enough to tilt and push the platform
+/// sideways; ×1.5 to ×2.5 hold it (simulated, S06, `tests/slow_crossing.rs`).
+pub const DOCKED_VERTICAL_GAIN: f64 = 2.0;
+
 /// Attitude-loop schedule for a module docked in a structure occupying `slots`.
 ///
 /// Yaw: the structure turns as one body, and only the rotors' drag torques turn it. Each module
 /// supplies 1/n of the torque for the whole structure's yaw inertia about its centroid.
 /// Roll and pitch keep the free module's tuning: the structure's roll and pitch are held by
 /// every module holding its own height (thrust differences over long lever arms), not by the
-/// modules' own small roll and pitch torques.
+/// modules' own small roll and pitch torques. Height runs with `DOCKED_VERTICAL_GAIN`.
 pub fn docked_profile(mass: f64, izz: f64, slots: &BTreeSet<Axial>, pitch: f64) -> FlightProfile {
     let n = slots.len().max(1) as f64;
     let xy = |a: &Axial| {
@@ -55,7 +62,7 @@ pub fn docked_profile(mass: f64, izz: f64, slots: &BTreeSet<Axial>, pitch: f64) 
     let c = slots.iter().map(xy).sum::<Vector2<f64>>() / n;
     let spread: f64 = slots.iter().map(|a| (xy(a) - c).norm_squared()).sum();
     let share = izz + mass * spread / n;
-    FlightProfile { inertia_scale: Vector3::new(1.0, 1.0, share / izz) }
+    FlightProfile { inertia_scale: Vector3::new(1.0, 1.0, share / izz), vertical_gain_scale: DOCKED_VERTICAL_GAIN }
 }
 
 fn wrap(a: f64) -> f64 {

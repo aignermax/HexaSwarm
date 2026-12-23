@@ -109,10 +109,15 @@ pub struct FlightProfile {
     /// Effective inertia about body x, y, z as a multiple of the free module's inertia: the
     /// module's share of the structure it is docked in.
     pub inertia_scale: Vector3<f64>,
+    /// Multiple of the free module's vertical position and velocity gains (MPC_Z_P, MPC_Z_VEL_P
+    /// on PX4). A docked deck turns every height error into a tilt, and a tilt of a rigid deck
+    /// is a sideways acceleration of the whole structure (a = g·tan θ), so docked modules hold
+    /// their height stiffer than a free one needs to.
+    pub vertical_gain_scale: f64,
 }
 
 impl FlightProfile {
-    pub const FREE: Self = Self { inertia_scale: Vector3::new(1.0, 1.0, 1.0) };
+    pub const FREE: Self = Self { inertia_scale: Vector3::new(1.0, 1.0, 1.0), vertical_gain_scale: 1.0 };
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

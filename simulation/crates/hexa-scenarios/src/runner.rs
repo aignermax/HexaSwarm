@@ -264,8 +264,11 @@ impl Session {
 
     fn drive(&mut self, dt: f64) {
         let emergency = self.software.values().any(|s| s.telemetry().emergency);
-        let Some(state) = self.world.vehicle_state() else { return };
+        let Some(mut state) = self.world.vehicle_state() else { return };
         let Some(v) = self.world.vehicle.as_mut() else { return };
+        // The driver's speed control runs on wheel odometry, i.e. relative to the deck: speed
+        // over the world would make it push a deck that gives way further away.
+        state.speed = v.wheel_speed;
         let input = match (&self.driver, emergency) {
             (_, true) | (DriverMode::Stop, _) => DriverInput { throttle: 0.0, brake: 1.0, steer: 0.0 },
             (DriverMode::Manual(i), _) => *i,

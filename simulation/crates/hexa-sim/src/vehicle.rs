@@ -80,6 +80,9 @@ pub struct SimVehicle {
     pub wheels: [WheelContact; 4],
     prev_compression: [f64; 4],
     pub last_accel: f64,
+    /// Forward speed over the surface under the wheels (wheel odometry), m/s: what the
+    /// vehicle's own speed control sees. Differs from `forward_speed` when the deck moves.
+    pub wheel_speed: f64,
     prev_speed: f64,
 }
 
@@ -101,6 +104,7 @@ impl SimVehicle {
             wheels: [WheelContact::default(); 4],
             prev_compression: [0.0; 4],
             last_accel: 0.0,
+            wheel_speed: 0.0,
             prev_speed: 0.0,
         }
     }
@@ -147,12 +151,12 @@ impl SimVehicle {
         let steer = self.input.steer.clamp(-1.0, 1.0) * p.max_steer;
         let max_len = p.suspension_rest + p.wheel_radius;
         let mut applied: Vec<(Option<RigidBodyHandle>, Vector3<f64>, Vector3<f64>)> = Vec::new();
+        let mut odometry = (0.0, 0usize);
 
         for (i, m) in self.mounts().iter().enumerate() {
             let origin = pos + q * m;
-            let ray = Ray::new(to_rapier(&origin), to_rapier(&down));
             let filter = QueryFilter::default().exclude_rigid_body(self.body);
-            let hit = world.cast_ray_and_get_normal(&ray, max_len, true, filter);
+            let hit = wheel_contact(world, &origin, &down, &(q * Vector3::x()), &(q * Vector3::y()), p.wheel_radius, max_len, filter);
             let Some((collider, hit)) = hit else {
                 self.wheels[i] = WheelContact { in_contact: false, ..Default::default() };
                 self.prev_compression[i] = 0.0;
@@ -175,6 +179,7 @@ impl SimVehicle {
             let rel = from_rapier(chassis.velocity_at_point(to_rapier(&contact))) - ground_vel;
             let v_long = rel.dot(&fwd);
             let v_lat = rel.dot(&side);
+            odometry = (odometry.0 + v_long, odometry.1 + 1);
 
             let mut f_long = self.input.throttle.clamp(-1.0, 1.0) * p.max_drive_force / 4.0;
             let brake = self.input.brake.clamp(0.0, 1.0) * p.max_brake_force / 4.0;
@@ -191,6 +196,9 @@ impl SimVehicle {
             self.wheels[i] = WheelContact { point: contact, normal_force, ground, in_contact: true };
             applied.push((ground, force, contact));
         }
+        if odometry.1 > 0 {
+            self.wheel_speed = odometry.0 / odometry.1 as f64;
+        }
         for (ground, force, contact) in applied {
             world.bodies[self.body].add_force_at_point(to_rapier(&force), to_rapier(&contact), true);
             if let Some(h) = ground {
@@ -200,5 +208,82 @@ impl SimVehicle {
                 }
             }
         }
+    }
+}
+
+/// Ground contact of one wheel: the highest support under its tyre. A single ray at the hub
+/// would drop into the 4 mm gaps between deck plates, which a 50 mm wheel rolls over. Rays at
+/// the centre, at ±0.1, ±0.3 and ±0.6 r along the wheel and ±10 mm across its tread are cast; a
+/// ray at distance d ahead of the hub meets a flat surface r − √(r² − d²) later than the tyre
+/// does, so that much is added before choosing the nearest support. Over a 4 mm gap the
+/// ±0.1 r rays still find the edges: the wheel sinks by 0.25 mm instead of falling in.
+#[allow(clippy::too_many_arguments)]
+fn wheel_contact(
+    world: &PhysicsWorld,
+    origin: &Vector3<f64>,
+    down: &Vector3<f64>,
+    along: &Vector3<f64>,
+    across: &Vector3<f64>,
+    radius: f64,
+    max_len: f64,
+    filter: QueryFilter,
+) -> Option<(ColliderHandle, RayIntersection)> {
+    let rise = |d: f64| radius - (radius * radius - d * d).sqrt();
+    let mut probes = vec![(Vector3::zeros(), 0.0), (across * 0.01, 0.0), (-across * 0.01, 0.0)];
+    for k in [0.1, 0.3, 0.6] {
+        let d = k * radius;
+        probes.extend([(along * d, rise(d)), (-along * d, rise(d))]);
+    }
+    probes
+        .iter()
+        .filter_map(|(offset, rise)| {
+            let ray = Ray::new(to_rapier(&(origin + offset)), to_rapier(down));
+            // The tyre at this offset is `rise` above its lowest point: it reaches the surface
+            // that much later than the hub ray would.
+            world.cast_ray_and_get_normal(&ray, max_len - rise, true, filter).map(|(c, mut hit)| {
+                hit.time_of_impact += rise;
+                (c, hit)
+            })
+        })
+        .filter(|(_, hit)| hit.time_of_impact <= max_len)
+        .min_by(|a, b| a.1.time_of_impact.total_cmp(&b.1.time_of_impact))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two deck plates with a 4 mm gap at x = 0, top faces at z = 0.
+    fn decks() -> PhysicsWorld {
+        let mut w = PhysicsWorld::new();
+        for x in [-0.252, 0.252] {
+            let c = ColliderBuilder::cuboid(0.25, 0.25, 0.02).translation(Vector::new(x, 0.0, -0.02)).build();
+            w.insert_collider(c, None);
+        }
+        // Ray queries use the broad phase, which a step builds.
+        w.step();
+        w
+    }
+
+    fn contact_depth(w: &PhysicsWorld, x: f64) -> Option<f64> {
+        let (r, reach) = (0.05, 0.08);
+        let origin = Vector3::new(x, 0.0, 0.07);
+        wheel_contact(w, &origin, &-Vector3::z(), &Vector3::x(), &Vector3::y(), r, reach, QueryFilter::default())
+            .map(|(_, hit)| origin.z - hit.time_of_impact)
+    }
+
+    #[test]
+    fn a_wheel_rests_on_a_flat_deck_at_its_surface() {
+        let z = contact_depth(&decks(), 0.1).expect("on the deck");
+        assert!(z.abs() < 1e-9, "contact at the surface, not above it: {z}");
+    }
+
+    #[test]
+    fn a_wheel_rolls_over_the_gap_between_two_plates() {
+        let w = decks();
+        // Hub straight above the 4 mm gap: the tyre rests on both edges and sinks only by
+        // r − √(r² − 5 mm²) ≈ 0.25 mm (the ±0.1 r rays), not into the gap.
+        let z = contact_depth(&w, 0.0).expect("bridges the gap");
+        assert!(z < 0.0 && z > -0.0005, "{z}");
     }
 }

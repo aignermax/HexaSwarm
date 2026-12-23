@@ -29,6 +29,12 @@ pub fn crossing_criteria(s: Setup, p: &Parameters, travel: f64) -> Setup {
 }
 
 pub fn s06_vehicle_crosses_platform(p: &Parameters, seed: u64) -> Setup {
+    s06_at(p, seed, 0.3)
+}
+
+/// S06 at another cruise speed. Slow crossings keep the load on the same modules for long and
+/// are the harder case for the deck's height hold (`tests/slow_crossing.rs`).
+pub fn s06_at(p: &Parameters, seed: u64, speed: f64) -> Setup {
     let s = crossing(
         "S06",
         "Vehicle crosses a static platform",
@@ -36,9 +42,11 @@ pub fn s06_vehicle_crosses_platform(p: &Parameters, seed: u64) -> Setup {
         p,
         seed,
         3.0,
-        0.3,
+        speed,
     );
-    crossing_criteria(s, p, 2.8).expect(no_broken_links())
+    // The driver stops at station 2.2 m, 2.8 m from the start; 5 cm below that, so the criterion
+    // asks for the station and not for sub-millimetre overshoot.
+    crossing_criteria(s, p, 2.75).expect(no_broken_links())
 }
 
 pub fn s07_fast_crossing(p: &Parameters, seed: u64) -> Setup {
