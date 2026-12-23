@@ -1,0 +1,51 @@
+{
+  "_meta": {
+    "generator": "engineering/generate.py",
+    "labels": "calculated from hx500.yaml; nothing measured",
+    "params": "engineering/parameters/hx500.yaml"
+  },
+  "rotor": {
+    "diameter_m": 0.1524,
+    "thrust_max_N": 12.127157658570722,
+    "thrust_max_range_N": [
+      10.77969569650731,
+      13.474619620634137
+    ],
+    "thrust_max_open_N": 12.648297481580254,
+    "yaw_torque_per_thrust_m": 0.010589611456639912,
+    "time_constant_s": 0.04,
+    "figure_of_merit": 0.6,
+    "max_rpm": 25000.0,
+    "blade_count": 2,
+    "thrust_max_continuous_N": 12.191195948594732
+  },
+  "power_model": {
+    "description": "P_batt = n_rotor * (T^1.5 / sqrt(2 rho A) / FM) * deck_loss_factor / (motor_efficiency * esc_efficiency) + avionics_power",
+    "air_density": 1.225,
+    "disk_area_m2": 0.01824146924750992,
+    "deck_loss_factor": 1.065147056870741,
+    "deck_open_area": 0.75,
+    "motor_efficiency": 0.82,
+    "esc_efficiency": 0.95,
+    "avionics_power_W": 15.0,
+    "neighbour_thrust_ratio": 0.97
+  },
+  "battery": {
+    "series": 6,
+    "parallel": 3,
+    "capacity_Ah": 13.5,
+    "energy_Wh": 291.59999999999997,
+    "usable_Wh": 233.27999999999997,
+    "reserve_Wh": 46.656,
+    "internal_resistance_ohm": 0.03,
+    "voltage_full_V": 25.200000000000003,
+    "voltage_empty_V": 18.0,
+    "current_limit_A": 135.0
+  },
+  "module": {
+    "mass_kg": 3.5230863583361165,
+    "hover_power_W": 908.713329016224,
+    "endurance_to_reserve_s": 700.0170088056831,
+    "thrust_to_weight": 2.1060385169140767
+  }
+}

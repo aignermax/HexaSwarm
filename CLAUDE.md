@@ -45,6 +45,7 @@ Never present a simulated or calculated capability as demonstrated hardware.
 cargo test --workspace                       # all Rust tests
 cargo run -p hexa-scenarios -- --all         # all simulation scenarios, headless
 .venv/Scripts/python -m pytest engineering   # analysis tests
+.venv/Scripts/python engineering/generate.py # regenerate analysis results, figures, generated/propulsion.json
 .venv/Scripts/python engineering/cad/build_all.py   # regenerate CAD outputs
 node tools/arch_guard.mjs --all              # architecture rules
 ```

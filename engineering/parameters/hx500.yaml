@@ -29,7 +29,7 @@ geometry:
   rotor_tip_clearance_min: {value: 0.008, unit: m, kind: assumed, note: "to duct wall / neighbouring disk"}
 
 deck:
-  open_area_ratio:  {value: 0.62, unit: "-", kind: decision, range: [0.45, 0.75], note: "hex-cell grating over rotor disks"}
+  open_area_ratio:  {value: 0.75, unit: "-", kind: decision, range: [0.45, 0.80], note: "hex-cell grating over rotor disks; raised from 0.62 by the propulsion analysis (hover power factor 1.26 -> 1.10, grating mass -34 %); 1.2 mm ribs at ~9 mm cell pitch"}
   # Pressure loss coefficient of a thin perforated plate / grating, Idelchik-type correlation
   # K = (1 + 0.707*sqrt(1-f) - f)^2 / f^2 (sharp-edged, thin) evaluated in engineering/aerodynamic.
   loss_model:       {value: "idelchik_thin_sharp", kind: assumed}
@@ -50,9 +50,9 @@ battery:
   cell_current_continuous: {value: 45.0, unit: A, kind: documented, source: "Molicel P45B datasheet"}
   cell_mass:        {value: 0.070, unit: kg, kind: documented, source: "Molicel P45B datasheet (approx.)"}
   series:           {value: 6, unit: "-", kind: decision}
-  parallel:         {value: 2, unit: "-", kind: decision, note: "revisited by mass closure (engineering/electrical)"}
+  parallel:         {value: 3, unit: "-", kind: decision, note: "set by the mass closure (documentation/engineering/electrical.md): 6S3P keeps T/W >= 2 and gives the longest endurance that does"}
   pack_overhead_fraction: {value: 0.18, unit: "-", kind: assumed, range: [0.12, 0.25], note: "BMS, wiring, holder, wrap"}
-  usable_fraction:  {value: 0.80, unit: "-", kind: assumed, range: [0.70, 0.85], note: "reserve + end-of-life fade"}
+  usable_fraction:  {value: 0.80, unit: "-", kind: assumed, range: [0.70, 0.85], note: "depth-of-discharge window of the pack; the reserve (reserve_fraction) and end-of-life fade (battery_model.capacity_at_end_of_life) are applied separately"}
   reserve_fraction: {value: 0.20, unit: "-", kind: decision, source: "REQ-ELEC-003 emergency reserve"}
 
 avionics:
@@ -61,6 +61,7 @@ avionics:
   avionics_mass:    {value: 0.120, unit: kg, kind: assumed, range: [0.09, 0.16], note: "FC + CM5 + carrier + radio + UWB + camera"}
   esc_mass:         {value: 0.040, unit: kg, kind: assumed, note: "2x 4-in-1 ESC, 4 of 8 channels unused, or 6 single ESCs"}
   wiring_mass:      {value: 0.060, unit: kg, kind: assumed}
+  avionics_power:   {value: 15.0, unit: W, kind: assumed, range: [10.0, 25.0], note: "FC + CM5 + radio + UWB + camera + latch sensors"}
 
 docking:
   faces:            {value: 6, unit: "-", kind: decision, note: "faces 0,2,4 carry probes; 1,3,5 carry receptacles"}
@@ -76,7 +77,7 @@ docking:
   dock_mass:        {value: 0.025, unit: kg, kind: assumed, note: "per face, probe or receptacle incl. latch"}
 
 materials:
-  al6061_t6:  {density: 2700, youngs_modulus: 68.9e9, yield_strength: 276e6, fatigue_strength_5e8: 96.5e6, kind: documented, source: "ASM Aerospace Specification Metals, 6061-T6"}
+  al6061_t6:  {density: 2700, youngs_modulus: 68.9e9, shear_modulus: 26.0e9, poisson: 0.33, yield_strength: 276e6, ultimate_strength: 310e6, fatigue_strength_5e8: 96.5e6, kind: documented, source: "ASM Aerospace Specification Metals, 6061-T6"}
   al5083_h111: {density: 2660, youngs_modulus: 70.3e9, yield_strength: 145e6, kind: documented, source: "ASM / EN 485-2 typical"}
   petg_printed: {density: 1270, youngs_modulus: 1.8e9, yield_strength: 35e6, kind: assumed, range_yield: [25e6, 45e6], note: "FDM, layer-direction dependent"}
   pa12_cf_printed: {density: 1150, youngs_modulus: 4.0e9, yield_strength: 50e6, kind: assumed, range_yield: [35e6, 65e6]}
@@ -94,3 +95,128 @@ full_scale:
   vehicle_mass:     {value: 1800, unit: kg, kind: decision, source: "mission statement"}
   vehicle_wheelbase: {value: 2.70, unit: m, kind: assumed}
   vehicle_track:    {value: 1.55, unit: m, kind: assumed}
+
+# ---------------------------------------------------------------------------------------------
+# Added by the engineering analysis (engineering/hexaswarm_eng, PR feat/engineering-analysis).
+# Read through hexaswarm_eng.params; every entry keeps kind/source/range.
+# ---------------------------------------------------------------------------------------------
+
+propeller:
+  model:            {value: "APC 6x4E (2-blade, thin electric)", kind: decision, note: "chosen because the manufacturer publishes static performance data; FPV 6-inch props have no published coefficient data"}
+  blade_count:      {value: 2, unit: "-", kind: documented, source: "APC 6x4E product data"}
+  # Static (V = 0) rows of the APC performance file. APC data are a manufacturer vortex-theory
+  # SIMULATION, not a measurement. C_T = T/(rho n^2 D^4), C_P = P/(rho n^3 D^5), n in rev/s.
+  apc_static_rpm:   {value: [5000, 8000, 10000, 12000, 14000, 16000, 18000, 20000, 22000, 24000, 25000], unit: rpm, kind: documented, source: "APC PER3_6x4E.dat v2022-0915 (apcprop.com/files/PER3_6x4E.dat), static rows"}
+  apc_static_ct:    {value: [0.1174, 0.1179, 0.1182, 0.1186, 0.1190, 0.1195, 0.1200, 0.1206, 0.1213, 0.1221, 0.1225], unit: "-", kind: documented, source: "APC PER3_6x4E.dat v2022-0915"}
+  apc_static_cp:    {value: [0.0552, 0.0522, 0.0511, 0.0503, 0.0498, 0.0495, 0.0494, 0.0493, 0.0494, 0.0496, 0.0497], unit: "-", kind: documented, source: "APC PER3_6x4E.dat v2022-0915"}
+  max_rpm:          {value: 25000, unit: rpm, kind: documented, source: "APC RPM limits: electric props max RPM = 150000 / diameter[in] (apcprop.com/technical-information/rpm-limits)"}
+  ct_correction:    {value: 0.90, unit: "-", kind: assumed, range: [0.80, 1.00], note: "static thrust of a real 6x4E at given rpm relative to the APC simulation; installation in a duct under a grating not included here. Bench test to replace it"}
+
+motor:
+  kv:               {value: 1750, unit: rpm/V, kind: decision, range: [1600, 1950], note: "2207-class 6S motor; KV chosen so the 25 000 rpm prop limit is still reached at the 3.0 V/cell cut-off (headroom calculated in documentation/engineering/propulsion.md)"}
+  winding_resistance: {value: 0.055, unit: ohm, kind: documented, range: [0.047, 0.060], source: "reseller-published manufacturer specs of 2207 6S motors: T-Motor F50 2207 (47-50 mOhm), VCI 2207 (54-60 mOhm), rcdrone.top listings, retrieved 2026-12-22"}
+  peak_current:     {value: 50.0, unit: A, kind: documented, range: [45.0, 57.0], source: "same listings: 2207 6S peak current 44.7-56.6 A"}
+  no_load_current:  {value: 1.5, unit: A, kind: assumed, range: [1.0, 2.5]}
+  copper_loss_limit_continuous: {value: 40.0, unit: W, kind: assumed, range: [25.0, 60.0], note: "continuous winding dissipation a 2207 stator sheds in its own prop wash; no published value, measure on the bench"}
+
+battery_model:
+  cell_voltage_max:     {value: 4.20, unit: V, kind: documented, source: "Molicel P45B datasheet (charge voltage 4.20 V +- 0.05 V)"}
+  cell_voltage_cutoff:  {value: 2.50, unit: V, kind: documented, source: "Molicel P45B datasheet (discharge cut-off 2.5 V)"}
+  cell_voltage_empty_operational: {value: 3.00, unit: V, kind: decision, note: "loaded cut-off used by the flight software; keeps sag margin above 2.5 V"}
+  cell_energy_nominal:  {value: 16.2, unit: Wh, kind: documented, source: "Molicel P45B datasheet, typical 4500 mAh / 16.2 Wh"}
+  cell_internal_resistance: {value: 0.015, unit: ohm, kind: assumed, range: [0.010, 0.022], note: "DC resistance incl. welds/holder share; no datasheet value found"}
+  ocv_soc_points:       {value: [0.0, 0.05, 0.10, 0.20, 0.40, 0.60, 0.80, 0.95, 1.0], unit: "-", kind: assumed}
+  ocv_voltage_points:   {value: [3.00, 3.30, 3.42, 3.52, 3.63, 3.78, 3.95, 4.12, 4.20], unit: V, kind: assumed, note: "generic NMC/NCA 21700 open-circuit curve shape; replace by a measured P45B curve"}
+  cell_cost:            {value: 6.0, unit: EUR, kind: assumed, range: [4.0, 9.0], note: "retail price per cell, Dec 2026"}
+  cycle_life:           {value: 500, unit: cycles, kind: assumed, range: [300, 800], note: "high-rate cycling to 80 % capacity"}
+  capacity_at_end_of_life: {value: 0.80, unit: "-", kind: assumed}
+  manoeuvre_load_factor: {value: 2.0, unit: "-", kind: decision, source: "REQ-ELEC-004 (2 g manoeuvre)"}
+
+operations:
+  electricity_price:    {value: 0.30, unit: EUR/kWh, kind: assumed, range: [0.20, 0.45]}
+  charger_efficiency:   {value: 0.90, unit: "-", kind: assumed, range: [0.85, 0.95]}
+
+structure:
+  frame_material:   {value: al6061_t6, kind: decision, source: "REQ-MECH-004 (2.5D milled plate)"}
+  arm_section:      {width: 0.015, height: 0.015, wall: 0.0010, unit: m, kind: assumed, note: "rectangular tube from centre to rotor; sized by the frame analysis (root stress < 10 % of yield at maximum thrust); CAD to confirm"}
+  rim_section:      {width: 0.008, height: 0.020, wall: 0.0010, unit: m, kind: assumed, note: "rim beam between rotor mounts and dock faces; CAD to confirm"}
+  deck_material:    {value: pa12_cf_printed, kind: decision, note: "grating over the rotor ducts; analysis shows the stresses are low, so mass and inflow loss decide"}
+  grating_wall:     {value: 0.0012, unit: m, kind: assumed, range: [0.0008, 0.0016], note: "printable rib thickness"}
+  deck_skin_thickness: {value: 0.0010, unit: m, kind: assumed, note: "Al 5083 sheet over the non-rotor deck area"}
+  duct_height:      {value: 0.050, unit: m, kind: assumed}
+  duct_wall:        {value: 0.0012, unit: m, kind: assumed}
+  guard_mass:       {value: 0.080, unit: kg, kind: assumed, range: [0.05, 0.15], note: "bottom guard mesh, REQ-MECH-006"}
+  fastener_mass:    {value: 0.050, unit: kg, kind: assumed, range: [0.03, 0.08]}
+  pin_engagement:   {value: 0.015, unit: m, kind: assumed, note: "dock pin length loaded in the receptacle"}
+  pin_latch_spacing: {value: 0.12, unit: m, kind: assumed, note: "lever arm along the face between pin and latch bolt, carries the joint moment as a couple"}
+  marin_factor:     {value: 0.7, unit: "-", kind: assumed, range: [0.6, 0.9], note: "surface x size x reliability factors on the fatigue strength (Shigley ch. 6), machined small part"}
+  vibration_load_fraction: {value: 0.2, unit: "-", kind: assumed, range: [0.1, 0.4], note: "alternating joint load from rotor vibration and gusts, as a fraction of the peak static joint load, at blade-pass frequency"}
+  control_bandwidth: {value: 10.0, unit: Hz, kind: assumed, range: [5.0, 20.0], note: "PX4-class attitude/rate loop crossover; platform modes near it couple with control"}
+
+vehicle_demo:
+  tyre_width:       {value: 0.032, unit: m, kind: assumed, range: [0.025, 0.045]}
+  tyre_diameter:    {value: 0.105, unit: m, kind: assumed, range: [0.090, 0.120]}
+  contact_length:   {value: 0.020, unit: m, kind: assumed, range: [0.012, 0.030]}
+  body_length:      {value: 0.42, unit: m, kind: assumed, range: [0.38, 0.50]}
+  body_width:       {value: 0.20, unit: m, kind: assumed, range: [0.18, 0.25]}
+  ground_clearance: {value: 0.020, unit: m, kind: assumed, range: [0.012, 0.030]}
+  dynamic_factor:   {value: 2.0, unit: "-", kind: decision, source: "REQ-MECH-002"}
+
+full_scale_model:
+  vehicle_length:   {value: 4.6, unit: m, kind: assumed, range: [4.2, 5.0], note: "1 800 kg class passenger car"}
+  vehicle_width:    {value: 1.80, unit: m, kind: assumed, range: [1.75, 1.95]}
+  ground_clearance: {value: 0.15, unit: m, kind: assumed, range: [0.12, 0.20]}
+  tyre_width:       {value: 0.205, unit: m, kind: assumed}
+  crossing_speed:   {value: 2.0, unit: m/s, kind: assumed, range: [1.0, 5.0], note: "vehicle speed over the flying road"}
+  module_speed:     {value: 5.0, unit: m/s, kind: assumed, range: [3.0, 10.0], note: "recycling flight speed of a module"}
+  edge_margin_modules: {value: 1, unit: "-", kind: decision, source: "REQ-SW-007: an edge module must be free to leave, so no wheel stands on it"}
+  front_rows:       {value: 2, unit: "-", kind: decision, note: "rows docked ahead of the front wheels for the recycling front"}
+  thrust_to_weight: {value: 1.5, unit: "-", kind: assumed, range: [1.3, 2.0], note: "full-scale control and gust margin"}
+  figure_of_merit:  {value: 0.70, unit: "-", kind: assumed, range: [0.60, 0.80], source: "large rotors, Leishman 2nd ed. ch. 2"}
+  drive_efficiency: {value: 0.90, unit: "-", kind: assumed, range: [0.85, 0.94], note: "motor x inverter"}
+  motor_specific_power: {value: 5000, unit: W/kg, kind: assumed, range: [3000, 8000], note: "peak shaft power per kg of motor + inverter + rotor"}
+  pack_overhead_fraction: {value: 0.30, unit: "-", kind: assumed, range: [0.20, 0.40], note: "aviation pack: structure, cooling, BMS, containment"}
+  structural_fraction: {value: 0.25, unit: "-", kind: assumed, range: [0.15, 0.40], note: "structure mass / module gross mass"}
+  avionics_mass_per_module: {value: 2.0, unit: kg, kind: assumed, range: [0.5, 5.0]}
+  rotor_area_fraction_range: {value: [0.40, 0.75], unit: "-", kind: assumed, note: "base value is computed from the HX-500 rotor layout (ModuleLayout.rotor_area_fraction); 0.75 needs larger or more rotors per module"}
+  mission_time:     {value: 600, unit: s, kind: decision, note: "hover time per charge a full-scale module must reach; sweeps vary it"}
+  cell_specific_energy_today: {value: 250, unit: Wh/kg, kind: documented, range: [230, 300], source: "P45B 16.2 Wh / 70 g = 231 Wh/kg (datasheet); best automotive cells ~270-300 Wh/kg (manufacturer specs)"}
+  cell_specific_energy_scenarios: {value: [250, 300, 400, 500], unit: Wh/kg, kind: assumed, note: "400-500 Wh/kg are announced silicon-anode cells (manufacturer claims, not independently verified): scenarios only"}
+  dock_cycle_time:  {value: 10.0, unit: s, kind: assumed, range: [5.0, 30.0], note: "undock + dock time of one recycling module"}
+  transit_extra_path: {value: 4.0, unit: m, kind: assumed, range: [2.0, 8.0], note: "climb, lateral offset and descent added to the platform length per recycling flight"}
+  single_multirotor_disk_loading: {value: 500, unit: N/m^2, kind: assumed, range: [300, 1000], note: "comparison: one large electric multirotor carrying the same car"}
+  structural_fraction_single: {value: 0.25, unit: "-", kind: assumed, range: [0.15, 0.35]}
+  deck_material:    {value: al6061_t6, kind: decision, note: "full-scale grating; CFRP as sensitivity"}
+  deck_deflection_ratio: {value: 0.005, unit: "-", kind: assumed, range: [0.0025, 0.010], note: "allowed grating deflection / duct diameter under the dynamic wheel load (serviceability, replaces the 2 mm demonstrator limit)"}
+  deck_share_of_structure: {value: 0.6, unit: "-", kind: assumed, range: [0.4, 0.8], note: "deck grating mass / module structure mass; frame, docks and ducts carry the rest"}
+  tyre_contact_length: {value: 0.15, unit: m, kind: assumed, range: [0.10, 0.20]}
+  dynamic_factor:   {value: 2.0, unit: "-", kind: decision, source: "REQ-MECH-002"}
+  pack_cost_per_kwh: {value: 500, unit: EUR/kWh, kind: assumed, range: [250, 1000], note: "aviation-grade high-power pack, ROM"}
+  propulsion_cost_per_kw: {value: 150, unit: EUR/kW, kind: assumed, range: [60, 400], note: "motor + inverter + rotor, ROM"}
+  structure_cost_per_kg: {value: 150, unit: EUR/kg, kind: assumed, range: [50, 400], note: "CFRP/aluminium structure, ROM"}
+  avionics_cost_per_module: {value: 3000, unit: EUR, kind: assumed, range: [1000, 10000]}
+
+reference_aircraft:
+  ch47f:  {gross_weight: 24494, empty_weight: 11148, payload: 10886, rotor_diameter: 18.29, rotor_count: 2, rotor_area_total: 520.0, installed_power: 7058e3, kind: documented, source: "Wikipedia 'Boeing CH-47 Chinook', Specifications (CH-47F), data from Boeing; 2 x T55-GA-714A 3529 kW"}
+  mi26:   {gross_weight: 56000, empty_weight: 28200, payload: 20000, rotor_diameter: 32.0, rotor_count: 1, rotor_area_total: 804.25, installed_power: 17000e3, kind: documented, source: "Wikipedia 'Mil Mi-26', Specifications, data from Jane's All the World's Aircraft 2003-2004; 2 x D-136 8500 kW"}
+
+aero_interference:
+  neighbour_thrust_ratio: {value: 0.97, unit: "-", kind: assumed, range: [0.94, 1.00], note: "thrust at constant power of a rotor surrounded by docked neighbours sharing the plenum above the deck; few-percent effects are typical of side-by-side small-rotor tests, no model here"}
+
+# Demonstrator bill of materials per module, retail prices Dec 2026 (EUR), all assumed.
+cost_demo:
+  motors:          {value: 25.0, per_module: 6, unit: EUR, kind: assumed, range: [18.0, 35.0], note: "2207-class 6S motor"}
+  propellers:      {value: 3.0,  per_module: 6, unit: EUR, kind: assumed, range: [2.0, 5.0], note: "APC 6x4E"}
+  esc:             {value: 60.0, per_module: 2, unit: EUR, kind: assumed, range: [40.0, 90.0], note: "4-in-1 ESC"}
+  flight_controller: {value: 180.0, per_module: 1, unit: EUR, kind: assumed, range: [150.0, 230.0], note: "Pixhawk 6C Mini"}
+  companion:       {value: 110.0, per_module: 1, unit: EUR, kind: assumed, range: [90.0, 150.0], note: "CM5 4 GB + minimal carrier"}
+  uwb:             {value: 30.0, per_module: 1, unit: EUR, kind: assumed, range: [20.0, 45.0]}
+  camera:          {value: 60.0, per_module: 1, unit: EUR, kind: assumed, range: [50.0, 80.0]}
+  radio:           {value: 20.0, per_module: 1, unit: EUR, kind: assumed, range: [10.0, 40.0]}
+  load_sensing:    {value: 15.0, per_module: 3, unit: EUR, kind: assumed, range: [8.0, 25.0], note: "load cell + ADC per receptacle"}
+  latch_actuator:  {value: 15.0, per_module: 3, unit: EUR, kind: assumed, range: [10.0, 25.0]}
+  bms:             {value: 25.0, per_module: 1, unit: EUR, kind: assumed, range: [15.0, 40.0]}
+  aluminium_stock: {value: 25.0, per_module: 1, unit: EUR, kind: assumed, range: [15.0, 40.0]}
+  filament:        {value: 15.0, per_module: 1, unit: EUR, kind: assumed, range: [10.0, 25.0]}
+  hardware_wiring: {value: 30.0, per_module: 1, unit: EUR, kind: assumed, range: [20.0, 50.0]}
+  charger_per_module: {value: 40.0, per_module: 1, unit: EUR, kind: assumed, range: [25.0, 80.0], note: "share of a multi-port balance charger"}
