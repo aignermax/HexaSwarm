@@ -143,7 +143,7 @@ fn vehicle_drives_and_brakes_on_the_ground() {
 #[test]
 fn docked_platform_holds_under_independent_flight_controllers() {
     use hexa_core::Axial;
-    // Eight independently controlled modules, rigidly latched, with noisy sensors.
+    // Eight independently controlled modules, latched, with noisy sensors.
     let mut w = world();
     let pitch = 0.504;
     let cells = [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1), (3, 0), (3, 1)];
@@ -184,19 +184,16 @@ fn latched_link_reports_the_weight_of_a_hanging_neighbour() {
 }
 
 #[test]
-fn joint_reaction_is_read_as_force_on_the_first_body() {
-    // Guards the impulse-to-force conversion of latched links against engine changes.
-    use rapier3d_f64::prelude::*;
-    let mut w = SimWorld::new(SimConfig::default());
-    let a = w.physics.insert_body(RigidBodyBuilder::fixed().translation(Vector::new(0.0, 0.0, 5.0)).build());
-    let b = w.physics.insert_body(RigidBodyBuilder::dynamic().translation(Vector::new(0.5, 0.0, 5.0)).build());
-    w.physics.insert_collider(ColliderBuilder::ball(0.1).mass(2.0).build(), Some(b));
-    let j = FixedJointBuilder::new().local_anchor1(Vector::new(0.25, 0.0, 0.0)).local_anchor2(Vector::new(-0.25, 0.0, 0.0)).build();
-    let h = w.physics.impulse_joints.insert(a, b, j, true);
-    w.run_for(0.2);
-    let i = w.physics.impulse_joints.get(h).expect("joint").impulses;
-    let fz = i[2] * w.physics.integration_parameters.num_solver_iterations as f64 / w.cfg.dt;
-    assert!((fz + 2.0 * 9.80665).abs() < 0.2, "hanging 2 kg pulls the fixed body down: {fz}");
+fn lock_damping_follows_the_ratio_below_the_limit_and_is_clamped_above() {
+    let mut d = params().dock;
+    let (m, i, half, dt) = (3.35, 0.06, 0.252, 0.001);
+    d.damping_ratio = 0.15;
+    let (c_t, _) = crate::world::explicit_lock_damping(m, i, half, &d, dt);
+    assert!((c_t - 0.3 * (d.stiffness_translational * m / 2.0).sqrt()).abs() < 1e-9, "unclamped at 0.15");
+    d.damping_ratio = 5.0;
+    let (c_t, c_r) = crate::world::explicit_lock_damping(m, i, half, &d, dt);
+    assert!(6.0 * c_t * dt * (2.0 / m + 2.0 * half * half / i) <= 1.0 + 1e-12);
+    assert!(6.0 * c_r * dt * 2.0 / i <= 1.0 + 1e-12);
 }
 
 #[test]

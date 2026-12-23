@@ -30,7 +30,6 @@ pub struct SimWorld {
     pub links: Vec<DockLink>,
     /// Lateral (m) and angular (rad) misalignment of every probe at its first cone contact.
     pub first_contacts: Vec<(f64, f64, f64)>,
-    /// Latched links are rigid joints solved implicitly by the physics engine (keyed by probe, face).
     /// When each latched link (keyed by probe, face) closed: the first 50 ms carry the seating
     /// impulse and are not judged for pull-out.
     pub(crate) latched_since: BTreeMap<(ModuleId, u8), f64>,
@@ -168,13 +167,15 @@ impl SimWorld {
         let m_eff = p.mass / 2.0;
         let i_eff = p.inertia[(0, 0)] / 2.0;
         let d = &p.dock;
+        let half = (p.geometry.flat_to_flat + p.geometry.dock_gap) / 2.0;
+        let (c_t_lock, c_r_lock) = explicit_lock_damping(p.mass, p.inertia[(0, 0)], half, d, self.cfg.dt);
         Some(DockStiffness {
             k_t: d.stiffness_translational,
             k_r: d.stiffness_rotational,
             c_t: 2.0 * d.damping_ratio.max(0.3) * (d.stiffness_translational * m_eff).sqrt(),
             c_r: 2.0 * d.damping_ratio.max(0.3) * (d.stiffness_rotational * i_eff).sqrt(),
-            c_t_lock: 2.0 * d.damping_ratio * (d.stiffness_translational * m_eff).sqrt(),
-            c_r_lock: 2.0 * d.damping_ratio * (d.stiffness_rotational * i_eff).sqrt(),
+            c_t_lock,
+            c_r_lock,
             latch_retention: d.latch_retention,
             zeta: d.damping_ratio,
             capture_radius: d.capture_radius,
@@ -410,4 +411,30 @@ impl SimWorld {
     pub(crate) fn radio_nodes(&self) -> BTreeMap<ModuleId, Vector3<f64>> {
         self.modules.iter().filter(|m| m.radio_alive).map(|m| (m.id, from_rapier(self.physics.bodies[m.body].translation()))).collect()
     }
+}
+
+/// Most latched links one module can carry (one per face).
+const LINKS_PER_BODY: f64 = 6.0;
+
+/// Damping of a latched link from its damping ratio, limited to what the explicit force law can
+/// carry at the physics step `dt`.
+///
+/// The link's forces are applied once per step (semi-implicit Euler), so a body under `n` links
+/// is stable only while `n · c · dt / m_mode ≤ 1` for each damper. The translational damper acts
+/// at the face anchor, `half` from the centre, and so also damps tilt: its mode mass is
+/// `1 / (2/m + 2·half²/I)` (both bodies move). Above that limit the damping is clamped: the
+/// joint is then less damped than `damping_ratio` asks, never unstable. The springs must be
+/// stable on their own (`n · k · dt² / m_mode < 2`); parameters outside that panic, because no
+/// clamp can make them physical.
+pub(crate) fn explicit_lock_damping(mass: f64, ixx: f64, half: f64, d: &hexa_core::params::DockParams, dt: f64) -> (f64, f64) {
+    let inv_t = 2.0 / mass + 2.0 * half * half / ixx;
+    let inv_r = 2.0 / ixx;
+    for (k, inv, what) in [(d.stiffness_translational, inv_t, "translational"), (d.stiffness_rotational, inv_r, "rotational")] {
+        let w2dt2 = LINKS_PER_BODY * k * inv * dt * dt;
+        assert!(w2dt2 < 2.0, "dock {what} stiffness {k} is unstable at dt {dt} s (n·k·dt²/m = {w2dt2:.2}); reduce dt");
+    }
+    let c_t = 2.0 * d.damping_ratio * (d.stiffness_translational * mass / 2.0).sqrt();
+    let c_r = 2.0 * d.damping_ratio * (d.stiffness_rotational * ixx / 2.0).sqrt();
+    let limit = |inv: f64| 1.0 / (LINKS_PER_BODY * dt * inv);
+    (c_t.min(limit(inv_t)), c_r.min(limit(inv_r)))
 }
