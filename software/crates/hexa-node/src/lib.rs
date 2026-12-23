@@ -24,6 +24,7 @@ pub struct Telemetry {
     pub faces: [FaceReport; 6],
     pub heard: Vec<ModuleId>,
     pub emergency: bool,
+    pub emergency_cause: Option<(ModuleId, hexa_proto::EmergencyReason)>,
     pub notes: Vec<String>,
     pub decode_errors: u64,
 }
@@ -49,6 +50,7 @@ impl ModuleSoftware {
             faces: [FaceReport { partner: None, state: DockState::Free }; 6],
             heard: Vec::new(),
             emergency: false,
+            emergency_cause: None,
             notes: Vec::new(),
             decode_errors: 0,
         };
@@ -134,6 +136,7 @@ impl ModuleSoftware {
             faces: report.faces,
             heard: out.heard.clone(),
             emergency: out.emergency,
+            emergency_cause: out.emergency_cause,
             notes: if out.notes.is_empty() { std::mem::take(&mut self.telemetry.notes) } else { out.notes.clone() },
             decode_errors: self.telemetry.decode_errors,
         };

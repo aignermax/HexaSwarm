@@ -38,6 +38,8 @@ pub struct CoordinatorInput<'a> {
     /// limit: it is still used for load and emergency checks, but no module may be sent away.
     pub vehicle: Option<(VehicleParams, VehicleState)>,
     pub vehicle_stale: bool,
+    /// Age of that state (µs), relayed with it.
+    pub vehicle_age: u64,
     pub module: &'a ModuleParams,
     pub planner: PlannerConfig,
 }
@@ -77,7 +79,7 @@ impl CoordinatorState {
         self.notes = p.notes.clone();
         self.plan_seq = self.plan_seq.wrapping_add(1);
 
-        let relayed = if c.vehicle_stale { None } else { c.vehicle.map(|v| v.1) };
+        let relayed = if c.vehicle_stale { None } else { c.vehicle.map(|v| (v.1, c.vehicle_age.min(u64::from(u32::MAX)) as u32)) };
         let mut out = vec![Message::Coordinator { term: c.term, plan_seq: self.plan_seq, frame: *c.frame, vehicle: relayed }];
         for (id, task) in &p.tasks {
             if unreachable.contains(id) {
@@ -98,8 +100,10 @@ impl CoordinatorState {
                 self.assigned.remove(id);
             }
         }
-        if let Some(loads) = load_shares(c) {
-            out.push(Message::LoadShare { term: c.term, loads });
+        // A stale state gives no shares: modules then dead-reckon on their own and fade out.
+        if let Some((vp, vs)) = c.vehicle.filter(|_| !c.vehicle_stale) {
+            let loads = load_shares(&vp, &vs, c.graph, c.frame, c.module, &c.planner);
+            out.push(Message::LoadShare { term: c.term, loads: loads.into_iter().map(|(m, f)| (m, f as f32)).collect() });
         }
         if let Some(reason) = emergency_check(c) {
             out.push(Message::Emergency { term: c.term, reason });
@@ -109,24 +113,31 @@ impl CoordinatorState {
 }
 
 /// Feed-forward thrust per module: wheel load on the module under the wheel up to its spare
-/// thrust, the rest spread over its load-bearing neighbours.
-fn load_shares(c: &CoordinatorInput) -> Option<Vec<(ModuleId, f32)>> {
-    let (vp, vs) = c.vehicle?;
-    let spare = c.module.spare_thrust(c.planner.thrust_reserve).max(0.0);
+/// thrust, the rest spread over its load-bearing neighbours. Every module evaluates this on its
+/// own view; the coordinator also broadcasts it for modules that do not hear the vehicle.
+pub fn load_shares(
+    vp: &VehicleParams,
+    vs: &VehicleState,
+    graph: &StructureGraph,
+    frame: &RoadFrame,
+    module: &ModuleParams,
+    planner: &PlannerConfig,
+) -> BTreeMap<ModuleId, f64> {
+    let spare = module.spare_thrust(planner.thrust_reserve).max(0.0);
     let mut out: BTreeMap<ModuleId, f64> = BTreeMap::new();
-    for (cell, load) in vp.loads_by_cell(&vs, c.frame, c.module.gravity) {
-        let Some(m) = c.graph.module_at(cell) else { continue };
+    for (cell, load) in vp.loads_by_cell(vs, frame, module.gravity) {
+        let Some(m) = graph.module_at(cell) else { continue };
         let own = load.min(spare);
         *out.entry(m).or_default() += own;
         let rest = load - own;
-        let n = c.graph.load_bearing_neighbors(m);
+        let n = graph.load_bearing_neighbors(m);
         if rest > 0.0 && !n.is_empty() {
             for (_, nb) in &n {
                 *out.entry(*nb).or_default() += rest / n.len() as f64;
             }
         }
     }
-    Some(out.into_iter().map(|(m, f)| (m, f as f32)).collect())
+    out
 }
 
 /// Conditions that make continued operation unsafe while the vehicle is on the structure.
@@ -213,9 +224,20 @@ mod tests {
             frame: &frame,
             vehicle: Some((car, at)),
             vehicle_stale,
+            vehicle_age: if vehicle_stale { 2_000_000 } else { 50_000 },
             module: &module,
             planner: PlannerConfig::default(),
         })
+    }
+
+    #[test]
+    fn stale_vehicle_state_sends_no_load_shares_and_no_relay() {
+        let msgs = recycle_situation(true);
+        assert!(!msgs.iter().any(|m| matches!(m, Message::LoadShare { .. })));
+        assert!(msgs.iter().any(|m| matches!(m, Message::Coordinator { vehicle: None, .. })));
+        let fresh = recycle_situation(false);
+        assert!(fresh.iter().any(|m| matches!(m, Message::LoadShare { .. })));
+        assert!(fresh.iter().any(|m| matches!(m, Message::Coordinator { vehicle: Some((_, 50_000)), .. })));
     }
 
     fn departures(msgs: &[Message]) -> usize {

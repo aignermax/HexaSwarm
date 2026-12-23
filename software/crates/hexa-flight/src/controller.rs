@@ -53,6 +53,10 @@ pub struct FlightController {
     inertia: Matrix3<f64>,
     /// Inertia the attitude loops act on: the module's own, or its share of a docked structure.
     effective_inertia: Matrix3<f64>,
+    /// Upper vertical integrator limit (m/s²): the thrust the module can spare for an unknown
+    /// load while keeping 30 % of its thrust for attitude control. Downwards the ordinary
+    /// `vel_i_limit` applies: an unloaded module never needs to cancel much of its own lift.
+    vel_i_limit_z: f64,
     allocator: Allocator,
     vel_int: Vector3<f64>,
     rate_int: Vector3<f64>,
@@ -75,6 +79,7 @@ impl FlightController {
             gravity: p.gravity,
             inertia: p.inertia,
             effective_inertia: p.inertia,
+            vel_i_limit_z: (p.spare_thrust(0.3) / p.mass).max(0.0),
             allocator: Allocator::new(p),
             vel_int: Vector3::zeros(),
             rate_int: Vector3::zeros(),
@@ -137,7 +142,9 @@ impl FlightController {
         // Velocity → acceleration setpoint (PI with anti-windup clamp).
         let vel_err = vel_sp - nav.velocity;
         self.vel_int += g.vel_i.component_mul(&vel_err) * dt;
-        self.vel_int = self.vel_int.map(|v| v.clamp(-g.vel_i_limit, g.vel_i_limit));
+        let (lim_xy, up) = (g.vel_i_limit, self.vel_i_limit_z);
+        self.vel_int =
+            Vector3::new(self.vel_int.x.clamp(-lim_xy, lim_xy), self.vel_int.y.clamp(-lim_xy, lim_xy), self.vel_int.z.clamp(-lim_xy, up));
         let mut acc_sp = g.vel_p.component_mul(&vel_err) + self.vel_int + acc_ff;
         let h = acc_sp.xy();
         if h.norm() > g.max_accel {

@@ -72,7 +72,8 @@ pub enum Message {
         term: Term,
         plan_seq: u32,
         frame: RoadFrame,
-        vehicle: Option<VehicleState>,
+        /// Last vehicle state the coordinator holds and its age at sending (µs).
+        vehicle: Option<(VehicleState, u32)>,
     },
     /// Task assignment for one module (repeated until the heartbeat shows it was taken).
     Assign {

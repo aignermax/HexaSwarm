@@ -28,6 +28,8 @@ pub struct SimWorld {
     pub modules: Vec<SimModule>,
     pub(crate) index: BTreeMap<ModuleId, usize>,
     pub links: Vec<DockLink>,
+    /// Lateral (m) and angular (rad) misalignment of every probe at its first cone contact.
+    pub first_contacts: Vec<(f64, f64, f64)>,
     /// Latched links are rigid joints solved implicitly by the physics engine (keyed by probe, face).
     pub(crate) link_joints: BTreeMap<(ModuleId, u8), (ImpulseJointHandle, f64)>,
     /// Latched links pulled apart by tension above the retention force (lock slipped, not destroyed).
@@ -66,6 +68,7 @@ impl SimWorld {
             modules: Vec::new(),
             index: BTreeMap::new(),
             links: Vec::new(),
+            first_contacts: Vec::new(),
             vehicle: None,
             network,
             statics: Vec::new(),
@@ -293,6 +296,8 @@ impl SimWorld {
                         continue;
                     }
                     if dock::can_engage(&states[i], face, &states[j], &stiff) {
+                        let g = dock::face_geometry(&states[i], face, &states[j], &stiff);
+                        self.first_contacts.push((self.time, g.lateral.norm(), g.angle));
                         self.links.push(DockLink {
                             probe: pi,
                             probe_face: face,
@@ -300,9 +305,9 @@ impl SimWorld {
                             latched: false,
                             broken: false,
                             slipped: false,
-                            gap: 1.0,
-                            lateral: 1.0,
-                            angle: 0.0,
+                            gap: g.gap,
+                            lateral: g.lateral.norm(),
+                            angle: g.angle,
                             force: Vector3::zeros(),
                             moment: Vector3::zeros(),
                         });

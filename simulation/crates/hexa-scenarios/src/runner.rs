@@ -10,6 +10,7 @@ use hexa_drone::{DroneConfig, Stage};
 use hexa_node::ModuleSoftware;
 use hexa_proto::Role;
 use hexa_sim::SimWorld;
+use hexa_sim::faults::Fault;
 use hexa_sim::recording::{Recorder, RecordingHeader};
 use hexa_sim::vehicle::DriverInput;
 use hexa_swarm::SwarmConfig;
@@ -18,7 +19,7 @@ use serde::Serialize;
 
 use crate::driver::{Cruise, Steering};
 use crate::metrics::Metrics;
-use crate::setup::{DriverMode, Event, Setup};
+use crate::setup::{DriverMode, Event, Setup, WheelFault};
 
 /// Companion computer period (50 Hz) and metric sampling period (100 Hz).
 pub const COMPANION_PERIOD: f64 = 0.02;
@@ -71,7 +72,10 @@ pub struct Session {
     seen: BTreeSet<(ModuleId, String)>,
     crashed: BTreeSet<ModuleId>,
     recognised: Option<ModuleId>,
-    lost_at: Option<f64>,
+    /// Time and module of an injected coordinator loss, until a successor is recognised.
+    lost_at: Option<(f64, ModuleId)>,
+    /// Module whose radio was cut under the wheel, and when, until most others stop hearing it.
+    radio_victim: Option<(f64, ModuleId)>,
 }
 
 impl Session {
@@ -142,6 +146,7 @@ impl Session {
             crashed: BTreeSet::new(),
             recognised: None,
             lost_at: None,
+            radio_victim: None,
         }
     }
 
@@ -169,6 +174,7 @@ impl Session {
             }
             self.drive(dt);
             self.observe_software();
+            self.observe_loss_detection();
             crate::debug::trace(self);
         }
         self.world.step();
@@ -188,6 +194,14 @@ impl Session {
         match e {
             Event::Fault(f) => self.world.inject(f),
             Event::Drive(mode) => self.driver = mode,
+            Event::IsolateCoordinator => match self.recognised {
+                Some(module) => {
+                    self.world.inject(Fault::RadioLoss { module });
+                    self.lost_at = Some((self.world.time, module));
+                }
+                None => self.metrics.notes.push(format!("t={:.3} IsolateCoordinator: no coordinator recognised", self.world.time)),
+            },
+            Event::UnderFrontWheel(kind) => self.fault_under_front_wheel(kind),
             Event::Payload { slot, mass } => {
                 let p = self.setup.frame.slot_world(slot);
                 let top = p.z + self.setup.module.geometry.body_height / 2.0;
@@ -195,6 +209,57 @@ impl Session {
                 self.world.add_dynamic_box(Vector3::new(p.x, p.y, top + half.z + 0.002), half, mass);
             }
         }
+    }
+
+    /// Resolves the module under the front-left wheel and injects the fault there. Records the
+    /// wheel load on it and how many joints the fault opened, so a criterion can prove the fault
+    /// hit a loaded module.
+    fn fault_under_front_wheel(&mut self, kind: WheelFault) {
+        let t = self.world.time;
+        let wheel = self.world.vehicle.as_ref().map(|v| v.wheels[0]);
+        let victim = wheel
+            .filter(|w| w.in_contact)
+            .and_then(|w| w.ground)
+            .and_then(|g| self.world.modules.iter().find(|m| m.body == g).map(|m| m.id));
+        let Some((victim, wheel)) = victim.zip(wheel) else {
+            self.metrics.notes.push(format!("t={t:.3} front wheel on no module: fault not injected"));
+            return;
+        };
+        self.metrics.values.insert("fault_target_wheel_load".into(), wheel.normal_force);
+        self.metrics.notes.push(format!("t={t:.3} {kind:?} on {victim} (front wheel load {:.1} N)", wheel.normal_force));
+        let fault = match kind {
+            WheelFault::RadioLoss => {
+                self.radio_victim = Some((t, victim));
+                Fault::RadioLoss { module: victim }
+            }
+            WheelFault::Rotor(rotor) => Fault::RotorFailure { module: victim, rotor },
+            WheelFault::ForwardDock => {
+                let road = self.setup.frame.local_to_world(nalgebra::Vector2::new(1.0, 0.0))
+                    - self.setup.frame.local_to_world(nalgebra::Vector2::zeros());
+                let me = self.world.module(victim).map(|m| self.world.body_state(m.body).position);
+                let forward = self
+                    .world
+                    .links
+                    .iter()
+                    .filter(|l| l.latched && (l.probe == victim || l.receptacle == victim))
+                    .filter_map(|l| {
+                        let (other, face) =
+                            if l.probe == victim { (l.receptacle, l.probe_face) } else { (l.probe, l.probe_face.opposite()) };
+                        let p = self.world.module(other).map(|m| self.world.body_state(m.body).position)?;
+                        Some(((p - me?).dot(&road), face))
+                    })
+                    .max_by(|a, b| a.0.total_cmp(&b.0));
+                let Some((_, face)) = forward else {
+                    self.metrics.notes.push(format!("t={t:.3} {victim} has no latched joint: fault not injected"));
+                    return;
+                };
+                Fault::DockFailure { module: victim, face }
+            }
+        };
+        let before = self.world.links.iter().filter(|l| l.broken).count();
+        self.world.inject(fault);
+        let opened = self.world.links.iter().filter(|l| l.broken).count() - before;
+        self.metrics.values.insert("fault_joints_opened".into(), opened as f64);
     }
 
     fn drive(&mut self, dt: f64) {
@@ -250,6 +315,7 @@ impl Session {
             }
             if tel.emergency && self.metrics.emergency_time.is_none() {
                 self.metrics.emergency_time = Some(t);
+                self.metrics.notes.push(format!("t={t:.3} EMERGENCY seen by {id}, cause {:?}", tel.emergency_cause));
             }
         }
         let max = by_term.values().copied().max().unwrap_or(0);
@@ -258,20 +324,16 @@ impl Session {
         let recognised = votes.into_iter().find(|(_, n)| *n >= majority).map(|(c, _)| c);
         match (self.recognised, recognised) {
             (None, Some(_)) if self.metrics.first_coordinator_time.is_none() => self.metrics.first_coordinator_time = Some(t),
-            (Some(a), None) => self.lost_at = self.lost_at.or(Some(t)).filter(|_| a != ModuleId(u16::MAX)),
-            (Some(a), Some(b)) if a != b => {
-                self.metrics.coordinator_changes += 1;
-                if let Some(l) = self.lost_at.take() {
-                    self.metrics.failover_time.get_or_insert(t - l);
-                }
-            }
-            (None, Some(_)) => {
-                self.metrics.coordinator_changes += 1;
-                if let Some(l) = self.lost_at.take() {
-                    self.metrics.failover_time.get_or_insert(t - l);
-                }
-            }
+            (Some(a), Some(b)) if a != b => self.metrics.coordinator_changes += 1,
+            (None, Some(_)) => self.metrics.coordinator_changes += 1,
             _ => {}
+        }
+        // Failover is timed from the injected loss (truth), not from when modules noticed it.
+        if let (Some((t0, old)), Some(b)) = (self.lost_at, recognised)
+            && b != old
+        {
+            self.metrics.failover_time.get_or_insert(t - t0);
+            self.lost_at = None;
         }
         if recognised.is_some() || self.recognised.is_none() {
             self.recognised = recognised.or(self.recognised);
@@ -283,6 +345,22 @@ impl Session {
 
     fn sample(&mut self) {
         crate::sampling::sample(self);
+        if let Some(lat) = self.world.first_contacts.iter().map(|c| c.1).reduce(f64::max) {
+            let ang = self.world.first_contacts.iter().map(|c| c.2).fold(0.0, f64::max);
+            self.metrics.values.insert("capture_lateral_max_mm".into(), lat * 1e3);
+            self.metrics.values.insert("capture_angle_max_deg".into(), ang.to_degrees());
+        }
+    }
+
+    /// Time from a module's radio loss until a majority of the others no longer hear it.
+    fn observe_loss_detection(&mut self) {
+        let Some((t0, victim)) = self.radio_victim else { return };
+        let others: Vec<_> = self.software.iter().filter(|(id, _)| **id != victim).collect();
+        let still_hearing = others.iter().filter(|(_, sw)| sw.telemetry().heard.contains(&victim)).count();
+        if still_hearing * 2 < others.len() {
+            self.metrics.values.insert("loss_detected_after".into(), self.world.time - t0);
+            self.radio_victim = None;
+        }
     }
 
     pub(crate) fn crashed(&mut self) -> &mut BTreeSet<ModuleId> {

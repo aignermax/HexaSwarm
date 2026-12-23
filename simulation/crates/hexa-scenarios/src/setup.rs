@@ -44,6 +44,19 @@ pub enum Event {
         slot: Axial,
         mass: f64,
     },
+    /// Silence the radio of whichever module is the recognised coordinator at that moment.
+    IsolateCoordinator,
+    /// A fault on whichever module carries the vehicle's front-left wheel at that moment,
+    /// resolved from simulation truth.
+    UnderFrontWheel(WheelFault),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum WheelFault {
+    RadioLoss,
+    Rotor(usize),
+    /// The module's latched joint that points furthest along the road opens for good.
+    ForwardDock,
 }
 
 /// Evaluates the metrics: passed, and a one-line account of the measured value.
