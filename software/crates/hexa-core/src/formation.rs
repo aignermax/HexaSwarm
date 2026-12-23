@@ -159,15 +159,11 @@ pub fn plan(input: &PlannerInput) -> Plan {
     let held: BTreeMap<Axial, ModuleId> =
         tasks.iter().filter_map(|(m, t)| if let Task::Hold { slot } = t { Some((*slot, *m)) } else { None }).collect();
     let mut claimed: BTreeSet<Axial> = tasks.values().filter_map(Task::target_slot).collect();
-    let mut departing: BTreeSet<ModuleId> =
-        tasks.iter().filter(|(_, t)| t.is_departing()).map(|(m, _)| *m).collect();
+    let mut departing: BTreeSet<ModuleId> = tasks.iter().filter(|(_, t)| t.is_departing()).map(|(m, _)| *m).collect();
     let mut moves = tasks.values().filter(|t| matches!(t, Task::Join { .. } | Task::Recycle { .. } | Task::Exchange { .. })).count();
 
     let (wheel_cells, payload) = match &input.vehicle {
-        Some((vp, vs)) => (
-            vp.wheel_cells(vs, input.frame, input.config.wheel_horizon, 0.05),
-            vp.mass * input.module_params.gravity,
-        ),
+        Some((vp, vs)) => (vp.wheel_cells(vs, input.frame, input.config.wheel_horizon, 0.05), vp.mass * input.module_params.gravity),
         None => (BTreeSet::new(), 0.0),
     };
     let ok = |m: ModuleId, departing: &BTreeSet<ModuleId>| {

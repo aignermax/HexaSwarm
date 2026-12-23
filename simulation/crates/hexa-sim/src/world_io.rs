@@ -125,8 +125,7 @@ impl SimWorld {
             }
             Fault::DockFailure { module, face } => {
                 for l in &mut self.links {
-                    let hit = (l.probe == module && l.probe_face == face)
-                        || (l.receptacle == module && l.probe_face.opposite() == face);
+                    let hit = (l.probe == module && l.probe_face == face) || (l.receptacle == module && l.probe_face.opposite() == face);
                     if hit {
                         l.latched = false;
                         l.broken = true;

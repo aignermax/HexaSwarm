@@ -95,8 +95,7 @@ impl StructureGraph {
                 let mine = self.face(m, f)?;
                 let partner = mine.partner?;
                 let theirs = self.face(partner, f.opposite())?;
-                (mine.state.is_load_bearing() && theirs.state.is_load_bearing() && theirs.partner == Some(m))
-                    .then_some((f, partner))
+                (mine.state.is_load_bearing() && theirs.state.is_load_bearing() && theirs.partner == Some(m)).then_some((f, partner))
             })
             .collect()
     }
@@ -108,9 +107,7 @@ impl StructureGraph {
 
     /// Every face of `m` is either load-bearing or free: no docking or undocking in progress.
     pub fn is_settled(&self, m: ModuleId) -> bool {
-        Face::ALL.into_iter().all(|f| {
-            self.face(m, f).is_none_or(|r| matches!(r.state, DockState::LoadBearing | DockState::Free))
-        })
+        Face::ALL.into_iter().all(|f| self.face(m, f).is_none_or(|r| matches!(r.state, DockState::LoadBearing | DockState::Free)))
     }
 
     /// Connected component over load-bearing links that contains `start`, ignoring `excluded`.
@@ -151,7 +148,13 @@ impl StructureGraph {
                 if l.age > max_age {
                     continue;
                 }
-                let other = if *a == m { *b } else if *b == m { *a } else { continue };
+                let other = if *a == m {
+                    *b
+                } else if *b == m {
+                    *a
+                } else {
+                    continue;
+                };
                 if seen.insert(other) {
                     queue.push_back(other);
                 }

@@ -91,13 +91,14 @@ pub fn from_sources(yaml: &str, mass_json: Option<&str>, prop_json: Option<&str>
     let r = geometry.flat_to_flat / 3f64.sqrt();
     let iz = 5.0 / 12.0 * mass * r * r;
     let ixy = iz / 2.0 + mass * geometry.body_height.powi(2) / 12.0;
-    let inertia = match s.mass.as_ref().and_then(|m| m.get("inertia_kgm2")).and_then(|v| serde_json::from_value::<[[f64; 3]; 3]>(v.clone()).ok()) {
-        Some(m) => Matrix3::from_fn(|i, k| m[i][k]),
-        None => {
-            s.notes.push("ASSUMED inertia: uniform hexagonal plate".into());
-            Matrix3::from_diagonal(&Vector3::new(ixy, ixy, iz))
-        }
-    };
+    let inertia =
+        match s.mass.as_ref().and_then(|m| m.get("inertia_kgm2")).and_then(|v| serde_json::from_value::<[[f64; 3]; 3]>(v.clone()).ok()) {
+            Some(m) => Matrix3::from_fn(|i, k| m[i][k]),
+            None => {
+                s.notes.push("ASSUMED inertia: uniform hexagonal plate".into());
+                Matrix3::from_diagonal(&Vector3::new(ixy, ixy, iz))
+            }
+        };
     let com = match s.mass.as_ref().and_then(|m| m.get("com_m")).and_then(|v| serde_json::from_value::<[f64; 3]>(v.clone()).ok()) {
         Some(c) => Vector3::new(c[0], c[1], c[2]),
         None => Vector3::zeros(),
@@ -113,7 +114,12 @@ pub fn from_sources(yaml: &str, mass_json: Option<&str>, prop_json: Option<&str>
         reserve_fraction: s.yaml("battery.reserve_fraction"),
         voltage_full: s.generated("prop", "battery.voltage_full_V", 4.2 * series, "4.2 V/cell"),
         voltage_empty: s.generated("prop", "battery.voltage_empty_V", 3.0 * series, "3.0 V/cell"),
-        internal_resistance: s.generated("prop", "battery.internal_resistance_ohm", 0.016 * series / s.yaml("battery.parallel"), "≈16 mΩ per cell"),
+        internal_resistance: s.generated(
+            "prop",
+            "battery.internal_resistance_ohm",
+            0.016 * series / s.yaml("battery.parallel"),
+            "≈16 mΩ per cell",
+        ),
         power_continuous: s.yaml("battery.cell_current_continuous") * s.yaml("battery.parallel") * 3.6 * series,
     };
     let rotor = RotorParams {

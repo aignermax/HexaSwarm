@@ -3,10 +3,10 @@
 //! The same [`ModuleSoftware`] runs in the in-process simulation (one instance per module, each
 //! with its own `SimHal`), in lock-step SIL over UDP, and on the module's companion computer.
 
+use hexa_core::ModuleId;
+use hexa_core::docking::DockState;
 use hexa_core::formation::{Phase, Task};
 use hexa_core::graph::FaceReport;
-use hexa_core::docking::DockState;
-use hexa_core::ModuleId;
 use hexa_drone::{Directive, DroneConfig, DroneController, DroneReport, Stage};
 use hexa_hal::ModuleHal;
 use hexa_proto::{Role, decode, encode};

@@ -85,15 +85,19 @@ pub fn sample(s: &mut Session) {
                 continue;
             }
             let on_module = wc.in_contact
-                && wc.ground.and_then(|g| body_of.get(&g)).is_some_and(|id| {
-                    s.software.get(id).is_some_and(|sw| sw.telemetry().faces.iter().any(|f| f.state.is_load_bearing()))
-                });
+                && wc
+                    .ground
+                    .and_then(|g| body_of.get(&g))
+                    .is_some_and(|id| s.software.get(id).is_some_and(|sw| sw.telemetry().faces.iter().any(|f| f.state.is_load_bearing())));
             let on_abutment = wc.in_contact && wc.ground.is_none() && wc.point.z > 0.05;
             if !on_module && !on_abutment {
                 unsupported = true;
                 if m.notes.len() < 400 && m.unsupported_wheel_time < 0.3 {
                     let what = wc.ground.and_then(|g| body_of.get(&g)).map(|id| format!("{id}")).unwrap_or_else(|| "static/none".into());
-                    m.notes.push(format!("{:.2}s wheel at ({:.2},{:.2},{:.2}) cell {},{} contact={} on {what} unsupported", w.time, wc.point.x, wc.point.y, wc.point.z, cell.q, cell.r, wc.in_contact));
+                    m.notes.push(format!(
+                        "{:.2}s wheel at ({:.2},{:.2},{:.2}) cell {},{} contact={} on {what} unsupported",
+                        w.time, wc.point.x, wc.point.y, wc.point.z, cell.q, cell.r, wc.in_contact
+                    ));
                 }
             }
         }

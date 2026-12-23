@@ -99,9 +99,7 @@ impl Election {
         match *msg {
             Message::RequestVote { term, candidate } => {
                 self.adopt_term(term);
-                let grant = term == self.term
-                    && self.voted_for.is_none_or(|v| v == candidate)
-                    && self.role != Role::Coordinator;
+                let grant = term == self.term && self.voted_for.is_none_or(|v| v == candidate) && self.role != Role::Coordinator;
                 if grant {
                     self.voted_for = Some(candidate);
                     self.reset_deadline(now);

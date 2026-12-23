@@ -7,6 +7,5 @@ license.workspace = true
 
 [dependencies]
 hexa-core.workspace = true
-hexa-proto.workspace = true
 nalgebra.workspace = true
 serde.workspace = true

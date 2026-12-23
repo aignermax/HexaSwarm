@@ -2,8 +2,8 @@
 //! Each wheel's contact force acts on the chassis and, equal and opposite, on the body it
 //! stands on (a module deck), which is how the moving load reaches the swarm.
 
-use hexa_core::load::VehicleParams;
 use ::nalgebra::{UnitQuaternion, Vector3};
+use hexa_core::load::VehicleParams;
 use rapier3d_f64::pipeline::PhysicsWorld;
 use rapier3d_f64::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -86,11 +86,7 @@ pub struct SimVehicle {
 impl SimVehicle {
     pub fn spawn(world: &mut PhysicsWorld, params: VehicleSimParams, cg: Vector3<f64>, yaw: f64) -> Self {
         let b = &params.body;
-        let rb = RigidBodyBuilder::dynamic()
-            .translation(to_rapier(&cg))
-            .rotation(Vector::new(0.0, 0.0, yaw))
-            .can_sleep(false)
-            .build();
+        let rb = RigidBodyBuilder::dynamic().translation(to_rapier(&cg)).rotation(Vector::new(0.0, 0.0, yaw)).can_sleep(false).build();
         let body = world.insert_body(rb);
         let (hx, hy, hz) = (params.chassis_length / 2.0, params.chassis_width / 2.0, params.chassis_height / 2.0);
         let vol = 8.0 * hx * hy * hz;
@@ -171,16 +167,11 @@ impl SimVehicle {
             let contact = origin + down * hit.time_of_impact;
 
             // Wheel heading, projected on the contact plane.
-            let heading = if i < 2 {
-                UnitQuaternion::from_axis_angle(&(q * Vector3::z_axis()), steer) * fwd_body
-            } else {
-                fwd_body
-            };
+            let heading = if i < 2 { UnitQuaternion::from_axis_angle(&(q * Vector3::z_axis()), steer) * fwd_body } else { fwd_body };
             let fwd = (heading - n * heading.dot(&n)).normalize();
             let side = n.cross(&fwd);
-            let ground_vel = ground
-                .map(|h| from_rapier(world.bodies[h].velocity_at_point(to_rapier(&contact))))
-                .unwrap_or_else(Vector3::zeros);
+            let ground_vel =
+                ground.map(|h| from_rapier(world.bodies[h].velocity_at_point(to_rapier(&contact)))).unwrap_or_else(Vector3::zeros);
             let rel = from_rapier(chassis.velocity_at_point(to_rapier(&contact))) - ground_vel;
             let v_long = rel.dot(&fwd);
             let v_lat = rel.dot(&side);

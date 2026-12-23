@@ -67,9 +67,10 @@ pub fn releasing_neighbors(me: ModuleId, peers: &BTreeMap<ModuleId, Peer>) -> BT
         .iter()
         .filter(|(_, p)| p.heartbeat.task.is_departing())
         .filter(|(_, p)| {
-            p.heartbeat.faces.iter().any(|f| {
-                f.partner == Some(me) && matches!(f.state, DockState::Unload | DockState::Unlock | DockState::Depart)
-            })
+            p.heartbeat
+                .faces
+                .iter()
+                .any(|f| f.partner == Some(me) && matches!(f.state, DockState::Unload | DockState::Unlock | DockState::Depart))
         })
         .map(|(id, _)| *id)
         .collect()
@@ -90,8 +91,7 @@ pub fn may_depart(me: ModuleId, c: &DepartureCheck) -> Result<(), Ineligible> {
         Some((vp, vs)) => (vp.wheel_cells(vs, c.frame, c.planner.wheel_horizon, 0.05), vp.mass * c.module.gravity),
         None => (BTreeSet::new(), 0.0),
     };
-    let departing: BTreeSet<ModuleId> =
-        c.peers.iter().filter(|(_, p)| p.heartbeat.task.is_departing()).map(|(id, _)| *id).collect();
+    let departing: BTreeSet<ModuleId> = c.peers.iter().filter(|(_, p)| p.heartbeat.task.is_departing()).map(|(id, _)| *id).collect();
     check_departure(
         me,
         &DepartureContext {

@@ -1,6 +1,6 @@
+use hexa_core::ModuleId;
 use hexa_core::load::VehicleParams;
 use hexa_core::params::*;
-use hexa_core::ModuleId;
 use hexa_hal::FlightCommand;
 use nalgebra::{Matrix3, Vector3};
 
@@ -140,7 +140,6 @@ fn vehicle_drives_and_brakes_on_the_ground() {
     assert!(w.vehicle_state().unwrap().speed.abs() < 0.05);
 }
 
-
 #[test]
 fn docked_platform_holds_under_independent_flight_controllers() {
     use hexa_core::Axial;
@@ -149,7 +148,7 @@ fn docked_platform_holds_under_independent_flight_controllers() {
     let pitch = 0.504;
     let cells = [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1), (3, 0), (3, 1)];
     for (k, (q, r)) in cells.iter().enumerate() {
-        let (x, y) = Axial::new(*q, *r - 0).to_xy(pitch);
+        let (x, y) = Axial::new(*q, *r).to_xy(pitch);
         let p = Vector3::new(x, y, 1.0);
         w.add_module(ModuleId(k as u16), params(), p, 0.0, 1.0);
         w.modules[k].command = hold(p);

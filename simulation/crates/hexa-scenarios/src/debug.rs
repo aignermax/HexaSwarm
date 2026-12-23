@@ -19,7 +19,17 @@ pub fn trace(s: &Session) {
     let Some(me) = s.world.module(id) else { return };
     let a = s.world.body_state(me.body);
     let g = &me.params.geometry;
-    let st = DockStiffness { k_t: 0.0, k_r: 0.0, c_t: 0.0, c_r: 0.0, latch_retention: 0.0, zeta: 0.0, capture_radius: 0.0, flat_to_flat: g.flat_to_flat, dock_gap: g.dock_gap };
+    let st = DockStiffness {
+        k_t: 0.0,
+        k_r: 0.0,
+        c_t: 0.0,
+        c_r: 0.0,
+        latch_retention: 0.0,
+        zeta: 0.0,
+        capture_radius: 0.0,
+        flat_to_flat: g.flat_to_flat,
+        dock_gap: g.dock_gap,
+    };
     let tel = s.software.get(&id).map(|sw| sw.telemetry());
     let mut line = format!("t={t:.2} M{:02} p=({:.3},{:.3},{:.3})", id.0, a.position.x, a.position.y, a.position.z);
     if let Some(tel) = tel {

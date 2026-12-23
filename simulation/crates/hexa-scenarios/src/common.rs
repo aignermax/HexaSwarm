@@ -1,10 +1,10 @@
 //! Building blocks shared by the scenario catalogue.
 
+use hexa_core::Axial;
 use hexa_core::formation::{PlannerConfig, Task};
 use hexa_core::road::{RoadFrame, RoadLayout};
-use hexa_core::Axial;
-use hexa_sim::vehicle::{SimVehicle, VehicleSimParams};
 use hexa_sim::SimConfig;
+use hexa_sim::vehicle::{SimVehicle, VehicleSimParams};
 use nalgebra::Vector3;
 
 use crate::metrics::Metrics;
@@ -137,6 +137,9 @@ pub fn single_coordinator() -> Criterion {
 
 pub fn links_within_limits(force: f64) -> Criterion {
     crit("dock loads within limit", "REQ-DOCK-004", move |m| {
-        (m.max_link_force <= force, format!("max link force {:.1} N (limit {force:.0} N), moment {:.2} N·m", m.max_link_force, m.max_link_moment))
+        (
+            m.max_link_force <= force,
+            format!("max link force {:.1} N (limit {force:.0} N), moment {:.2} N·m", m.max_link_force, m.max_link_moment),
+        )
     })
 }

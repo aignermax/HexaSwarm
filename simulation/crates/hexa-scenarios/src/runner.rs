@@ -4,19 +4,19 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 
-use hexa_core::formation::{Phase, Task};
 use hexa_core::ModuleId;
+use hexa_core::formation::{Phase, Task};
 use hexa_drone::{DroneConfig, Stage};
 use hexa_node::ModuleSoftware;
 use hexa_proto::Role;
+use hexa_sim::SimWorld;
 use hexa_sim::recording::{Recorder, RecordingHeader};
 use hexa_sim::vehicle::DriverInput;
-use hexa_sim::SimWorld;
 use hexa_swarm::SwarmConfig;
 use nalgebra::Vector3;
 use serde::Serialize;
 
-use crate::driver::Cruise;
+use crate::driver::{Cruise, Steering};
 use crate::metrics::Metrics;
 use crate::setup::{DriverMode, Event, Setup};
 
@@ -159,7 +159,7 @@ impl Session {
         }
         let every = |period: f64| ((period / self.world.cfg.dt).round() as u64).max(1);
         let (companion, sample) = (every(COMPANION_PERIOD), every(SAMPLE_PERIOD));
-        if self.steps % companion == 0 {
+        if self.steps.is_multiple_of(companion) {
             let dt = self.world.cfg.dt * companion as f64;
             for (id, sw) in self.software.iter_mut() {
                 if let Some(mut hal) = self.world.hal_snapshot(*id) {
@@ -173,7 +173,7 @@ impl Session {
         }
         self.world.step();
         self.steps += 1;
-        if self.steps % sample == 0 {
+        if self.steps.is_multiple_of(sample) {
             self.sample();
         }
         if self.recorder.as_ref().is_some_and(|r| r.due(self.world.time)) {
@@ -214,8 +214,7 @@ impl Session {
                 &self.setup.layout,
                 &self.setup.frame,
                 *speed,
-                v.params.body.wheelbase,
-                v.params.max_steer,
+                Steering { wheelbase: v.params.body.wheelbase, max_steer: v.params.max_steer },
                 dt,
             ),
         };
@@ -291,7 +290,9 @@ impl Session {
     }
 
     pub fn is_docked(&self, id: ModuleId) -> bool {
-        self.software.get(&id).is_some_and(|s| s.telemetry().stage == Stage::Docked && s.telemetry().faces.iter().any(|f| f.state.is_load_bearing()))
+        self.software
+            .get(&id)
+            .is_some_and(|s| s.telemetry().stage == Stage::Docked && s.telemetry().faces.iter().any(|f| f.state.is_load_bearing()))
     }
 }
 

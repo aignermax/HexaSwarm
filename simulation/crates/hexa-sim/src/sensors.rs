@@ -118,9 +118,7 @@ pub fn dock_raw(
     cfg: &SensorConfig,
     rng: &mut ChaCha8Rng,
 ) -> DockFaceRaw {
-    let link = links.iter().find(|l| {
-        (l.probe == me && l.probe_face == face) || (l.receptacle == me && l.probe_face.opposite() == face)
-    });
+    let link = links.iter().find(|l| (l.probe == me && l.probe_face == face) || (l.receptacle == me && l.probe_face.opposite() == face));
     let Some(l) = link else { return DockFaceRaw::default() };
     let sign = if l.probe == me { 1.0 } else { -1.0 };
     let f = rotation.inverse() * (l.force * sign);

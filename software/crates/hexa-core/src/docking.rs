@@ -183,11 +183,7 @@ impl DockMachine {
             self.time_in_state = 0.0;
         }
         DockOutput {
-            latch: if matches!(self.state, DockState::Unlock | DockState::Depart) {
-                LatchCommand::Release
-            } else {
-                LatchCommand::Hold
-            },
+            latch: if matches!(self.state, DockState::Unlock | DockState::Depart) { LatchCommand::Release } else { LatchCommand::Hold },
             may_close_in: self.state == DockState::Capture,
             transitioned: (next != from).then_some((from, next)),
         }
@@ -199,9 +195,7 @@ impl DockMachine {
     }
 
     fn aligned(&self, s: &FaceSensing, slack: f64) -> bool {
-        s.partner_visible
-            && s.lateral_error <= self.limits.capture_radius * slack
-            && s.angle_error <= self.limits.capture_angle * slack
+        s.partner_visible && s.lateral_error <= self.limits.capture_radius * slack && s.angle_error <= self.limits.capture_angle * slack
     }
 
     fn overloaded(&self, s: &FaceSensing) -> bool {

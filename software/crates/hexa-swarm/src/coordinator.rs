@@ -47,10 +47,11 @@ impl CoordinatorState {
         for (id, p) in c.peers {
             let hb = &p.heartbeat;
             let mut st = ModuleStatus { task: hb.task, phase: hb.phase, energy: f64::from(hb.energy), healthy: hb.healthy };
-            if let Some((t, at)) = self.assigned.get(id) {
-                if *t != hb.task && c.now.saturating_sub(*at) < ASSIGN_GRACE {
-                    st = ModuleStatus { task: *t, phase: Phase::InProgress, ..st };
-                }
+            if let Some((t, at)) = self.assigned.get(id)
+                && *t != hb.task
+                && c.now.saturating_sub(*at) < ASSIGN_GRACE
+            {
+                st = ModuleStatus { task: *t, phase: Phase::InProgress, ..st };
             }
             if c.now.saturating_sub(p.last_heard) > c.member_timeout {
                 unreachable.insert(*id);
@@ -73,7 +74,8 @@ impl CoordinatorState {
         self.notes = p.notes.clone();
         self.plan_seq = self.plan_seq.wrapping_add(1);
 
-        let mut out = vec![Message::Coordinator { term: c.term, plan_seq: self.plan_seq, frame: *c.frame, vehicle: c.vehicle.map(|v| v.1) }];
+        let mut out =
+            vec![Message::Coordinator { term: c.term, plan_seq: self.plan_seq, frame: *c.frame, vehicle: c.vehicle.map(|v| v.1) }];
         for (id, task) in &p.tasks {
             if unreachable.contains(id) {
                 continue;

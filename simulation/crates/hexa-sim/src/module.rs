@@ -1,11 +1,11 @@
 //! One simulated module: rigid body, rotors with motor lag, battery, flight-controller firmware.
 
+use ::nalgebra::{UnitQuaternion, Vector3};
+use hexa_core::ModuleId;
 use hexa_core::docking::LatchCommand;
 use hexa_core::params::ModuleParams;
-use hexa_core::ModuleId;
 use hexa_flight::{FlightController, Gains};
 use hexa_hal::{FlightCommand, PowerMode};
-use ::nalgebra::{UnitQuaternion, Vector3};
 use rapier3d_f64::prelude::*;
 
 use crate::convert::{from_rapier, quat_from_rapier, to_rapier};
@@ -28,7 +28,15 @@ impl Battery {
         let usable = p.battery.usable_energy_j;
         let reserve = usable * p.battery.reserve_fraction;
         let capacity = usable;
-        Self { energy: capacity * initial_fraction, capacity, reserve, voltage: p.battery.voltage_full, current: 0.0, power: 0.0, consumed: 0.0 }
+        Self {
+            energy: capacity * initial_fraction,
+            capacity,
+            reserve,
+            voltage: p.battery.voltage_full,
+            current: 0.0,
+            power: 0.0,
+            consumed: 0.0,
+        }
     }
 
     /// Usable energy above the reserve as a fraction of (capacity − reserve).
@@ -90,11 +98,7 @@ pub fn module_collider(p: &ModuleParams) -> Collider {
             pts.push(Vector::new(r * a.cos(), r * a.sin(), z));
         }
     }
-    ColliderBuilder::convex_hull(&pts)
-        .expect("hexagonal prism is convex")
-        .density(0.0)
-        .friction(0.8)
-        .build()
+    ColliderBuilder::convex_hull(&pts).expect("hexagonal prism is convex").density(0.0).friction(0.8).build()
 }
 
 impl SimModule {
@@ -111,9 +115,15 @@ impl SimModule {
             to_rapier(&params.com),
             params.mass,
             rapier3d_f64::math::Matrix::from_cols_array(&[
-                inertia[(0, 0)], inertia[(1, 0)], inertia[(2, 0)],
-                inertia[(0, 1)], inertia[(1, 1)], inertia[(2, 1)],
-                inertia[(0, 2)], inertia[(1, 2)], inertia[(2, 2)],
+                inertia[(0, 0)],
+                inertia[(1, 0)],
+                inertia[(2, 0)],
+                inertia[(0, 1)],
+                inertia[(1, 1)],
+                inertia[(2, 1)],
+                inertia[(0, 2)],
+                inertia[(1, 2)],
+                inertia[(2, 2)],
             ]),
         );
         let rb = RigidBodyBuilder::dynamic()

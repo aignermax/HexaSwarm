@@ -3,10 +3,10 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
+use ::nalgebra::Vector3;
 use hexa_core::params::ModuleParams;
 use hexa_core::{Face, ModuleId};
 use hexa_hal::{FlightCommand, NavState, PowerMode};
-use ::nalgebra::Vector3;
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 use rapier3d_f64::pipeline::PhysicsWorld;
@@ -58,7 +58,7 @@ impl SimWorld {
         let ground = ColliderBuilder::cuboid(500.0, 500.0, 0.5).translation(Vector::new(0.0, 0.0, -0.5)).friction(0.9).build();
         physics.insert_collider(ground, None);
         let rng = ChaCha8Rng::seed_from_u64(cfg.seed);
-        let net_rng = ChaCha8Rng::seed_from_u64(cfg.seed ^ 0x5eed_0f_ab1e);
+        let net_rng = ChaCha8Rng::seed_from_u64(cfg.seed ^ 0x5eed_0fab_1e00);
         let network = SimNetwork::new(cfg.network.clone());
         Self {
             cfg,
@@ -179,7 +179,7 @@ impl SimWorld {
     /// Advances the world by one physics step.
     pub fn step(&mut self) {
         let dt = self.cfg.dt;
-        let fc_tick = self.steps % u64::from(self.cfg.fc_divider) == 0;
+        let fc_tick = self.steps.is_multiple_of(u64::from(self.cfg.fc_divider));
         let fc_dt = dt * f64::from(self.cfg.fc_divider);
         self.wind_now = self.wind.step(&self.cfg.environment, dt, &mut self.rng);
 
@@ -218,7 +218,7 @@ impl SimWorld {
         self.time += dt;
         self.steps += 1;
         self.network.deliver(self.time);
-        if self.steps % 5 == 0 {
+        if self.steps.is_multiple_of(5) {
             self.record_nav_history();
         }
         self.vehicle_transponder();
@@ -365,7 +365,13 @@ impl SimWorld {
                     l.latched = false;
                     l.slipped = true;
                     self.link_overloads += 1;
-                    self.events.push(format!("t={t:.3} dock {}:{} -> {} PULLED OUT ({:.0} N)", l.probe, l.probe_face.index(), l.receptacle, l.force.dot(&n)));
+                    self.events.push(format!(
+                        "t={t:.3} dock {}:{} -> {} PULLED OUT ({:.0} N)",
+                        l.probe,
+                        l.probe_face.index(),
+                        l.receptacle,
+                        l.force.dot(&n)
+                    ));
                 }
             } else {
                 self.physics.bodies[ha].add_force_at_point(to_rapier(&lf.force), to_rapier(&lf.at_a), true);
@@ -373,13 +379,19 @@ impl SimWorld {
                 self.physics.bodies[hb].add_force_at_point(to_rapier(&-lf.force), to_rapier(&lf.at_b), true);
                 self.physics.bodies[hb].add_torque(to_rapier(&-lf.torque), true);
             }
-            if !l.latched {
-                if let Some((h, _)) = self.link_joints.remove(&key) {
-                    self.physics.impulse_joints.remove(h, true);
-                }
+            if !l.latched
+                && let Some((h, _)) = self.link_joints.remove(&key)
+            {
+                self.physics.impulse_joints.remove(h, true);
             }
             if (l.latched, l.broken) != was {
-                let what = if l.broken { "BROKE" } else if l.latched { "latched" } else { "unlatched" };
+                let what = if l.broken {
+                    "BROKE"
+                } else if l.latched {
+                    "latched"
+                } else {
+                    "unlatched"
+                };
                 self.events.push(format!("t={t:.3} dock {}:{} -> {} {what}", l.probe, l.probe_face.index(), l.receptacle));
             }
         }
@@ -420,10 +432,6 @@ impl SimWorld {
     }
 
     pub(crate) fn radio_nodes(&self) -> BTreeMap<ModuleId, Vector3<f64>> {
-        self.modules
-            .iter()
-            .filter(|m| m.radio_alive)
-            .map(|m| (m.id, from_rapier(self.physics.bodies[m.body].translation())))
-            .collect()
+        self.modules.iter().filter(|m| m.radio_alive).map(|m| (m.id, from_rapier(self.physics.bodies[m.body].translation()))).collect()
     }
 }

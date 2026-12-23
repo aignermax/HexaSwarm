@@ -44,12 +44,7 @@ impl VehicleParams {
         let a = self.wheelbase - self.cg_from_rear; // CG to front axle
         let b = self.cg_from_rear;
         let h = self.track / 2.0;
-        [
-            s.position + fwd * a + left * h,
-            s.position + fwd * a - left * h,
-            s.position - fwd * b + left * h,
-            s.position - fwd * b - left * h,
-        ]
+        [s.position + fwd * a + left * h, s.position + fwd * a - left * h, s.position - fwd * b + left * h, s.position - fwd * b - left * h]
     }
 
     /// Quasi-static wheel loads (N) including longitudinal and lateral load transfer.

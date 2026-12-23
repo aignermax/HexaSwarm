@@ -80,7 +80,15 @@ pub struct Insertion {
 
 impl Insertion {
     pub fn new(cfg: InsertionConfig, yaw: f64) -> Self {
-        Self { cfg, phase: Phase::Align { settled: 0.0 }, bias: Vector3::zeros(), yaw_ref: yaw, retries: 0, misalignment: None, last: Vec::new() }
+        Self {
+            cfg,
+            phase: Phase::Align { settled: 0.0 },
+            bias: Vector3::zeros(),
+            yaw_ref: yaw,
+            retries: 0,
+            misalignment: None,
+            last: Vec::new(),
+        }
     }
 
     /// Updates the slot correction from the target faces' observations. Returns the worst
@@ -166,7 +174,14 @@ mod tests {
     use nalgebra::UnitQuaternion;
 
     fn nav(p: Vector3<f64>) -> NavState {
-        NavState { t_us: 0, position: p, velocity: Vector3::zeros(), attitude: UnitQuaternion::identity(), angular_rate: Vector3::zeros(), valid: true }
+        NavState {
+            t_us: 0,
+            position: p,
+            velocity: Vector3::zeros(),
+            attitude: UnitQuaternion::identity(),
+            angular_rate: Vector3::zeros(),
+            valid: true,
+        }
     }
 
     /// One neighbour on face 3 (at -x); its face is `offset` away from ours.
@@ -192,7 +207,8 @@ mod tests {
     fn aligns_at_the_standoff_then_inserts_and_seats() {
         let targets: BTreeSet<Face> = [Face::new(3).unwrap()].into();
         let slot = Vector3::new(1.0, 0.0, 0.6);
-        let mut pocket = Pocket { slot_world: slot, out: Vector3::new(1.0, 0.0, 0.0), targets: &targets, dock_gap: 0.004, all_bearing: false };
+        let mut pocket =
+            Pocket { slot_world: slot, out: Vector3::new(1.0, 0.0, 0.0), targets: &targets, dock_gap: 0.004, all_bearing: false };
         let mut ins = Insertion::new(InsertionConfig::default(), 0.0);
         // The neighbour sits 1 cm further in +y than nominal: the module must shift by +1 cm.
         let mut p = slot + Vector3::new(0.05, 0.0, 0.0);

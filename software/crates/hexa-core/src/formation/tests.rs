@@ -36,15 +36,7 @@ fn run(
     vehicle: Option<(VehicleParams, VehicleState)>,
 ) -> Plan {
     let p = fixtures::module();
-    plan(&PlannerInput {
-        graph: g,
-        layout,
-        frame: &frame(),
-        vehicle,
-        modules,
-        module_params: &p,
-        config: PlannerConfig::default(),
-    })
+    plan(&PlannerInput { graph: g, layout, frame: &frame(), vehicle, modules, module_params: &p, config: PlannerConfig::default() })
 }
 
 #[test]

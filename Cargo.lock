@@ -323,7 +323,6 @@ version = "0.1.0"
 dependencies = [
  "hexa-core",
  "hexa-hal",
- "hexa-proto",
  "nalgebra 0.34.2",
  "serde",
 ]
@@ -343,7 +342,6 @@ name = "hexa-hal"
 version = "0.1.0"
 dependencies = [
  "hexa-core",
- "hexa-proto",
  "nalgebra 0.34.2",
  "serde",
 ]

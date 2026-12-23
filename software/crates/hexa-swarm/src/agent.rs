@@ -148,10 +148,10 @@ impl SwarmAgent {
                     }
                 }
                 Message::Coordinator { vehicle, .. } => {
-                    if let Some(v) = vehicle {
-                        if self.vehicle.is_none_or(|(_, t)| now.saturating_sub(t) > 200_000) {
-                            self.vehicle = Some((*v, now));
-                        }
+                    if let Some(v) = vehicle
+                        && self.vehicle.is_none_or(|(_, t)| now.saturating_sub(t) > 200_000)
+                    {
+                        self.vehicle = Some((*v, now));
                     }
                     out_msgs.extend(self.election.on_message(env.src, &env.body, now));
                 }

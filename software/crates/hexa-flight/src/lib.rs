@@ -77,7 +77,8 @@ pub(crate) mod tests {
             valid: true,
         };
         let target = Vector3::new(1.0, -0.5, 2.0);
-        let cmd = FlightCommand::Position { position: target, velocity: Vector3::zeros(), accel: Vector3::zeros(), yaw: 0.3, thrust_ff: 0.0 };
+        let cmd =
+            FlightCommand::Position { position: target, velocity: Vector3::zeros(), accel: Vector3::zeros(), yaw: 0.3, thrust_ff: 0.0 };
         let dt = 0.002;
         let alloc = crate::Allocator::new(&p);
         for _ in 0..(8.0 / dt) as usize {
@@ -89,7 +90,7 @@ pub(crate) mod tests {
             nav.velocity += f_world / p.mass * dt;
             nav.position += nav.velocity * dt;
             nav.angular_rate += wdot * dt;
-            nav.attitude = nav.attitude * UnitQuaternion::from_scaled_axis(nav.angular_rate * dt);
+            nav.attitude *= UnitQuaternion::from_scaled_axis(nav.angular_rate * dt);
         }
         assert!((nav.position - target).norm() < 0.02, "pos {:?}", nav.position);
         assert!((nav.attitude.euler_angles().2 - 0.3).abs() < 0.02);

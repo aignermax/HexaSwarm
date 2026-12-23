@@ -11,8 +11,8 @@
 
 use std::collections::BTreeSet;
 
-use hexa_core::road::RoadFrame;
 use hexa_core::Axial;
+use hexa_core::road::RoadFrame;
 use hexa_hal::FlightProfile;
 use nalgebra::{Rotation2, Vector2, Vector3};
 

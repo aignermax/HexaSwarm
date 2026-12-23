@@ -30,7 +30,7 @@ impl Face {
     /// Faces 0, 2, 4 carry docking probes (male); 1, 3, 5 carry receptacles (female).
     /// Opposite faces differ by 3, so a probe always meets a receptacle.
     pub const fn is_probe(self) -> bool {
-        self.0 % 2 == 0
+        self.0.is_multiple_of(2)
     }
 
     /// Outward normal angle in radians, measured from +x towards +y.

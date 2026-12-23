@@ -6,7 +6,6 @@ members = ["software/crates/hexa-core", "software/crates/hexa-proto", "software/
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/aignermax/HexaSwarm"
 
 [workspace.dependencies]
 hexa-core = { path = "software/crates/hexa-core" }

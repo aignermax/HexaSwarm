@@ -1,9 +1,9 @@
 //! Scenario description: world, swarm, vehicle, scripted events and acceptance criteria.
 
+use hexa_core::Axial;
 use hexa_core::formation::{PlannerConfig, Task};
 use hexa_core::params::ModuleParams;
 use hexa_core::road::{RoadFrame, RoadLayout};
-use hexa_core::Axial;
 use hexa_sim::vehicle::{DriverInput, VehicleSimParams};
 use hexa_sim::{Fault, SimConfig};
 use nalgebra::Vector3;
@@ -27,7 +27,10 @@ pub enum DriverMode {
     /// Follow the road centreline at a target speed (m/s).
     Cruise(f64),
     /// Cruise, then brake to a stop at a road station (m).
-    CruiseTo { speed: f64, station: f64 },
+    CruiseTo {
+        speed: f64,
+        station: f64,
+    },
     /// Brake to standstill.
     Stop,
 }
@@ -37,14 +40,20 @@ pub enum Event {
     Fault(Fault),
     Drive(DriverMode),
     /// Place a static payload (kg) on the deck of the module at this slot (rigid box).
-    Payload { slot: Axial, mass: f64 },
+    Payload {
+        slot: Axial,
+        mass: f64,
+    },
 }
+
+/// Evaluates the metrics: passed, and a one-line account of the measured value.
+pub type Check = Box<dyn Fn(&Metrics) -> (bool, String)>;
 
 pub struct Criterion {
     pub name: String,
     /// Requirement IDs this criterion verifies.
     pub verifies: String,
-    pub check: Box<dyn Fn(&Metrics) -> (bool, String)>,
+    pub check: Check,
 }
 
 impl Criterion {

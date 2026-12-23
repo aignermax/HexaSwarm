@@ -61,21 +61,17 @@ pub fn check_departure(m: ModuleId, ctx: &DepartureContext) -> Result<(), Inelig
     }
     let component = g.load_bearing_component(m, None);
     let busy_here = ctx.departing.iter().filter(|d| **d != m && component.contains(d)).count();
-    let busy_adjacent = ctx
-        .departing
-        .iter()
-        .filter(|d| **d != m)
-        .any(|d| g.slot(*d).is_some_and(|s| s.distance(slot) <= 1));
+    let busy_adjacent = ctx.departing.iter().filter(|d| **d != m).any(|d| g.slot(*d).is_some_and(|s| s.distance(slot) <= 1));
     if busy_adjacent || busy_here >= ctx.max_concurrent {
         return Err(Ineligible::ConcurrentDeparture);
     }
 
     // Structure after removal: every other member must still hang together.
     let remaining: BTreeSet<ModuleId> = component.iter().copied().filter(|x| *x != m).collect();
-    if let Some(&anchor) = remaining.iter().next() {
-        if g.load_bearing_component(anchor, Some(m)).len() != remaining.len() {
-            return Err(Ineligible::WouldSplitStructure);
-        }
+    if let Some(&anchor) = remaining.iter().next()
+        && g.load_bearing_component(anchor, Some(m)).len() != remaining.len()
+    {
+        return Err(Ineligible::WouldSplitStructure);
     }
 
     // Modules carrying wheels keep enough load paths.
@@ -148,22 +144,15 @@ mod tests {
         let g = docked_platform(&[Axial::new(0, 0), Axial::new(1, 0), Axial::new(2, 0)]);
         let p = fixtures::module();
         let none: BTreeSet<ModuleId> = BTreeSet::new();
-        assert_eq!(
-            check_departure(ModuleId(1), &ctx(&g, &BTreeSet::new(), &p, &none, 0.0)),
-            Err(Ineligible::WouldSplitStructure)
-        );
+        assert_eq!(check_departure(ModuleId(1), &ctx(&g, &BTreeSet::new(), &p, &none, 0.0)), Err(Ineligible::WouldSplitStructure));
     }
 
     #[test]
     fn one_departure_at_a_time_and_never_next_to_another() {
         let g = docked_platform(&strip(4));
         let p = fixtures::module();
-        let none: BTreeSet<ModuleId> = BTreeSet::new();
         let busy = BTreeSet::from([ModuleId(7)]);
-        assert_eq!(
-            check_departure(ModuleId(0), &ctx(&g, &BTreeSet::new(), &p, &busy, 0.0)),
-            Err(Ineligible::ConcurrentDeparture)
-        );
+        assert_eq!(check_departure(ModuleId(0), &ctx(&g, &BTreeSet::new(), &p, &busy, 0.0)), Err(Ineligible::ConcurrentDeparture));
     }
 
     #[test]
@@ -172,10 +161,7 @@ mod tests {
         let p = fixtures::module();
         let none: BTreeSet<ModuleId> = BTreeSet::new();
         let heavy = 3.0 * p.spare_thrust(0.3);
-        assert_eq!(
-            check_departure(ModuleId(0), &ctx(&g, &BTreeSet::new(), &p, &none, heavy)),
-            Err(Ineligible::InsufficientThrustMargin)
-        );
+        assert_eq!(check_departure(ModuleId(0), &ctx(&g, &BTreeSet::new(), &p, &none, heavy)), Err(Ineligible::InsufficientThrustMargin));
     }
 
     #[test]

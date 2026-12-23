@@ -103,13 +103,7 @@ pub fn can_engage(a: &BodyState, face: Face, b: &BodyState, s: &DockStiffness) -
 }
 
 /// Forces of one link for this step. Updates the link's measurements.
-pub fn link_forces(
-    link: &mut DockLink,
-    a: &BodyState,
-    b: &BodyState,
-    s: &DockStiffness,
-    plunger_forward: bool,
-) -> LinkForce {
+pub fn link_forces(link: &mut DockLink, a: &BodyState, b: &BodyState, s: &DockStiffness, plunger_forward: bool) -> LinkForce {
     let g = face_geometry(a, link.probe_face, b, s);
     let (gap, lateral, angle, n) = (g.gap, g.lateral, g.angle, g.normal);
     link.gap = gap;

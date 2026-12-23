@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::faces::Faces;
 use crate::insertion::{Insertion, InsertionConfig, Outcome, Pocket};
-use crate::platform;
 use crate::path::{self, Carrot};
+use crate::platform;
 
 /// What the swarm layer wants from this module (mapped from `hexa-swarm` by the composition root).
 #[derive(Clone, Debug)]
@@ -142,7 +142,17 @@ impl DroneController {
     /// Human-readable state of the final approach (telemetry, traces).
     pub fn debug_line(&self) -> Option<String> {
         self.insertion.as_ref().map(|i| {
-            format!("{:?} bias=({:.3},{:.3},{:.3}) yaw={:.3} mis={:?} retries={} d={:?}", i.phase, i.bias.x, i.bias.y, i.bias.z, i.yaw_ref, i.misalignment, i.retries, i.last.iter().map(|(f, p, d)| format!("f{f}:M{p:02}({:.3},{:.3},{:.3})", d.x, d.y, d.z)).collect::<Vec<_>>())
+            format!(
+                "{:?} bias=({:.3},{:.3},{:.3}) yaw={:.3} mis={:?} retries={} d={:?}",
+                i.phase,
+                i.bias.x,
+                i.bias.y,
+                i.bias.z,
+                i.yaw_ref,
+                i.misalignment,
+                i.retries,
+                i.last.iter().map(|(f, p, d)| format!("f{f}:M{p:02}({:.3},{:.3},{:.3})", d.x, d.y, d.z)).collect::<Vec<_>>()
+            )
         })
     }
 
@@ -171,7 +181,8 @@ impl DroneController {
         let local_p = d.frame.world_to_local(&nav.position);
         let local_t = d.frame.world_to_local(&target);
         let side = if local_t.y >= c { 1.0 } else { -1.0 };
-        let lane_y = if side > 0.0 { (local_t.y + self.cfg.lane_offset).max(local_p.y) } else { (local_t.y - self.cfg.lane_offset).min(local_p.y) };
+        let lane_y =
+            if side > 0.0 { (local_t.y + self.cfg.lane_offset).max(local_p.y) } else { (local_t.y - self.cfg.lane_offset).min(local_p.y) };
         let z = self.altitude(d);
         let at = |x: f64, y: f64, z: f64| {
             let mut w = d.frame.local_to_world(Vector2::new(x, y));
@@ -258,10 +269,6 @@ impl DroneController {
         Vector2::new(0.0, if y >= self.cfg.lane_center_y { 1.0 } else { -1.0 })
     }
 
-    fn slot_target(&self, d: &Directive, slot: Axial) -> Vector3<f64> {
-        d.frame.slot_world(slot) + self.bias
-    }
-
     /// Faces of `slot` that face an occupied neighbour.
     fn target_faces(d: &Directive, slot: Axial) -> BTreeSet<Face> {
         Face::ALL.into_iter().filter(|f| d.occupied.contains(&slot.neighbor(*f))).collect()
@@ -312,7 +319,13 @@ impl DroneController {
             }
         }
         let yaw = self.yaw_ref;
-        let hold = |p: Vector3<f64>, v: Vector3<f64>, ff: f64| FlightCommand::Position { position: p, velocity: v, accel: Vector3::zeros(), yaw, thrust_ff: ff };
+        let hold = |p: Vector3<f64>, v: Vector3<f64>, ff: f64| FlightCommand::Position {
+            position: p,
+            velocity: v,
+            accel: Vector3::zeros(),
+            yaw,
+            thrust_ff: ff,
+        };
 
         let cmd = match self.stage {
             Stage::Landed => FlightCommand::Disarm,
@@ -360,7 +373,13 @@ impl DroneController {
                 let targets = Self::target_faces(d, slot);
                 engage.extend(targets.iter().copied().filter(|f| visible.contains(f)));
                 let all_bearing = !targets.is_empty() && targets.iter().all(|f| self.faces.state(*f).is_load_bearing());
-                let pocket = Pocket { slot_world: d.frame.slot_world(slot), out: self.out_world(d, slot), targets: &targets, dock_gap: self.params.geometry.dock_gap, all_bearing };
+                let pocket = Pocket {
+                    slot_world: d.frame.slot_world(slot),
+                    out: self.out_world(d, slot),
+                    targets: &targets,
+                    dock_gap: self.params.geometry.dock_gap,
+                    all_bearing,
+                };
                 let ins = self.insertion.get_or_insert_with(|| Insertion::new(InsertionConfig::default(), 0.0));
                 let (target, yaw_t, outcome) = ins.step(&nav, &views, &pocket, dt);
                 let (bias, yaw_ref) = (ins.bias, ins.yaw_ref);
@@ -375,7 +394,13 @@ impl DroneController {
                     Outcome::Failed => self.phase = Phase::Failed,
                     Outcome::Continue => {}
                 }
-                FlightCommand::Position { position: target, velocity: Vector3::zeros(), accel: Vector3::zeros(), yaw: yaw_t, thrust_ff: 0.0 }
+                FlightCommand::Position {
+                    position: target,
+                    velocity: Vector3::zeros(),
+                    accel: Vector3::zeros(),
+                    yaw: yaw_t,
+                    thrust_ff: 0.0,
+                }
             }
             Stage::Docked => {
                 let slot = self.goal.expect("docked has a goal");
@@ -391,7 +416,13 @@ impl DroneController {
                 }
                 let yaw_error = nav.attitude.euler_angles().2 - d.frame.yaw;
                 let target = platform::rigid_slot_target(&d.frame, slot, &d.occupied, yaw_error) + self.bias;
-                FlightCommand::Position { position: target, velocity: Vector3::zeros(), accel: Vector3::zeros(), yaw: self.yaw_ref, thrust_ff: d.load_ff }
+                FlightCommand::Position {
+                    position: target,
+                    velocity: Vector3::zeros(),
+                    accel: Vector3::zeros(),
+                    yaw: self.yaw_ref,
+                    thrust_ff: d.load_ff,
+                }
             }
             Stage::Releasing => {
                 let hold_here = hold(nav.position, Vector3::zeros(), 0.0);
@@ -434,7 +465,9 @@ impl DroneController {
             hal.command_latch(f, latches[f.index() as usize]);
         }
         let profile = match self.stage {
-            Stage::Docked | Stage::Releasing => platform::docked_profile(self.params.mass, self.params.inertia[(2, 2)], &d.occupied, d.frame.pitch),
+            Stage::Docked | Stage::Releasing => {
+                platform::docked_profile(self.params.mass, self.params.inertia[(2, 2)], &d.occupied, d.frame.pitch)
+            }
             _ => FlightProfile::FREE,
         };
         if self.profile != Some(profile) {

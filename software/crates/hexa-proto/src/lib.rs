@@ -57,17 +57,40 @@ pub struct Heartbeat {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Message {
     Heartbeat(Heartbeat),
-    RequestVote { term: Term, candidate: ModuleId },
-    Vote { term: Term, candidate: ModuleId, granted: bool },
+    RequestVote {
+        term: Term,
+        candidate: ModuleId,
+    },
+    Vote {
+        term: Term,
+        candidate: ModuleId,
+        granted: bool,
+    },
     /// Periodic coordinator beat carrying the shared reference for the platform.
-    Coordinator { term: Term, plan_seq: u32, frame: RoadFrame, vehicle: Option<VehicleState> },
+    Coordinator {
+        term: Term,
+        plan_seq: u32,
+        frame: RoadFrame,
+        vehicle: Option<VehicleState>,
+    },
     /// Task assignment for one module (repeated until the heartbeat shows it was taken).
-    Assign { term: Term, plan_seq: u32, module: ModuleId, task: Task },
+    Assign {
+        term: Term,
+        plan_seq: u32,
+        module: ModuleId,
+        task: Task,
+    },
     /// Feed-forward vertical load per module from the wheel-load model (N).
-    LoadShare { term: Term, loads: Vec<(ModuleId, f32)> },
+    LoadShare {
+        term: Term,
+        loads: Vec<(ModuleId, f32)>,
+    },
     /// Vehicle transponder state.
     Vehicle(VehicleState),
-    Emergency { term: Term, reason: EmergencyReason },
+    Emergency {
+        term: Term,
+        reason: EmergencyReason,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,8 +122,8 @@ pub fn decode(bytes: &[u8]) -> Result<Envelope, DecodeError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hexa_core::docking::DockState;
     use hexa_core::Axial;
+    use hexa_core::docking::DockState;
 
     fn heartbeat() -> Envelope {
         let face = FaceReport { partner: Some(ModuleId(3)), state: DockState::LoadBearing };

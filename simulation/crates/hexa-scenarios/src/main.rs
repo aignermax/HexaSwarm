@@ -28,7 +28,8 @@ fn main() {
     let p = params::load();
     fs::create_dir_all(out.join("results")).expect("create results dir");
     fs::create_dir_all(out.join("recordings")).expect("create recordings dir");
-    let mut summary = String::from("# Scenario results (simulated)\n\n| ID | Scenario | Result | Sim time | Wall time |\n|---|---|---|---|---|\n");
+    let mut summary =
+        String::from("# Scenario results (simulated)\n\n| ID | Scenario | Result | Sim time | Wall time |\n|---|---|---|---|---|\n");
     let mut failed = 0;
     for id in &ids {
         let Some(setup) = build(id, &p, seed) else {
@@ -53,7 +54,8 @@ fn main() {
         if !r.passed {
             failed += 1;
         }
-        fs::write(out.join("results").join(format!("{}.json", r.id)), serde_json::to_string_pretty(&r).expect("serialise")).expect("write result");
+        fs::write(out.join("results").join(format!("{}.json", r.id)), serde_json::to_string_pretty(&r).expect("serialise"))
+            .expect("write result");
         if let Some(rec) = &r.recording {
             fs::write(out.join("recordings").join(format!("{}.jsonl", r.id)), rec.to_jsonl()).expect("write recording");
         }
