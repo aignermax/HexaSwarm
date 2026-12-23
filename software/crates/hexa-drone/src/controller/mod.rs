@@ -18,6 +18,7 @@ use crate::insertion::{Insertion, InsertionConfig};
 use crate::path::{self, Carrot};
 use crate::platform;
 
+mod nav_loss;
 mod stages;
 
 /// What the swarm layer wants from this module (mapped from `hexa-swarm` by the composition root).
@@ -136,6 +137,7 @@ pub struct DroneController {
     started: bool,
     insertion: Option<Insertion>,
     yaw_ref: f64,
+    nav_guard: nav_loss::NavGuard,
 }
 
 impl DroneController {
@@ -158,6 +160,7 @@ impl DroneController {
             started: false,
             insertion: None,
             yaw_ref: 0.0,
+            nav_guard: nav_loss::NavGuard::default(),
         }
     }
 
@@ -310,7 +313,8 @@ impl DroneController {
         d.frame.local_to_world(o) - d.frame.origin
     }
 
-    pub fn step(&mut self, hal: &mut impl ModuleHal, d: &Directive, dt: f64) -> DroneReport {
+    /// One cycle with a valid navigation solution; [`DroneController::step`] guards it.
+    fn step_with_nav(&mut self, hal: &mut impl ModuleHal, d: &Directive, dt: f64) -> DroneReport {
         let nav = hal.nav();
         let raw = Face::ALL.map(|f| hal.dock(f));
         // With a slot in view, a face may only see the module that occupies the neighbouring
@@ -466,7 +470,7 @@ impl DroneController {
             self.profile = Some(profile);
         }
         hal.command_flight(cmd);
-
+        self.nav_guard.last_cmd = Some(cmd);
         let mut rotor_faults = 0u8;
         for (i, f) in motors.failed.iter().enumerate() {
             if *f {

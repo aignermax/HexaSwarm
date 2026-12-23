@@ -27,6 +27,8 @@ pub struct FakePx4 {
     pub landing: bool,
     /// Stops all outgoing telemetry when false (cable pulled, PX4 hung).
     pub streaming: bool,
+    /// Stops attitude and position only, heartbeats go on (estimator failure).
+    pub nav_streaming: bool,
     pub position_ned: Vector3<f64>,
     pub land_speed: f64,
     pub setpoints: Vec<(Micros, SetPositionTargetLocalNed)>,
@@ -50,6 +52,7 @@ impl FakePx4 {
             offboard: false,
             landing: false,
             streaming: true,
+            nav_streaming: true,
             position_ned: Vector3::zeros(),
             land_speed: 0.7,
             setpoints: Vec::new(),
@@ -174,7 +177,7 @@ impl FakePx4 {
             }));
             self.next_heartbeat = now + 1_000_000;
         }
-        if now >= self.next_stream {
+        if now >= self.next_stream && self.nav_streaming {
             // Facing east (NED yaw +90°), level.
             let h = std::f32::consts::FRAC_1_SQRT_2;
             out.push(Message::AttitudeQuaternion(AttitudeQuaternion { time_boot_ms: ms, q: [h, 0.0, 0.0, h], rates: [0.0; 3] }));
