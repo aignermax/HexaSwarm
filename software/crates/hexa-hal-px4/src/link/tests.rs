@@ -163,8 +163,37 @@ fn leaving_offboard_in_flight_is_not_overridden() {
         l.on_frame(&heartbeat(true, 3, 0), t * cfg.command_retry);
         assert!(commands(&l.poll(t * cfg.command_retry)).is_empty());
     }
+    // The pilot disarms: still latched, nothing re-arms the vehicle behind the pilot's back.
     l.on_frame(&heartbeat(false, 3, 0), 5 * cfg.command_retry);
-    assert!(!l.status(5 * cfg.command_retry).offboard_lost, "cleared once disarmed");
+    assert!(l.status(5 * cfg.command_retry).offboard_lost, "a disarm does not clear the hand-over");
+    for t in 6..10 {
+        l.on_frame(&heartbeat(false, 3, 0), t * cfg.command_retry);
+        assert!(commands(&l.poll(t * cfg.command_retry)).is_empty(), "no ARM or DO_SET_MODE after a pilot takeover");
+    }
+    // Only a new command phase (or the operator) hands control back.
+    l.command(FlightCommand::Disarm);
+    assert!(!l.status(10 * cfg.command_retry).offboard_lost);
+}
+
+#[test]
+fn a_pilot_disarm_in_offboard_is_never_undone() {
+    // Review finding: the link used to send ARM in the same poll after an RC disarm.
+    let mut l = link();
+    let cfg = *l.config();
+    l.command(hover(2.0));
+    l.on_frame(&heartbeat(true, telemetry::PX4_MAIN_MODE_OFFBOARD, 0), 0);
+    l.poll(0);
+    l.on_frame(&heartbeat(false, telemetry::PX4_MAIN_MODE_OFFBOARD, 0), 100);
+    for t in 0..10 {
+        let now = 100 + t * cfg.command_retry;
+        l.on_frame(&heartbeat(false, telemetry::PX4_MAIN_MODE_OFFBOARD, 0), now);
+        l.command(hover(2.0));
+        assert!(commands(&l.poll(now)).is_empty(), "re-armed after a pilot disarm at t={now}");
+    }
+    l.reengage();
+    let now = 100 + 11 * cfg.command_retry;
+    l.on_frame(&heartbeat(false, telemetry::PX4_MAIN_MODE_OFFBOARD, 0), now);
+    assert!(!commands(&l.poll(now)).is_empty(), "the operator can hand control back");
 }
 
 #[test]

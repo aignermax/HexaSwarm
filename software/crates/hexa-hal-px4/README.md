@@ -23,8 +23,17 @@ The main loop calls `Px4Hal::service()` every cycle before `ModuleSoftware::step
 - **Failsafe.** `NavState.valid` is false until attitude and position have arrived, when either is
   older than 0.3 s, or when PX4's heartbeat is older than 2 s (*assumed* thresholds).
   Note: `hexa-drone` does not read `NavState.valid` today, so the flag reaches nothing yet.
-- **Leaving offboard.** If PX4 leaves offboard while armed (RC takeover, PX4 failsafe), the link
-  does not switch back; it waits for a disarm.
+- **Leaving offboard.** Once the link has had the vehicle armed in offboard, any exit it did not
+  ask for (RC mode switch, pilot disarm, PX4 failsafe) latches a hand-over. No mode or arm
+  request is sent again until the software starts a new command phase (Land or Disarm) or the
+  operator calls `Px4Link::reengage`. A pilot's disarm is never undone.
+- **MAVLink v1.** The parser reads v2 only. PX4 with `MAV_PROTO_VER = 0` answers in v2 once it
+  has seen a v2 frame, and the companion's heartbeat is v2 (*assumed* from PX4 documentation).
+- **Lateral path and `thrust_body`.** Upstream MAVLink defines
+  `ATTITUDE_TARGET_TYPEMASK_THRUST_BODY_SET` (bit 5, value 32), and PX4 reads `thrust_body` only
+  when it is set. The mask therefore sets it (0x27). Taken from memory of upstream; pymavlink
+  2.4.50 lacks the enum entry (*assumed*). The normalised thrust is assumed linear in force
+  (PX4's `THR_MDL_FAC` thrust curve is not modelled).
 - **Disarm** is never forced (no 21196 magic); PX4 refuses it in the air.
 - **Land** is MAV_CMD_NAV_LAND at the current position; `descent_rate` is written to
   `MPC_LAND_SPEED` first.

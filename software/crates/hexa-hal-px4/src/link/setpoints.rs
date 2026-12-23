@@ -12,8 +12,10 @@ use crate::mavlink::{CommandLong, Heartbeat, Message, SetAttitudeTarget, SetPosi
 /// POSITION_TARGET_TYPEMASK bit 11: ignore yaw rate. Position, velocity, acceleration and yaw
 /// are all used.
 pub const POSITION_TYPE_MASK: u16 = 1 << 11;
-/// ATTITUDE_TARGET_TYPEMASK bits 0-2: ignore body roll, pitch and yaw rate.
-pub const ATTITUDE_TYPE_MASK: u8 = 0b111;
+/// ATTITUDE_TARGET_TYPEMASK bits 0-2: ignore body roll, pitch and yaw rate; bit 5
+/// (THRUST_BODY_SET, 32): use the 3D `thrust_body` vector instead of the scalar thrust. Bit 5
+/// is from upstream common.xml and PX4's receiver as remembered (*assumed*, see README).
+pub const ATTITUDE_TYPE_MASK: u8 = 0b10_0111;
 /// `param2` of MAV_CMD_COMPONENT_ARM_DISARM that forces a disarm in flight. Not used: a
 /// `FlightCommand::Disarm` in the air is refused by PX4 rather than dropping the module.
 pub const FORCE_DISARM_MAGIC: f32 = 21196.0;

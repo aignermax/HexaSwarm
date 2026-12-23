@@ -14,7 +14,6 @@ hexa-hal = { path = "software/crates/hexa-hal" }
 hexa-flight = { path = "software/crates/hexa-flight" }
 hexa-drone = { path = "software/crates/hexa-drone" }
 hexa-swarm = { path = "software/crates/hexa-swarm" }
-hexa-hal-px4 = { path = "software/crates/hexa-hal-px4" }
 hexa-node = { path = "software/crates/hexa-node" }
 hexa-sim = { path = "simulation/crates/hexa-sim" }
 nalgebra = { version = "0.34", features = ["serde-serialize"] }

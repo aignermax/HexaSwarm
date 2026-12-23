@@ -10,8 +10,10 @@
 //!    PX4 heartbeat reports offboard;
 //! 3. then request arming until the heartbeat reports armed.
 //!
-//! If PX4 leaves offboard while armed (RC override, PX4 failsafe), the link does not switch back
-//! on its own: `offboard_lost` latches until PX4 reports disarmed.
+//! Once the link has had the vehicle armed in offboard, any exit that it did not ask for (RC
+//! mode switch, pilot disarm, PX4 failsafe) latches `offboard_lost`. The link then sends no
+//! mode or arm request until the HAL starts a new command phase (Land or Disarm, then a new
+//! Position) or the operator calls [`Px4Link::reengage`]. A pilot's disarm is never undone.
 
 pub mod config;
 pub mod params;
@@ -46,7 +48,8 @@ pub struct LinkStatus {
     pub px4_alive: bool,
     pub px4: Px4Status,
     pub setpoints_sent: u64,
-    /// PX4 left offboard while armed; the link will not switch back until disarmed.
+    /// PX4 left offboard or disarmed without the link asking; no mode or arm request is sent
+    /// until a new command phase or [`Px4Link::reengage`].
     pub offboard_lost: bool,
 }
 
@@ -118,12 +121,10 @@ impl Px4Link {
         if s.offboard && s.armed {
             self.offboard_seen = true;
         }
-        if self.offboard_seen && s.armed && !s.offboard && matches!(self.command, Some(FlightCommand::Position { .. })) {
+        if self.offboard_seen && (!s.armed || !s.offboard) && matches!(self.command, Some(FlightCommand::Position { .. })) {
+            // Taken away from us: by the pilot, by RC or by a PX4 failsafe.
             self.offboard_lost = true;
-        }
-        if !s.armed {
             self.offboard_seen = false;
-            self.offboard_lost = false;
         }
         self.px4 = s;
     }
@@ -133,12 +134,21 @@ impl Px4Link {
         if !matches!(cmd, FlightCommand::Position { .. }) {
             self.setpoints_sent = 0;
             self.offboard_seen = false;
+            // A new command phase: the software has acknowledged the hand-over.
+            self.offboard_lost = false;
         }
         if matches!(cmd, FlightCommand::Position { .. }) && !matches!(self.command, Some(FlightCommand::Position { .. })) {
             // A new position phase sends its first setpoint at once.
             self.next_setpoint = 0;
         }
         self.command = Some(cmd);
+    }
+
+    /// Operator action: allow the link to request offboard and arming again after PX4 or the
+    /// pilot took the vehicle away from it.
+    pub fn reengage(&mut self) {
+        self.offboard_lost = false;
+        self.setpoints_sent = 0;
     }
 
     /// PARAM_SET messages for a new profile; nothing when it is unchanged.

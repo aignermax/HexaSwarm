@@ -63,7 +63,7 @@ pub struct LinkConfig {
     pub target_component: u8,
     /// Companion heartbeat period. PX4 treats the onboard link as lost after a few seconds.
     pub heartbeat_period: Micros,
-    /// Offboard setpoint period. PX4 leaves offboard below 2 Hz (`COM_OF_LOSS_T`); 20 Hz here.
+    /// Offboard setpoint period. PX4 needs at least 2 Hz and leaves offboard after `COM_OF_LOSS_T` (default 1 s) without one; 20 Hz here.
     pub setpoint_period: Micros,
     /// Setpoints streamed before the offboard switch is requested (PX4 refuses the switch
     /// without a live setpoint stream).

@@ -75,8 +75,9 @@ pub struct ParserStats {
 ///
 /// It resynchronises on garbage (searches for the next 0xFD) and rejects frames whose checksum
 /// fails; after a bad checksum it restarts the search one byte after the false start byte, so a
-/// real frame hidden behind garbage is still found. Frames of unknown ids cannot be checked and
-/// are skipped by their length field. Signatures (v2 signing) are skipped, not verified.
+/// real frame hidden behind garbage is usually found. Frames of unknown ids cannot be checked and
+/// are skipped by their length field, so a false start byte followed by an unknown id swallows
+/// up to 267 bytes, including real frames (as in the C library). Signatures (v2 signing) are skipped, not verified.
 #[derive(Clone, Debug, Default)]
 pub struct Parser {
     buf: Vec<u8>,
