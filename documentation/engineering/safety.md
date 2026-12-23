@@ -11,11 +11,11 @@ platform the wakes merge and decay more slowly.
 
 | case | disk loading | wake velocity | Beaufort (WMO) |
 |---|---|---|---|
-| free module, 3.52 kg | 316 N/m² | 22.7 m/s | 9, strong gale |
-| 7-module platform with the 2.5 kg car | 348 N/m² | 23.8 m/s | 9, strong gale |
-| 19-module platform with the car | 327 N/m² | 23.1 m/s | 9, strong gale |
+| free module, 3.59 kg (6S2P) | 321 N/m² | 22.9 m/s | 9, strong gale |
+| 7-module platform with the 2.5 kg car | 353 N/m² | 24.0 m/s | 9, strong gale |
+| 19-module platform with the car | 333 N/m² | 23.3 m/s | 9, strong gale |
 
-Six 6" rotors lifting 3.5 kg work at a high disk loading; directly below a module the air moves
+Six 6" rotors lifting 3.6 kg work at a high disk loading; directly below a module the air moves
 at strong-gale speed. Consequences for the test plan (REQ-SAFE-002): loose objects, dust and
 netting below the platform must be secured; nobody under or beside the platform
 (REQ-SAFE-001); safety netting has to take the wake load (~350 Pa over the platform footprint,

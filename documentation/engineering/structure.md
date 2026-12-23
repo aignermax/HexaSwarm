@@ -107,7 +107,10 @@ docks/rim at the faces), Guyan condensation of the rotations, three rigid-body m
 | 7 modules | 4.0–10.3 Hz | 7.5 Hz |
 | 19 modules | 1.5–3.9 Hz | 2.9 Hz |
 
-Rotor 1P (284 Hz) and blade-pass (569 Hz) are two orders of magnitude above the platform
+The table uses the first-analysis module mass (3.52 kg). With the CAD dock mass (3.59 kg, 6S2P)
+the nominal values are 6.9 Hz and 2.7 Hz (calculated, `engineering/generated/results.json`).
+
+Rotor 1P (287 Hz) and blade-pass (574 Hz) are two orders of magnitude above the platform
 modes: no resonance with rotor excitation. The risk is the other way round: **the first platform
 modes sit inside or below the attitude-control bandwidth (5–20 Hz, assumed)**, and they drop
 with platform size. Stiffer docks help little for 19 modules (the module frame then limits).
