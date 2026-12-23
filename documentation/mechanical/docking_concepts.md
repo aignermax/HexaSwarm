@@ -1,9 +1,12 @@
 # HX-500 docking: concepts, decision, chosen design, calculations
 
-Status: preliminary, not manufacturing-released, not flight-qualified (rev A2, 2026-12-22).
+Status: preliminary, not manufacturing-released, not flight-qualified (rev A3, 2026-12-23).
+Nothing here is measured: values are decisions, assumptions or calculations. Ordering or
+manufacturing any part needs the owner's explicit approval.
 Model: `engineering/cad/parts/dock.py`. Calculations: `engineering/cad/dock_calcs.py` and
-`engineering/cad/float_mount.py`, checked by `engineering/cad/tests/test_dock_calcs.py` and
-`test_float.py`. Interface for the simulation: `engineering/generated/dock_geometry.json`.
+`engineering/cad/float_mount.py`, checked by `engineering/cad/tests/test_cad_dock_calcs.py`,
+`test_cad_float.py` and `test_cad_geometry.py`. Interface for the simulation:
+`engineering/generated/dock_geometry.json`.
 
 Value labels used below: **[D]** decision (hx500.yaml `kind: decision`), **[A]** assumed,
 **[C]** calculated here, **[Doc]** documented source (standard or datasheet class, cited).
@@ -18,6 +21,8 @@ Value labels used below: **[D]** decision (hx500.yaml `kind: decision`), **[A]**
 | Joint loads | \|F\| ≤ 300 N, \|M\| ≤ 8 N·m per face (REQ-DOCK-005) | [D] |
 | Verification | latch sensors + force check before the module counts as load-bearing (REQ-DOCK-003) | [D] |
 | Compliance | 2.0e4 N/m translational per face (range 1e4 to 5e4) [D] simulation S03; damping ratio 0.15 (range 0.05 to 0.25) | [A] elastomer estimate, section 4 |
+| Corner withdrawal | a module docked on two faces 60° apart leaves along their bisector, 30° off each pin axis; 25 mm along that path without contact beyond the float | [D] review of PR #2, ADR-0007 (S09, simulated) |
+| Ejector | 8 N at the seat, 0 N after 6 mm (`docking.ejector_force`, `ejector_stroke`) | [D] ADR-0007 (S09, simulated) |
 | Docking push | 20 N axial during capture | [A] `cad.dock.docking_push_force` |
 | Friction | μ = 0.2 (steel on anodised Al / PA12-CF, dry), range 0.1 to 0.35 | [A] |
 
@@ -29,7 +34,7 @@ insert therefore floats ±1 mm in all three axes on elastomer pads (section 4).
 
 | | Concept | How it works |
 |---|---|---|
-| A | **Tapered pin + spring-held latch bolt** (chosen) | Probe pin with a 30° nose enters a 30° cone on the opposite face, seats in an H8 bore. A spring pushes a sliding bolt into a notch on the pin: passive lock. A micro servo pulls the bolt back to release. One anti-roll dowel, four contact pads. |
+| A | **Tapered pin + spring-held latch bolt** (chosen) | Probe pin with a 35° nose enters a 35° cone on the opposite face and locates on a short H8 land. A spring pushes a sliding bolt into a notch on the pin: passive lock. A micro servo pulls the bolt back to release. One anti-roll dowel, four contact pads, an ejector. |
 | B | Electro-permanent magnet (EPM) faces | Magnetic steel pole pieces on every face. A current pulse switches the magnet on or off, and it holds without power. Alignment comes from shallow cones. |
 | C | Rotating hook / claw (androgynous) | Every face has a hook plate that rotates behind a lip on the neighbour. Gendered roles are not needed. |
 | D | Ball-lock pin (quick-release style) | Pin with spring-loaded balls that snap into a groove in the receptacle bore. Release by an inner plunger. |
@@ -64,94 +69,166 @@ Why the other concepts lost:
 - **D, ball-lock.** It is strong and compact, but the balls and hardened groove need a lathe and
   heat treatment. Sensing the ball position is hard. The rigid version is the S03 failure case.
 
-## 3. Chosen design (concept A), rev A2
+## 3. Chosen design (concept A), rev A3
 
 Dock-local frame: u along the outward face normal (u = 0 on the face plane), t = CCW tangent,
-z = body z. All dimensions in mm; values from hx500.yaml `docking` and `cad.dock`.
+z = body z; d = −u is the depth into the receptacle. All dimensions in mm; values from
+hx500.yaml `docking` and `cad.dock`.
 
-### Probe side (faces 0, 2, 4)
+Rev A3 answers the review of PR #2: the rev A2 pin (40 mm long, Ø10 H8 bore 11 mm long behind a
+straight nose bore) and the anti-roll dowel (16 mm deep in a Ø8 bore) jam when a corner module
+withdraws (section 3.6). Rev A3 also adds the ejector, the bolt upper stop and the latch cam.
 
-- **Probe pin HX-ST-01.** 1.4305 stainless, Ø10 h9, protrudes 40 from the face, 30° half-angle
-  nose ending in r 1.5. It has a latch notch: a 2.5 deep flat on the **underside**, because
-  the bolt rises from below in rev A2. It also has an anti-rotation flat on top for an M4 set
-  screw and a Ø5 lightening bore. It is held in the Al pin block HX-AL-04 (bore 10 H7), which
-  is bolted to the dock spoke with 2× M4.
-- **Anti-roll dowel.** ISO 8734 6×30 at t = +28, protruding 20.
+### 3.1 Probe side (faces 0, 2, 4)
+
+- **Probe pin HX-ST-01.** 1.4305 stainless, Ø10 h9, protrudes **27** from the face. Its nose
+  has the cone's **35°** half angle and ends in r 1.5 after 5.0 mm. Seated, the tip is 23.0 deep
+  and the full diameter reaches 18.0 deep, i.e. only **0.86 mm** into the 10 H8 land.
+  - Latch notch: a 2.5 deep flat on the **underside**, 13.7 to 17.5 deep when seated.
+  - Anti-rotation flat on top for an M4 set screw; Ø5 lightening bore that ends 2.7 before
+    the notch.
+  - Held in the Al pin block HX-AL-04 (bore 10 H7), bolted to the dock spoke with 2× M4×10.
+- **Anti-roll dowel.** ISO 8734 6×20 at t = +30, protruding 12 (8 into the receptacle).
 - **Housing HX-PR-07.** Printed PA12-CF; carries the four contact pads and the dowel boss.
 
-### Receptacle side (faces 1, 3, 5): floating insert
+### 3.2 Receptacle side (faces 1, 3, 5): floating insert
 
-- **Floating insert.** It consists of:
-  - the Al latch core HX-AL-05;
-  - the printed lead-in cone HX-PR-09 (PA12-CF; mouth r 17, i.e. 12 mm capture, 30° half-angle, cone depth 20.8);
-  - 2× M3×25 joining the two from the rear into heat-set inserts.
+- **Lead-in.** One 35° cone, mouth r 17 (12 mm capture), reaches r 5 at 17.1 deep. The first
+  11.8 mm are the printed cone HX-PR-09, the rest is cut in the Al latch core. Behind the cone
+  comes the **10 H8 land**, flat-bottomed at 23.5 (0.5 tip clearance). Only its first 0.86 mm
+  carry the pin's full diameter; the 35° nose lies in the rest.
+- **Latch core HX-AL-05** (6061-T6, hard anodised). It carries:
+  - the cone end and the land (front);
+  - the latch bolt HX-AL-06 (3 × 10 × 10, 4 travel) in a 3.2 slot **open from the top**,
+    with full-radius ends outside the bolt corners; the compression spring (preload 6 N [D],
+    rate 1000 N/m [A]) in a Ø5.5 bore from below with an M6×0.75 plug;
+  - the **bolt upper stop**: an ISO 8734 2×8 pin across the slot, in an elongated hole of the
+    bolt. Undocked, the spring lifts the bolt only to the locked height (top 2.6 below the pin
+    axis), so the pin nose meets the bolt's chamfered edge, never its vertical face;
+  - the **ejector** (section 3.3) in a Ø5.5 bore from the rear behind a 2 mm web;
+  - the **pin-seated Hall sensor** beside the ejector head and the **bolt Hall sensor** under
+    the bolt. Both ride on the insert, so a latched probe always reads "seated", whatever the
+    float position;
+  - two ears, 3 (u) × 4 (t) × 16 (z), around the pin axis: the axial hard stops.
+- **Cone HX-PR-09.** Printed PA12-CF; its 5 mm flange is clamped to the core front by 2× M3×12
+  DIN 7984 from the front into the Al (7 mm engaged). No heat-set inserts: the rev A2 3 mm
+  flange was too thin for them. The flange also retains the stop pin.
+- **Carrier HX-AL-07 (lower half) + HX-AL-08 (upper half).** 6061-T6, split at the pin axis,
+  joined by 4× M3×25 (8 mm engaged), bolted to the spoke with 2× M4×10 from below (7 mm
+  engaged, tapped through the 8.5 mm floor). Outer width 33. The cavity is the core plus
+  1.0 mm in t and z; the ear slots give the ears 1.0 mm in u. These are the **hard stops**.
+  Each half is cut from the parting plane, so no pocket is deeper than 4 × its tool diameter
+  (`manufacturing.md`).
+- **Float pads HX-BY-05.** 8 bonded polyurethane pads, about 25 Shore A [A]: 2 with normal t
+  (carrier walls), 2 with normal z (bonded in pockets in the core top and bottom), each 5×5×4;
+  4 with normal u, two on each ear, 3.5×3.5×4. Pockets 2.9 deep give a 0.1 mm preload.
+- **Housing HX-PR-08.** Printed PA12-CF, not load-bearing. It carries the face pads, a window
+  around the floating cone (r 18.5 + 1.0 + 0.3), the anti-roll groove (section 3.4) and the
+  release servo with the latch cam (section 3.3).
+- **Load sensing.** A strain-gauge full bridge on the outer face of the −t wall of the lower
+  carrier half, beside the ear slot, read by an HX711-class ADC. It sees the pull-out load
+  once the insert reaches its axial stop (above about 20 N). At 400 N the wall strain is only
+  of the order of 1e-4, so this needs a thinned flexure web and a bench calibration.
+  **Open:** ADR-0002 asks for a 3-axis load cell; rev A3 measures one axis.
 
-  The core carries:
-  - the Ø10 H8 bore, 39 deep from the face;
-  - the vertical latch bolt HX-AL-06 (3 × 10 × 10, 4 travel) and its compression spring
-    (preload 6 N [D], rate 1000 N/m [A]);
-  - an M6×0.75 plug;
-  - the **pin-seated Hall sensor** at the bore bottom;
-  - the **bolt Hall sensor** beside the bolt tail.
+### 3.3 Ejector and latch cam
 
-  Both sensors ride on the insert, so a latched probe always reads "seated", whatever the
-  float position.
-- **Carrier HX-AL-07 + cap HX-AL-08.** 6061-T6, bolted to the dock spoke with 2× M4 from below.
-  The cavity is the core plus 1.0 mm on each side in t and z. Two ear slots take the core's 3 mm (u) × 4 mm (t)
-  ears with 1.0 mm clearance in u. These clearances are the **hard stops**.
-- **Float pads HX-BY-05.** 8 bonded polyurethane pads, about 25 Shore A [A]:
-  - 2 with normal t and 2 with normal z, each 5×5×4;
-  - 4 with normal u, two on each ear, each 3.5×3.5×4.
+- **Ejector.** A plunger HX-ST-02 (Ø3.5 stainless stem, Ø5×2 NdFeB disc magnet as its head)
+  pushes the pin tip. Spring HX-BY-06: a stock compression spring d 0.5, De 5, L0 11, rate
+  1.33 N/mm [C] (catalogue part to be picked against its datasheet). Seated it gives 8 N; it
+  reaches its free length, and 0 N, after 6 mm, when its head lands on the web. These are the
+  simulation's `docking.ejector_force` and `ejector_stroke` (ADR-0007). The magnet head is
+  also the target of the pin-seated Hall sensor. While latched, the ejector loads the notch with
+  8 N inside the insert (pin → bolt → core → plunger), so the float does not see it.
+- **Latch cam HX-PR-10.** An over-centre crank on the servo spline; the pull wire hangs on a
+  crank pin at r 2.05. Turning it from 10° to 190° pulls 4.04 mm ≥ the 4 mm bolt travel.
+  Past the dead centre at 180° a lug stops it, and the bolt spring then holds the crank there:
+  **the bolt stays retracted during ejection even with the servo unpowered.** Turning back
+  past the dead centre releases the bolt. The stop lug's counterpart on the servo bracket is
+  not modelled yet.
+- **Consequence for REQ-DOCK-004.** The crank's short lever lets the servo pull up to 73 N
+  [C, servo torque assumed], so the bolt can be released against up to 308 N of axial pin load
+  (rev A2: 44 N). That is still below the 400 N retention, but below 308 N "Unload precedes
+  Unlock" now relies on the state machine, not on the hardware.
 
-  The pads sit in 2.9 deep pockets that are milled from the top (2.5D), which gives a 0.1 mm
-  preload.
-- **Housing HX-PR-08.** Printed PA12-CF, and no longer load-bearing. It carries:
-  - the face pads;
-  - a window around the floating cone (radius 18.5 + 1.0 + 0.3);
-  - the secondary (dowel) cone, mouth r 7, with a bore of Ø6 + 2×1.0. The dowel therefore
-    does not constrain the float; it acts as the **roll hard stop** at ±2.0°;
-  - the release servo.
-- **Load sensing.** A strain-gauge full bridge is bonded on the outer face of the −t carrier
-  wall beside the ear slot; the wall is the flexure, read by an HX711-class ADC. A button load
-  cell was tried first, but it does not fit: the ear face is only 4 mm deep. The bridge sees
-  the pull-out load once the insert reaches its axial stop, i.e. above about 20 N. Below
-  that, the float force is k·x, which can be estimated from the commanded thrust. Estimated
-  signal: at 400 N the wall strain is only of the order of 1e-4 (stress of a few MPa in
-  6061). The bridge may need a thinned flexure web, so this needs a bench calibration.
-  **Open:** ADR-0002 asks for a 3-axis load cell. Rev A2 measures one axis (pull-out).
+### 3.4 Anti-roll dowel and groove
 
-### Contact pads
+The receptacle has a horizontal groove instead of a dowel bore: open in t over the whole
+housing width, ±4.0 in z (dowel radius + float) behind a 60° lead-in from a ±11 mouth. The
+dowel therefore stops roll (z at t = 30) at ±1.9° after the 1 mm float, but it puts no
+constraint on u or t, so the oblique withdrawal never loads it. While it is engaged (8 mm),
+the dowel moves up to 8 tan 30° + 1.0 = 5.6 sideways; its clearance to the floating cone is 7.5
+(margin 1.9 [C]). The 60° lead-in is steeper than the cone on purpose: z is not on the
+oblique path, so the 35° rule does not apply to it.
+
+### 3.5 Contact pads, load paths, sequence
 
 The four pads per face sit at t = ±18, z = −34 and +26. Each stands off (gap − float)/2 = 1.5
-from its face plane. Docked at the nominal 4 mm face gap, 1.0 mm stays between opposing pads.
-The pads are therefore the compressive (push-in) hard stop of the float, and they do not
-over-constrain the joint at nominal.
-
-### Load paths
+from its face plane, so 1.0 mm stays between opposing pads when docked at the nominal 4 mm
+gap. The pads are the compressive (push-in) hard stop of the float.
 
 | Load | Within the float (≤ 1 mm) | Beyond the float |
 |---|---|---|
-| Pull-out (u+) | pin → bolt → core → u pads → carrier → spoke (≈ 20 N at 1 mm) | core ears on the carrier slot faces → carrier (gauged wall) → 2× M4 → spoke |
+| Pull-out (u+) | pin → bolt → core → u pads → carrier → spoke (≈ 20 N at 1 mm) | core ears on the slot faces of both carrier halves (lower half gauged) → 2× M4 → spoke |
 | Push-in (u−) | pads as above | face pads (1.0 mm clearance closes) and the core ears |
-| Lateral (t, z) | t/z pads (2.1e4 N/m) | core on the carrier walls / cap / floor |
-| Roll about u | pads (≈ 1.1 N·m/rad) | dowel in its clearance bore at ±2.0° |
+| Lateral (t, z) | t/z pads (2.1e4 N/m) | core on the carrier walls / roof / floor |
+| Roll about u | pads (≈ 1.1 N·m/rad) | dowel in its groove at ±1.9° |
 | Pitch / yaw | u pads (≈ 1.5 N·m/rad) | core corners in the cavity, face pads |
 
-Consequence for the simulation: inside the float, the joint is soft in rotation as well. The
-`stiffness_rotational` of 300 N·m/rad in hx500.yaml (kind: assumed) only applies once the
-hard stops are reached. A platform made of several modules stays rigid through the
-translational coupling of several joints, but the simulation has to model the stops (section 6).
+Inside the float the joint is soft in rotation as well; `stiffness_rotational` (300 N·m/rad,
+assumed) applies once the hard stops are reached.
 
-### Sequence
+Docking sequence:
 
-1. Approach.
-2. The pin nose enters the cone; capture is ±12 mm.
-3. The pin is centred. The dowel enters its cone; its residual error is 2.9 mm against the 4 mm capture.
-4. The nose cams the bolt down: 8.8 N against the 20 N push.
-5. The bolt snaps into the notch. The seated Hall and the bolt Hall both switch.
-6. Verify: strain-gauge bridge plus Hall sensors (REQ-DOCK-003).
-7. Release: the state machine unloads the joint first. The servo can only pull the bolt
-   while the axial pin load is below 44 N, so release under load is impossible by design.
+1. Approach; the pin nose enters the cone (capture ±12 mm).
+2. The pin centres. The dowel reaches its groove 8 mm before the seat; the pin play there
+   (5.0) plus a 5° roll error at r 30 (2.6) gives 7.6 against 8.0 of groove capture.
+3. 7.4 to 4.0 mm before the seat the nose cams the bolt down from its stop: 8.8 N.
+4. 6.0 mm before the seat the pin tip meets the ejector; at the seat it pushes back 8 N. The
+   largest push needed is 11.5 N against 20 N available [A].
+5. The bolt snaps into the notch; both Hall sensors switch. Verify with the strain gauge
+   (REQ-DOCK-003).
+
+Undocking: the state machine unloads the joint, turns the cam over-centre (bolt retracted),
+and the ejector pushes the probe 6 mm out; the module then leaves, along the bisector if it is
+docked on two faces.
+
+### 3.6 Corner withdrawal (oblique path) [C]
+
+A module docked on two faces 60° apart cannot move along either pin axis; it leaves along their
+bisector, 30° off each axis. Per mm of axial travel the pin must move tan 30° = 0.577 mm sideways
+relative to its receptacle. Every cross section stays perpendicular to the common axis, so a
+pin section of radius r offset by e fits a bore section of radius R if e + r ≤ R. The floating
+insert can follow the pin by up to the float (1.0 mm) before it meets its hard stop.
+
+`dock_calcs.oblique_withdrawal()` sweeps the seated pin profile along the path (25 mm, i.e.
+21.65 mm axial) against the bore profile and returns the smallest margin
+R + float − r − e. Rules that follow from it:
+
+- A cone lets the pin out if its half angle exceeds 30°: it opens by tan 35° = 0.70 mm per mm,
+  more than the 0.577 the path needs (35° leaves 21 % margin, the simulation's value).
+- A cylinder of length L in a bore with clearance c needs L tan 30° ≤ c + float, so L ≤ 1.7 mm
+  for c = 0 and a 1 mm float. A 3 to 4 mm H8 land in contact with the full pin diameter does not
+  pass. Rev A3 therefore keeps the land in the bore but lets only **0.86 mm** of the pin's full
+  diameter reach into it; the 35° nose behind it opens faster than the path. This was chosen over
+  a barrel (crowned) pin, which would need a profile ground on a lathe; the short land needs only
+  the existing bright bar and the milled nose.
+- The pin must not reach deeper than the cone allows: its full diameter may end at most about
+  1.7 mm into the land, so the pin got shorter (27 instead of 40 protrusion), and the bolt plane
+  moved to 14 deep.
+
+| Geometry | Contact beyond the float | Smallest margin | Float used |
+|---|---|---|---|
+| rev A3 (35°, 0.86 mm land engagement) | none over 25 mm | 0.50 mm at 0.9 mm axial | 0.50 of 1.0 mm |
+| rev A2 (30°, 40 mm pin, 11 mm H8 bore) | jams after 1.73 mm axial (2.0 mm along the path) | −4.2 mm | — |
+| rev A2 anti-roll dowel (Ø6 in Ø8, 16 deep) | jams after 1.73 mm axial | — | — |
+| rev A3 dowel in the groove (open in t) | none: z only | 1.9 mm to the floating cone | — |
+
+Tests: `test_cad_dock_calcs.py` runs the profile sweep on rev A3 (passes), on the rev A2
+profiles (must jam after 1.7 mm: it does), and on a pin 1 mm longer (must jam: it does, so the
+check is not blind). It also moves the pin and dowel solids along the path on both sides of the
+face against the core, cone, retracted bolt and housing, with the insert shifted by at most the
+float.
 
 ## 4. Compliant float (simulation S03 decision)
 
@@ -183,11 +260,12 @@ simulation as anything but "calculated". The tolerated hardness band is 20 to 30
 
 - At 1.0 mm the pads carry only about 20 N. All loads above that, including the 400 N
   retention and the 300 N joint limit, go through metal contact.
-- The ear root is 3 mm (u) × 38 mm (z), 4 mm deep. At 400 N it sees 7.0 MPa bending and 1.3 MPa bearing,
+- The ear root is 3 mm (u) × 16 mm (z), 4 mm deep. At 400 N it sees 16.7 MPa bending and 3.1 MPa bearing,
   against 276 MPa yield for 6061-T6.
-- The 2× M4 carrier screws: the 400 N pull acts 35.5 mm above the spoke, and the screws are
-  13.9 mm apart. That gives 1.0 kN tension on one screw, 116 MPa in an 8.8 screw (A_s 8.78 mm²).
-  The thread engagement in the 9.5 mm floor is about 6 mm.
+- The 2× M4×10 carrier screws: the 400 N pull acts 35.5 mm above the spoke, and the screws are
+  22.3 mm apart. That gives 0.64 kN tension on one screw, 73 MPa in an 8.8 screw (A_s 8.78 mm²).
+  The screws pass the 3 mm spoke and engage 7 mm of the 8.5 mm floor (tapped through), so they
+  do not bottom out (rev A2: M4×12 in 6 mm deep holes did).
 - The pad strain at the stop is (1.0 + 0.1)/4 = 27.5 %. That is acceptable for PU in
   occasional compression, but it is a fatigue item (section 5).
 
@@ -195,47 +273,55 @@ simulation as anything but "calculated". The tolerated hardness band is 20 to 30
 
 A hysteretic elastomer gives an equivalent damping ratio of about η/2 at resonance. η is about
 0.1 to 0.2 for general-purpose PU, and up to about 0.5 for high-damping visco-elastic grades.
-Those are typical values from the literature; no specific supplier value has been verified.
-The float therefore gives **ζ ≈ 0.05 to 0.25**. `docking.damping_ratio` is set to **0.15
-[A]** (range 0.05 to 0.25), the middle of that band; it replaces the 0.7 that the simulation
-used before. **The simulation (S03 and the platform scenarios) will be checked at ζ = 0.15**,
-and the end points of the range show how sensitive the result is. If 0.15 is not enough, the
-options are a high-damping grade, the flight controller damping the module modes actively, or
-a small viscous element (a silicone-oil squeeze film between the core and the carrier). None
-of them is designed yet.
+Those are typical literature values; no supplier value has been verified, and nothing is
+measured. The float therefore gives **ζ ≈ 0.05 to 0.25** [A]. `docking.damping_ratio` is set
+to **0.15 [A]**, the middle of that band; it replaces the 0.7 the simulation used before.
+
+Simulation evidence (simulated, not measured): ADR-0006 replaced the latched joint model by an
+explicit spring-damper and ran all 12 scenarios with the CAD mass. The latched joint passes at
+k_r 50 to 300 N·m/rad for ζ 0.05 to 0.15 (and up to 0.7); a stiff joint (k_r 2000 N·m/rad) needs
+ζ ≥ 0.15. The capture phase (cone contact before latching) is not run at ζ = 0.15: the
+simulator clamps its damping to ζ ≥ 0.3. If 0.15 proves too low on the rig, the options are a
+high-damping grade, active damping by the flight controller, or a squeeze film between core and
+carrier; none is designed yet.
 
 ## 5. Calculations [C]
 
-`python engineering/cad/dock_calcs.py` prints all values. Results for rev A2:
+`python engineering/cad/dock_calcs.py` prints all values. Results for rev A3 (all calculated):
 
 | Check | Result | Limit | Status |
 |---|---|---|---|
 | Lateral capture | 12.0 mm (+1.0 mm float) | ≥ 12 mm | met, no margin without the float |
-| Dowel error at 5° yaw | 2.9 mm | 4.0 mm dowel capture | met |
-| Cam-in force on the bolt (30° nose, μ 0.2) | 8.8 N | 20 N push [A] | met |
+| Corner withdrawal, 25 mm at 30° | 0.50 mm margin, 0.50 of 1.0 mm float used | > 0 | met |
+| Dowel error at 5° roll | 7.6 mm | 8.0 mm groove capture | met, small margin |
+| Cam-in force on the bolt at its stop (35° nose, μ 0.2) | 8.8 N | 20 N push [A] | met |
+| Largest docking push (cam-in + ejector, or seat) | 11.5 N | 20 N push [A] | met |
 | Bolt shear at 400 N (10 × 3) | 13.3 MPa | 92 MPa (yield/3) | met |
 | Notch bearing at 400 N (15.4 mm² segment) | 26.1 MPa | 95 MPa (1.4305 yield/2) | met |
-| Release possible up to (servo 18.8 N [A]) | 44 N axial | must be < 400 N | met, by design |
-| Hertz line contact, nose on PA12-CF cone at mid-capture | 37.9 MPa | 50 MPa (PA12-CF yield [A]) | met, margin 1.3 |
-| Seated pin bearing in the Al bore at 300 N | 1.6 MPa | 92 MPa | met |
-| Pin bending fatigue, ±150 N, 1e6 cycles, Kt 1.3 [A] | 73 MPa amplitude | 180 MPa [A] | SF 2.5 |
-| Ear fatigue at the same amplitude | 2.6 MPa | 96.5 MPa (6061-T6, 5e8 [Doc]) | met |
+| Release possible up to (crank r 2.05, servo 73 N [A]) | 308 N axial | must be < 400 N | met; see section 3.3 |
+| Ejector spring: solid length / shear stress | 3.6 < 5.0 mm / 852 MPa | seated length / 1080 MPa [A] | met |
+| Latch spring: solid length | 4.5 mm | 5.4 mm retracted | met |
+| Hertz line contact, nose on PA12-CF cone at mid-capture | 36.8 MPa | 50 MPa (PA12-CF yield [A]) | met, margin 1.36 |
+| Seated pin bearing on the 0.86 mm land at 300 N | 34.7 MPa | 92 MPa | met |
+| Pin bending fatigue, ±150 N, 1e6 cycles, Kt 1.3 [A] | 48.8 MPa amplitude | 180 MPa [A] | SF 3.7 |
+| Ear fatigue at the same amplitude | 6.3 MPa | 96.5 MPa (6061-T6, 5e8 [Doc]) | met |
 
 Contact-stress method:
 
-- The nose and the cone share the 30° half-angle. An off-centre pin therefore touches along a
-  generator line of 7 mm.
-- In the normal section the radii are r/cos 30°. The effective radius at 6 mm offset is 5.8 mm.
-- The capture normal force is push/sin 30° = 40 N (frictionless bound).
-- Result: p_max = √(F E* / (π L R)) = 38 MPa.
+- The nose and the cone share the 35° half angle, so an off-centre pin touches along a
+  generator line of 6.1 mm.
+- In the normal section the radii are r/cos 35°. The capture normal force is push/sin 35° =
+  35 N (frictionless bound). Result: p_max = √(F E* / (π L R)) = 37 MPa.
 
-Assessment: PA12-CF will wear here and may creep. If cone wear shows in tests, the fallback
-is an Al or hard-anodised cone; the nose is a separate part (HX-PR-09) for that reason.
+Assessment: PA12-CF will wear here and may creep. If cone wear shows in tests, the fallback is
+an Al or hard-anodised cone; the cone is a separate part (HX-PR-09) for that reason. The land
+contact is an edge (0.86 mm): break the pin's body-to-nose edge with R0.5 (not modelled).
 
 Fatigue method and limits:
 
 - The spectrum is an assumption (±F_limit/2, fully reversed, 1e6 cycles). The flight and
   platform simulations have to supply a real load spectrum.
+- The lever runs to the middle of the land engagement (24.6 mm; rev A2: 36.9 mm).
 - The 1.4305 fatigue value is assumed (0.35·Rm).
 - The pads are not fatigue-rated here. Test pads at 27.5 % strain for 1e5 cycles before flight.
 
@@ -257,13 +343,19 @@ arms form partial shields.
 
 1. Pad stiffness and damping have to be measured on a rig. ζ = 0.15 is an estimate from
    literature loss factors (section 4).
-2. Only one load axis (strain-gauge bridge on the carrier, pull-out); ADR-0002 asks for 3-axis. The signal level is unverified.
-3. `docking.dock_mass` is now 0.105 kg per face [derived from the CAD]: the mean of a probe
-   face (0.085 kg: pin, pin block, housing, dowel) and a receptacle face (0.125 kg: floating
-   latch core, cone, carrier and cap, pads, bolt, spring, housing, servo, sensors). The dock
-   spokes count as frame. It was 0.025 kg; the difference costs 0.48 kg per module, see
-   module_design.md section 6. Lighter docks are the main lever on the mass.
-4. PA12-CF cone wear and creep (Hertz margin 1.3).
-5. The lateral capture equals the requirement exactly (12 mm). The float adds 1 mm in
-   practice, but the requirement has no margin.
-6. The release servo torque (0.15 N·m) is assumed for the 9 g class; confirm it on the chosen part.
+2. Only one load axis (strain-gauge bridge on the carrier, pull-out); ADR-0002 asks for 3-axis.
+   The signal level is unverified.
+3. `docking.dock_mass` is now 0.118 kg per face [derived from the CAD rev A3]: the mean of a
+   probe face (0.075 kg) and a receptacle face (0.160 kg). The dock spokes count as frame. Rev A3
+   added 0.079 kg per module against rev A2 (module_design.md section 6). The core and both
+   carrier halves are solid blocks; lightening them is the main lever on the mass.
+4. PA12-CF cone wear and creep (Hertz margin 1.36).
+5. The lateral capture equals the requirement exactly (12 mm); the float adds 1 mm in practice.
+6. The release servo torque (0.15 N·m) is assumed; confirm it on the chosen part. With the
+   crank the servo can release up to 308 N of axial load (section 3.3).
+7. The bolt slot (3.2 wide, 27.7 deep from the top) exceeds the 4 × D rule for end mills; it
+   needs a long-neck Ø3 end mill or wire EDM (manufacturing.md).
+8. The latch cam's stop lug counterpart on the servo bracket and the cam follower path of the
+   pull wire are not modelled.
+9. The corner withdrawal is checked geometrically, without friction or the flight dynamics of
+   the leaving module; S09 (ADR-0007) covers the dynamics in simulation.

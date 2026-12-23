@@ -67,7 +67,7 @@ are in the `cad:` section. Value labels: **[D]** decision, **[A]** assumed, **[C
 Wheel load (REQ-MECH-002): F = m_vehicle · g / 4 · 2.0 = 2.5 · 9.81 / 4 · 2.0 = **12.3 N** [C].
 The vehicle mass of 2.5 kg is [A]. The tyre patch is 20 × 10 mm [A]. Criteria: stress
 ≤ yield/1.5 and deflection ≤ 2 mm. Calculation: `engineering/cad/deck_calcs.py`, checked by
-`tests/test_deck_calcs.py`.
+`tests/test_cad_deck_calcs.py`.
 
 | Member | Model | Stress [MPa] | Allow [MPa] | Deflection [mm] |
 |---|---|---:|---:|---:|
@@ -110,31 +110,34 @@ propulsion analysis' maximum static thrust of 12.13 N per rotor (`propulsion.jso
 
 | | 6S2P (this branch) | 6S3P (PR #1 decision) |
 |---|---:|---:|
-| Module total from the CAD, rev A2 | **3.351 kg** | **3.847 kg** |
+| Module total from the CAD, rev A3 | **3.430 kg** | **3.926 kg** |
 | Budget for T/W 2 | 3.70 kg | 3.70 kg |
-| Margin | +0.35 kg | **−0.147 kg (over)** |
-| T/W, CAD mass | 2.21 | **1.93** |
-| Analysis mass budget (`results.json`, dock mass reconciled) | 3.51 kg, T/W 2.12 | 4.00 kg, T/W 1.85 |
+| Margin | +0.27 kg | **−0.226 kg (over)** |
+| T/W, CAD mass | 2.16 | **1.89** |
+| Analysis mass budget (`results.json`, dock mass reconciled) | 3.59 kg, T/W 2.07 | 4.08 kg, T/W 1.82 |
 
-**With the 6S3P pack from PR #1 the module is over budget.** The CAD module is 3.847 kg against
-3.70 kg, so T/W is 1.93 and REQ-PROP-002 fails. The cause is the docking hardware. The analysis
-budgeted 0.025 kg per face; the CAD has 0.085 kg per probe face and 0.125 kg per receptacle
-face, which is 0.63 kg for six faces plus 0.07 kg of dock spokes. The rest of the CAD module
+All values calculated. **With the 6S3P pack from PR #1 the module is over budget.** The CAD
+module is 3.926 kg against 3.70 kg, so T/W is 1.89 and REQ-PROP-002 fails. The cause is the
+docking hardware. The analysis budgeted 0.025 kg per face; the CAD rev A3 has 0.075 kg per probe
+face and 0.160 kg per receptacle face, which is 0.71 kg for six faces plus 0.07 kg of dock
+spokes. Rev A3 added 0.079 kg against rev A2: the corner-withdrawal redesign, the ejector, the
+latch cam and the two-piece carrier (`docking_concepts.md` section 3). The rest of the CAD module
 is lighter than the analysis budget, which is why the CAD total is lower than the analysis total.
 
-`docking.dock_mass` is now 0.105 kg per face (mean of the two face types). The mass closure in
+`docking.dock_mass` is now 0.118 kg per face (mean of the two face types). The mass closure in
 `engineering/hexaswarm_eng` then selects 6S2P by its own rule (longest endurance with T/W ≥ 2),
-so `battery.parallel` is 2 in this branch: 7.6 min hover to the reserve instead of 11.7 min
+so `battery.parallel` is 2 in this branch: 7.3 min hover to the reserve (calculated)
 (REQ-ELEC-002 asks for ≥ 5 min). The core is laid out for the three-layer 6S3P pack (tray on
 the hub plate, ESCs on edge in the corners, FC and rangefinder in the +y crescent), and the
 interference check is clean with it, so going back to 6S3P is a parameter change.
 
 To keep 6S3P, one of these has to move:
 
-- **mass, −0.15 kg or more on the CAD module**, most of it from the docks: a PA12-CF carrier
-  instead of Al (about −0.07 kg for three), a hollow or titanium probe pin (about −0.04 kg for three),
+- **mass, −0.23 kg or more on the CAD module**, most of it from the docks: lightening pockets in
+  the two-piece carrier and the latch core (they are solid blocks in rev A3, 0.12 kg for one
+  receptacle), a hollow or titanium probe pin (about −0.03 kg for three),
   lighter housings; or thinner pod-shell decks;
-- **REQ-PROP-002**: accept T/W 1.93 for the free module;
+- **REQ-PROP-002**: accept T/W 1.89 for the free module;
 - **rotor thrust**: a measured static thrust of at least 12.6 N per rotor (the analysis value
   is 12.13 N, [C] from APC data with an assumed 0.90 correction).
 
@@ -145,9 +148,15 @@ Until then both margins carry that uncertainty.
 
 - `pytest engineering/cad`:
   - geometry: flat-to-flat 500 mm, tip clearance, duct coverage, open area, envelopes,
-    dock alternation and mirror, prop handedness, one solid per made part;
+    dock alternation and mirror, prop handedness, one solid per made part; the docked pin,
+    bolt, stop pin and ejector on the solids (`test_cad_geometry.py`);
+  - corner withdrawal: profile sweep and solid sweep along the 30° path, and the same sweep
+    failing on the rejected rev A2 profiles (`test_cad_dock_calcs.py`);
+  - float hard stops on the solids, including the ear-slot axial stop (`test_cad_float.py`);
+  - manufacturing claims: stock, setup counts, tool diameter and reach against
+    `manufacturing.md` (`test_cad_manufacturing.py`);
   - outputs: JSON schemas, STEP re-import, file sizes, GLB triangle count and units;
-  - float and docking calculations; deck calculation;
+  - docking calculations (`test_cad_dock_calcs.py`); deck calculation (`test_cad_deck_calcs.py`);
   - pairwise interference (marked slow).
 - `python engineering/cad/interference.py`: pairwise interference. It uses booleans plus a
   point-classification fallback, because OpenCascade's boolean common returned an empty result

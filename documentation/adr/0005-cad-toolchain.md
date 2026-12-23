@@ -87,10 +87,14 @@ What did not work, or needed workarounds:
   and not released.
 - **Drawing DXF files are large** (about 3 MB each, text as geometry). The 2D profiles for CAM
   are the CadQuery DXF files in `out/dxf/` (a few kB each), not the drawing DXF files.
-- **Generated bulk stays out of git.** STEP, STL, DXF and the drawing SVG/DXF are rebuilt by
-  `python engineering/cad/build_all.py` and published by the CI job `cad` as the artifact
-  `hx500-cad`. Git keeps the sources, the views, the drawing PDFs, the viewer GLB and the
-  small JSON reports, so reviews stay readable.
+- **Generated outputs stay out of git.** Everything under `engineering/cad/out/` (STEP, STL,
+  DXF, GLB, PNG/SVG views, drawings, reports) is rebuilt by `python engineering/cad/build_all.py`
+  and published by the CI job `cad` as the artifact `hx500-cad` (drawings only from a local
+  `--drawings` run). Git keeps the sources, the tests, `engineering/manufacturing/bom.csv` and
+  the JSON the simulation reads (`engineering/generated/`). After the build, CI runs
+  `git diff --exit-code` on those, so a committed JSON or BOM cannot go stale. (Amended
+  2026-12-23 after the review of PR #2: about 7.7 MB of views and GLB per rebuild had been
+  committed.)
 - **Layout is not automatic.** View positions and dimension offsets are set by hand in the
   spec per part. Dense parts (hub plate) need more hand tuning than was done here; the hub
   plate drawing documents its hole pattern in a note.
