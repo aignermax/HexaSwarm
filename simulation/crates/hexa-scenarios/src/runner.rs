@@ -10,6 +10,7 @@ use hexa_drone::{DroneConfig, Stage};
 use hexa_node::ModuleSoftware;
 use hexa_proto::Role;
 use hexa_sim::SimWorld;
+use hexa_sim::faults::Fault;
 use hexa_sim::recording::{Recorder, RecordingHeader};
 use hexa_sim::vehicle::DriverInput;
 use hexa_swarm::SwarmConfig;
@@ -188,6 +189,10 @@ impl Session {
         match e {
             Event::Fault(f) => self.world.inject(f),
             Event::Drive(mode) => self.driver = mode,
+            Event::IsolateCoordinator => match self.recognised {
+                Some(module) => self.world.inject(Fault::RadioLoss { module }),
+                None => self.metrics.notes.push(format!("t={:.3} IsolateCoordinator: no coordinator recognised", self.world.time)),
+            },
             Event::Payload { slot, mass } => {
                 let p = self.setup.frame.slot_world(slot);
                 let top = p.z + self.setup.module.geometry.body_height / 2.0;
@@ -250,6 +255,7 @@ impl Session {
             }
             if tel.emergency && self.metrics.emergency_time.is_none() {
                 self.metrics.emergency_time = Some(t);
+                self.metrics.notes.push(format!("t={t:.3} EMERGENCY seen by {id}, cause {:?}", tel.emergency_cause));
             }
         }
         let max = by_term.values().copied().max().unwrap_or(0);

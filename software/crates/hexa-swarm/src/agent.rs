@@ -4,19 +4,23 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use hexa_core::eligibility::Ineligible;
 use hexa_core::formation::{ModuleStatus, Phase, PlannerConfig, Task};
-use hexa_core::graph::FaceReport;
+use hexa_core::graph::{FaceReport, StructureGraph};
 use hexa_core::load::{VehicleParams, VehicleState};
 use hexa_core::params::ModuleParams;
 use hexa_core::road::{RoadFrame, RoadLayout};
 use hexa_core::{Axial, ModuleId, Term};
 use hexa_hal::Micros;
-use hexa_proto::{Envelope, Heartbeat, Message, PROTOCOL_VERSION, Role, VEHICLE_ID};
+use hexa_proto::{EmergencyReason, Envelope, Heartbeat, Message, PROTOCOL_VERSION, Role, VEHICLE_ID};
 use nalgebra::Vector3;
 
 use crate::coordinator::{CoordinatorInput, CoordinatorState};
 
 /// Age (µs) up to which the vehicle's broadcast state counts as current.
 const VEHICLE_FRESH: Micros = 1_000_000;
+/// Time constant (s) with which a stale load feed-forward fades out.
+const LOAD_FADE: f64 = 1.5;
+/// How long (µs) a module keeps predicting a vehicle it no longer hears.
+const DEAD_RECKON: Micros = 3_000_000;
 use crate::election::{Election, ElectionConfig};
 use crate::view::{self, DepartureCheck, Peer};
 
@@ -56,6 +60,8 @@ pub struct SwarmOutputs {
     /// Feed-forward vertical thrust for carried load (N).
     pub load_ff: f64,
     pub emergency: bool,
+    /// Why the emergency was declared, and by whom.
+    pub emergency_cause: Option<(ModuleId, EmergencyReason)>,
     pub releasing: BTreeSet<ModuleId>,
     pub departure_ok: Result<(), Ineligible>,
     pub role: Role,
@@ -80,6 +86,9 @@ pub struct SwarmAgent {
     vehicle: Option<(VehicleState, Micros)>,
     load_ff: (f64, Micros),
     emergency: bool,
+    emergency_cause: Option<(ModuleId, EmergencyReason)>,
+    /// Last load feed-forward applied from a live source, and when.
+    applied_ff: (f64, Micros),
     coordinator: CoordinatorState,
 }
 
@@ -98,6 +107,8 @@ impl SwarmAgent {
             vehicle: None,
             load_ff: (0.0, 0),
             emergency: false,
+            emergency_cause: None,
+            applied_ff: (0.0, 0),
             coordinator: CoordinatorState::default(),
         }
     }
@@ -109,6 +120,23 @@ impl SwarmAgent {
     fn envelope(&mut self, now: Micros, body: Message) -> Envelope {
         self.seq = self.seq.wrapping_add(1);
         Envelope { version: PROTOCOL_VERSION, src: self.id, seq: self.seq, sent_us: now, body }
+    }
+
+    /// Extra thrust for the wheel load this module carries. Computed locally from the vehicle's
+    /// own broadcast when it is heard; otherwise the coordinator's last share, then the last
+    /// value fading out (τ = LOAD_FADE) so a radio loss does not drop the load all at once.
+    fn load_feed_forward(&mut self, now: Micros, vehicle: Option<&(VehicleParams, VehicleState)>, graph: &StructureGraph) -> f64 {
+        let value = if let Some((vp, vs)) = vehicle {
+            let shares = crate::coordinator::load_shares(vp, vs, graph, &self.cfg.frame, &self.cfg.module, &self.cfg.planner);
+            shares.get(&self.id).copied().unwrap_or(0.0)
+        } else if now.saturating_sub(self.load_ff.1) < 500_000 {
+            self.load_ff.0
+        } else {
+            let age = now.saturating_sub(self.applied_ff.1) as f64 * 1e-6;
+            return self.applied_ff.0 * (-age / LOAD_FADE).exp();
+        };
+        self.applied_ff = (value, now);
+        value
     }
 
     fn heard(&self, now: Micros) -> Vec<ModuleId> {
@@ -145,9 +173,10 @@ impl SwarmAgent {
                         self.load_ff = (mine, now);
                     }
                 }
-                Message::Emergency { term, .. } => {
+                Message::Emergency { term, reason } => {
                     if *term >= self.election.term {
                         self.emergency = true;
+                        self.emergency_cause.get_or_insert((env.src, *reason));
                     }
                 }
                 Message::Coordinator { vehicle, .. } => {
@@ -200,8 +229,9 @@ impl SwarmAgent {
                         let mine = loads.iter().find(|(id, _)| *id == self.id).map(|(_, f)| f64::from(*f)).unwrap_or(0.0);
                         self.load_ff = (mine, now);
                     }
-                    Message::Emergency { .. } => {
+                    Message::Emergency { reason, .. } => {
                         self.emergency = true;
+                        self.emergency_cause.get_or_insert((self.id, *reason));
                         self.task = Task::Emergency;
                     }
                     _ => {}
@@ -246,13 +276,22 @@ impl SwarmAgent {
                 },
             )
         };
-        let load_ff = if now.saturating_sub(self.load_ff.1) < 500_000 { self.load_ff.0 } else { 0.0 };
+        // Only a current vehicle state gives a load estimate; otherwise the share fades out.
+        // A vehicle no longer heard keeps driving: predict it for a while, then let the share fade.
+        let estimate = match self.vehicle {
+            Some((vs, t)) if now.saturating_sub(t) <= DEAD_RECKON => {
+                self.cfg.vehicle.map(|p| (p, vs.predict(now.saturating_sub(t) as f64 * 1e-6)))
+            }
+            _ => None,
+        };
+        let load_ff = self.load_feed_forward(now, estimate.as_ref(), &graph);
         let outputs = SwarmOutputs {
             task: self.task,
             frame: self.cfg.frame,
             vehicle,
             load_ff,
             emergency: self.emergency,
+            emergency_cause: self.emergency_cause,
             releasing: view::releasing_neighbors(self.id, &self.peers),
             departure_ok,
             role: self.election.role,

@@ -44,6 +44,8 @@ pub enum Event {
         slot: Axial,
         mass: f64,
     },
+    /// Silence the radio of whichever module is the recognised coordinator at that moment.
+    IsolateCoordinator,
 }
 
 /// Evaluates the metrics: passed, and a one-line account of the measured value.

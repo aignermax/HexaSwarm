@@ -32,6 +32,15 @@ pub struct VehicleState {
     pub yaw_rate: f64,
 }
 
+impl VehicleState {
+    /// State `dt` seconds later at constant speed and yaw rate (dead reckoning).
+    pub fn predict(&self, dt: f64) -> Self {
+        let mid_yaw = self.yaw + self.yaw_rate * dt / 2.0;
+        let d = self.speed * dt;
+        Self { position: self.position + Vector3::new(mid_yaw.cos(), mid_yaw.sin(), 0.0) * d, yaw: self.yaw + self.yaw_rate * dt, ..*self }
+    }
+}
+
 /// Wheel order: front-left, front-right, rear-left, rear-right.
 pub const WHEELS: [&str; 4] = ["FL", "FR", "RL", "RR"];
 
@@ -106,6 +115,15 @@ mod tests {
 
     fn at(x: f64) -> VehicleState {
         VehicleState { position: Vector3::new(x, 0.2, 0.0), yaw: 0.0, speed: 0.0, accel: 0.0, yaw_rate: 0.0 }
+    }
+
+    #[test]
+    fn prediction_follows_speed_and_turn() {
+        let straight = VehicleState { speed: 0.3, ..at(1.0) }.predict(2.0);
+        assert!((straight.position.x - 1.6).abs() < 1e-12 && (straight.position.y - 0.2).abs() < 1e-12);
+        let turning = VehicleState { speed: 1.0, yaw_rate: 0.5, ..at(0.0) }.predict(1.0);
+        assert!((turning.yaw - 0.5).abs() < 1e-12);
+        assert!(turning.position.y > 0.2, "turns left for a positive yaw rate");
     }
 
     #[test]

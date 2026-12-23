@@ -143,3 +143,17 @@ pub fn links_within_limits(force: f64) -> Criterion {
         )
     })
 }
+
+pub fn tilt_within_limit() -> Criterion {
+    crit("platform tilt ≤ 5° (demonstrator limit)", "REQ-SYS-003", |m| {
+        (m.max_platform_tilt.to_degrees() <= 5.0, format!("{:.2}°", m.max_platform_tilt.to_degrees()))
+    })
+}
+
+/// REQ-SYS-003 in full: tilt ≤ 5° and deck height error ≤ 0.10 m.
+pub fn level_within_limits() -> Criterion {
+    crit("platform level: tilt ≤ 5°, height error ≤ 0.10 m", "REQ-SYS-003", |m| {
+        let tilt = m.max_platform_tilt.to_degrees();
+        (tilt <= 5.0 && m.max_height_error <= 0.10, format!("{tilt:.2}°, {:.3} m", m.max_height_error))
+    })
+}
