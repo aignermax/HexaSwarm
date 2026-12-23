@@ -118,7 +118,9 @@ impl Insertion {
         }
         self.bias += (sum / n - self.bias) * alpha;
         let my_yaw = nav.attitude.euler_angles().2;
-        self.yaw_ref += (my_yaw + yaw_sum / n - self.yaw_ref) * alpha;
+        let target = my_yaw + yaw_sum / n;
+        // Wrapped: near ±π the measured heading jumps by 2π.
+        self.yaw_ref += wrap(target - self.yaw_ref) * alpha;
         Some((lat, yaw, dist_sum / n))
     }
 
@@ -162,6 +164,10 @@ impl Insertion {
             }
         }
     }
+}
+
+fn wrap(a: f64) -> f64 {
+    (a + std::f64::consts::PI).rem_euclid(2.0 * std::f64::consts::PI) - std::f64::consts::PI
 }
 
 #[cfg(test)]

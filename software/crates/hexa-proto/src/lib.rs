@@ -19,7 +19,8 @@ pub const VEHICLE_ID: ModuleId = ModuleId(u16::MAX);
 pub struct Envelope {
     pub version: u8,
     pub src: ModuleId,
-    /// Per-sender sequence number, for loss statistics and duplicate rejection.
+    /// Per-sender sequence number, for loss statistics. Receivers do not reject duplicates:
+    /// the UDP and radio transports in use do not duplicate frames.
     pub seq: u32,
     /// Sender clock at transmission (µs).
     pub sent_us: u64,

@@ -31,7 +31,8 @@ export const ALLOWED_HEXA_DEPS = {
   "hexa-wasm": "*",
 };
 
-// External crates that must not appear in a crate's dependencies.
+// External crates that must not appear in a crate's dependencies. An entry also covers its
+// variants: "rapier3d" forbids rapier3d-f64 as well.
 export const FORBIDDEN_EXTERNAL = {
   "hexa-core": ["rapier3d", "tokio", "mavlink", "nalgebra-glm"],
   "hexa-proto": ["rapier3d", "tokio"],
@@ -43,9 +44,9 @@ export const FORBIDDEN_EXTERNAL = {
 
 // Source-level patterns forbidden per crate (catches path deps or re-exports slipping through).
 const FORBIDDEN_SOURCE = {
-  "hexa-core": [/\bstd::(net|fs|thread|time::(Instant|SystemTime))\b/, /\buse\s+rapier3d\b/],
-  "hexa-drone": [/\bhexa_sim\b/, /\brapier3d\b/, /\bstd::time::(Instant|SystemTime)\b/],
-  "hexa-swarm": [/\bhexa_sim\b/, /\brapier3d\b/, /\bstd::time::(Instant|SystemTime)\b/],
+  "hexa-core": [/\bstd::(net|fs|thread|time::(Instant|SystemTime))\b/, /\buse\s+rapier3d(_f64)?\b/],
+  "hexa-drone": [/\bhexa_sim\b/, /\brapier3d(_f64)?\b/, /\bstd::time::(Instant|SystemTime)\b/],
+  "hexa-swarm": [/\bhexa_sim\b/, /\brapier3d(_f64)?\b/, /\bstd::time::(Instant|SystemTime)\b/],
   "hexa-sim": [/\bhexa_drone\b/, /\bhexa_swarm\b/],
 };
 
@@ -100,7 +101,7 @@ export function checkCargo(file, text = fs.readFileSync(file, "utf8")) {
     if (dep.startsWith("hexa-") && allowed !== "*" && !allowed.includes(dep)) {
       out.push(`${rel(file)}: ${name} must not depend on ${dep} (allowed: ${allowed.join(", ") || "none"})`);
     }
-    if ((FORBIDDEN_EXTERNAL[name] || []).includes(dep)) {
+    if ((FORBIDDEN_EXTERNAL[name] || []).some((f) => dep === f || dep.startsWith(`${f}-`))) {
       out.push(`${rel(file)}: ${name} must not depend on external crate ${dep}`);
     }
   }

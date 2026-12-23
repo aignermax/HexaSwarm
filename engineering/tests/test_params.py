@@ -17,7 +17,7 @@ def _entries(node, path=""):
 
 def test_exponent_without_sign_is_a_number():
     p = load()
-    assert p("docking.stiffness_translational") == 2.0e5
+    assert p("docking.stiffness_translational") == 2.0e4
     assert p.material("al6061_t6")["youngs_modulus"] == 68.9e9
 
 

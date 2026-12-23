@@ -164,8 +164,8 @@ impl StructureGraph {
     }
 }
 
-#[cfg(test)]
-pub(crate) mod fixtures {
+#[cfg(any(test, feature = "fixtures"))]
+pub mod fixtures {
     use super::*;
 
     /// A fully docked platform on the given slots: every lattice-adjacent pair load-bearing.

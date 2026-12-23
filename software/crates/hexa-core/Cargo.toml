@@ -8,3 +8,7 @@ license.workspace = true
 [dependencies]
 nalgebra.workspace = true
 serde.workspace = true
+
+[features]
+# Test-only fixtures (parameter set close to HX-500, docked platforms) for other crates' tests.
+fixtures = []

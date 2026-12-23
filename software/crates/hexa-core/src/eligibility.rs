@@ -29,6 +29,9 @@ pub enum Ineligible {
     WheelSupportTooWeak,
     /// The remaining modules could not carry the payload with the required margin.
     InsufficientThrustMargin,
+    /// The vehicle has been seen but its state is no longer current: where the wheels are is
+    /// unknown, so nothing may leave.
+    VehicleStateStale,
 }
 
 #[derive(Clone, Debug)]

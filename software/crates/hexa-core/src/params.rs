@@ -154,8 +154,8 @@ impl ModuleParams {
     }
 }
 
-#[cfg(test)]
-pub(crate) mod fixtures {
+#[cfg(any(test, feature = "fixtures"))]
+pub mod fixtures {
     use super::*;
 
     /// Test-only parameter set, numerically close to HX-500. Production code loads

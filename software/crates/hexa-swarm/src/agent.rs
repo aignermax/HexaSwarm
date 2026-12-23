@@ -14,6 +14,9 @@ use hexa_proto::{Envelope, Heartbeat, Message, PROTOCOL_VERSION, Role, VEHICLE_I
 use nalgebra::Vector3;
 
 use crate::coordinator::{CoordinatorInput, CoordinatorState};
+
+/// Age (µs) up to which the vehicle's broadcast state counts as current.
+const VEHICLE_FRESH: Micros = 1_000_000;
 use crate::election::{Election, ElectionConfig};
 use crate::view::{self, DepartureCheck, Peer};
 
@@ -168,8 +171,11 @@ impl SwarmAgent {
         out_msgs.extend(msgs);
 
         let graph = view::build_graph(self.id, &own.task, &own.faces, &self.peers, now, self.cfg.member_timeout);
-        let vehicle = self.vehicle.filter(|(_, t)| now.saturating_sub(*t) < 1_000_000).map(|(v, _)| v);
-        let vp = self.cfg.vehicle.zip(vehicle);
+        let vehicle = self.vehicle.filter(|(_, t)| now.saturating_sub(*t) < VEHICLE_FRESH).map(|(v, _)| v);
+        // Checks that depend on where the wheels are fail closed: a vehicle once seen stays
+        // where it was last seen, and while its state is stale nothing may leave.
+        let vehicle_stale = self.vehicle.is_some() && vehicle.is_none();
+        let vp = self.cfg.vehicle.zip(self.vehicle.map(|(v, _)| v));
 
         if beat {
             let own_status = ModuleStatus { task: own.task, phase: own.phase, energy: own.energy, healthy: own.healthy };
@@ -183,6 +189,7 @@ impl SwarmAgent {
                 layout: &self.cfg.layout,
                 frame: &self.cfg.frame,
                 vehicle: vp,
+                vehicle_stale,
                 module: &self.cfg.module,
                 planner: self.cfg.planner,
             });
@@ -222,17 +229,23 @@ impl SwarmAgent {
             }));
         }
 
-        let departure_ok = view::may_depart(
-            self.id,
-            &DepartureCheck {
-                graph: &graph,
-                peers: &self.peers,
-                vehicle: vp,
-                frame: &self.cfg.frame,
-                module: &self.cfg.module,
-                planner: &self.cfg.planner,
-            },
-        );
+        let departure_ok = if vehicle_stale {
+            Err(Ineligible::VehicleStateStale)
+        } else {
+            view::may_depart(
+                self.id,
+                &DepartureCheck {
+                    now,
+                    member_timeout: self.cfg.member_timeout,
+                    graph: &graph,
+                    peers: &self.peers,
+                    vehicle: vp,
+                    frame: &self.cfg.frame,
+                    module: &self.cfg.module,
+                    planner: &self.cfg.planner,
+                },
+            )
+        };
         let load_ff = if now.saturating_sub(self.load_ff.1) < 500_000 { self.load_ff.0 } else { 0.0 };
         let outputs = SwarmOutputs {
             task: self.task,

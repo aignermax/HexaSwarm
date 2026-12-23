@@ -68,10 +68,11 @@ pub fn s03_assembly_from_ground(p: &Parameters, seed: u64) -> Setup {
     let mut s = base(
         "S03",
         "Autonomous assembly from the ground",
-        "Six modules start on their pads with no tasks; the elected coordinator assigns slots and they build the initial road section one by one.",
+        "Six modules start on their pads with no tasks; the elected coordinator assigns slots and they build the initial road section one by one. The road runs at 30° to the world axes, so modules must fly the road's heading.",
         p,
         seed,
     );
+    s.frame.yaw = 30f64.to_radians();
     for k in 0..6 {
         s.modules.push(ModuleSpawn { id: k as u16, home: pad(k), energy: 1.0, task: Task::Standby, in_slot: false });
     }

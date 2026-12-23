@@ -11,3 +11,6 @@ hexa-proto.workspace = true
 hexa-hal.workspace = true
 nalgebra.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+hexa-core = { workspace = true, features = ["fixtures"] }

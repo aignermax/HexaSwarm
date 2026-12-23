@@ -86,7 +86,7 @@ impl Session {
         for m in &setup.modules {
             let id = ModuleId(m.id);
             match (m.in_slot, m.task.target_slot()) {
-                (true, Some(slot)) => world.add_module(id, setup.module.clone(), setup.frame.slot_world(slot), 0.0, m.energy),
+                (true, Some(slot)) => world.add_module(id, setup.module.clone(), setup.frame.slot_world(slot), setup.frame.yaw, m.energy),
                 _ => world.add_landed_module(id, setup.module.clone(), m.home.x, m.home.y, m.energy),
             }
             let cfg = SwarmConfig {
@@ -101,7 +101,7 @@ impl Session {
                 election: Default::default(),
                 initial_task: m.task,
             };
-            let mut sw = ModuleSoftware::new(id, cfg, DroneConfig::with_home(m.home), 0);
+            let mut sw = ModuleSoftware::new(id, cfg, DroneConfig::with_home(m.home, setup.frame.pitch), 0);
             if m.in_slot {
                 sw.start_docked();
             }

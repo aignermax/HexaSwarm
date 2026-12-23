@@ -34,7 +34,10 @@ pub struct CoordinatorInput<'a> {
     pub graph: &'a StructureGraph,
     pub layout: &'a RoadLayout,
     pub frame: &'a RoadFrame,
+    /// Vehicle as last known. When `vehicle_stale`, the state is older than the freshness
+    /// limit: it is still used for load and emergency checks, but no module may be sent away.
     pub vehicle: Option<(VehicleParams, VehicleState)>,
+    pub vehicle_stale: bool,
     pub module: &'a ModuleParams,
     pub planner: PlannerConfig,
 }
@@ -74,13 +77,17 @@ impl CoordinatorState {
         self.notes = p.notes.clone();
         self.plan_seq = self.plan_seq.wrapping_add(1);
 
-        let mut out =
-            vec![Message::Coordinator { term: c.term, plan_seq: self.plan_seq, frame: *c.frame, vehicle: c.vehicle.map(|v| v.1) }];
+        let relayed = if c.vehicle_stale { None } else { c.vehicle.map(|v| v.1) };
+        let mut out = vec![Message::Coordinator { term: c.term, plan_seq: self.plan_seq, frame: *c.frame, vehicle: relayed }];
         for (id, task) in &p.tasks {
             if unreachable.contains(id) {
                 continue;
             }
             let reported = if *id == c.own.0 { c.own.1.task } else { c.peers.get(id).map(|p| p.heartbeat.task).unwrap_or(Task::Standby) };
+            if c.vehicle_stale && task.is_departing() && !reported.is_departing() {
+                self.notes.push(format!("{id}: departure held back, vehicle state stale"));
+                continue;
+            }
             if *task != reported {
                 let resend = self.assigned.get(id).is_none_or(|(t, at)| t != task || c.now.saturating_sub(*at) > 300_000);
                 if resend {
@@ -142,4 +149,88 @@ fn emergency_check(c: &CoordinatorInput) -> Option<EmergencyReason> {
         return Some(EmergencyReason::ThrustMarginLost);
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use hexa_core::docking::DockState;
+    use hexa_core::graph::FaceReport;
+    use hexa_core::graph::fixtures::docked_platform;
+    use hexa_core::params::fixtures;
+    use hexa_core::{Axial, Face};
+    use hexa_proto::{Heartbeat, Role};
+    use nalgebra::Vector3;
+
+    use super::*;
+
+    const PITCH: f64 = 0.504;
+
+    /// A 3 m platform with the car parked 1.8 m along it: the planner wants to recycle the
+    /// rearmost module to the front.
+    fn recycle_situation(vehicle_stale: bool) -> Vec<Message> {
+        let layout = RoadLayout::straight(12.0, PITCH);
+        let frame = RoadFrame { origin: Vector3::new(0.0, 0.0, 3.0), yaw: 0.0, pitch: PITCH };
+        let cells: Vec<Axial> = layout.sections_between(0.0, 3.0).flat_map(|s| s.cells.clone()).collect();
+        let graph = docked_platform(&cells);
+        let module = fixtures::module();
+        let peers: BTreeMap<ModuleId, Peer> = cells
+            .iter()
+            .enumerate()
+            .skip(1)
+            .map(|(i, c)| {
+                let id = ModuleId(i as u16);
+                let faces = Face::ALL.map(|f| graph.face(id, f).unwrap_or(FaceReport { partner: None, state: DockState::Free }));
+                let heartbeat = Heartbeat {
+                    term: Term(1),
+                    role: Role::Follower,
+                    coordinator: Some(ModuleId(0)),
+                    task: Task::Hold { slot: *c },
+                    phase: Phase::InProgress,
+                    position: Vector3::zeros(),
+                    velocity: Vector3::zeros(),
+                    yaw: 0.0,
+                    energy: 0.9,
+                    healthy: true,
+                    rotor_faults: 0,
+                    faces,
+                    heard: Vec::new(),
+                };
+                (id, Peer { last_heard: 1_000_000, heartbeat })
+            })
+            .collect();
+        let car = VehicleParams { mass: 2.5, wheelbase: 0.26, track: 0.2, cg_height: 0.06, cg_from_rear: 0.13 };
+        let at =
+            VehicleState { position: Vector3::new(1.8, PITCH * 3f64.sqrt() / 4.0, 3.0), yaw: 0.0, speed: 0.5, accel: 0.0, yaw_rate: 0.0 };
+        let own = ModuleStatus { task: Task::Hold { slot: cells[0] }, phase: Phase::InProgress, energy: 0.9, healthy: true };
+        CoordinatorState::default().step(&CoordinatorInput {
+            term: Term(1),
+            now: 1_000_000,
+            member_timeout: 600_000,
+            own: (ModuleId(0), own),
+            peers: &peers,
+            graph: &graph,
+            layout: &layout,
+            frame: &frame,
+            vehicle: Some((car, at)),
+            vehicle_stale,
+            module: &module,
+            planner: PlannerConfig::default(),
+        })
+    }
+
+    fn departures(msgs: &[Message]) -> usize {
+        msgs.iter().filter(|m| matches!(m, Message::Assign { task, .. } if task.is_departing())).count()
+    }
+
+    #[test]
+    fn current_vehicle_state_allows_recycling() {
+        assert_eq!(departures(&recycle_situation(false)), 1);
+    }
+
+    #[test]
+    fn stale_vehicle_state_sends_no_module_away() {
+        let msgs = recycle_situation(true);
+        assert_eq!(departures(&msgs), 0);
+        assert!(msgs.iter().any(|m| matches!(m, Message::Coordinator { vehicle: None, .. })), "a stale state is not relayed");
+    }
 }

@@ -16,6 +16,16 @@ test("core depending on rapier is rejected", () => {
   assert.match(v.join(), /external crate rapier3d/);
 });
 
+test("the f64 variant of rapier is rejected too", () => {
+  const v = checkCargo("software/crates/hexa-drone/Cargo.toml", cargo("hexa-drone", 'rapier3d-f64 = "0.36"'));
+  assert.match(v.join(), /external crate rapier3d-f64/);
+});
+
+test("rapier3d_f64 used in drone source is rejected", () => {
+  const v = checkRust("software/crates/hexa-drone/src/lib.rs", "use rapier3d_f64::prelude::*;\n");
+  assert.ok(v.length > 0, "expected a violation");
+});
+
 test("allowed dependency passes", () => {
   assert.deepEqual(checkCargo("x/Cargo.toml", cargo("hexa-drone", 'hexa-hal = { path = "x" }\nserde = "1"')), []);
 });

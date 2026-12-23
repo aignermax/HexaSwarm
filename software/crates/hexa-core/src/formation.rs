@@ -141,6 +141,16 @@ pub fn plan(input: &PlannerInput) -> Plan {
         let t = match (st.task, st.phase) {
             (Task::Join { slot } | Task::Recycle { to: slot, .. }, Phase::Complete) => Task::Hold { slot },
             (Task::Exchange { .. }, Phase::Complete) => Task::Standby,
+            // A module still caught in the structure keeps the slot it physically occupies;
+            // only a free one goes back to standby.
+            (Task::Recycle { from, .. }, Phase::Failed) if input.graph.is_engaged(m) => {
+                notes.push(format!("{m}: departure failed while latched, holding {from:?}"));
+                Task::Hold { slot: from }
+            }
+            (Task::Join { slot }, Phase::Failed) if input.graph.is_engaged(m) => {
+                notes.push(format!("{m}: join failed while latched, holding {slot:?}"));
+                Task::Hold { slot }
+            }
             (Task::Join { .. } | Task::Recycle { .. }, Phase::Failed) => {
                 notes.push(format!("{m}: move failed, returning to standby"));
                 Task::Standby

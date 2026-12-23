@@ -129,3 +129,25 @@ fn emergency_propagates_to_everyone() {
     let plan = run(&g, &layout, &modules, None);
     assert!(plan.tasks.values().all(|t| *t == Task::Emergency));
 }
+
+#[test]
+fn failed_departure_while_latched_keeps_the_slot() {
+    let layout = RoadLayout::straight(6.0, PITCH);
+    let cells = [Axial::new(0, 0), Axial::new(1, 0), Axial::new(0, 1)];
+    let (g, mut modules) = holding(&cells);
+    let from = cells[1];
+    modules.insert(ModuleId(1), ModuleStatus { phase: Phase::Failed, ..status(Task::Recycle { from, to: Axial::new(4, 0) }) });
+    modules.insert(ModuleId(9), status(Task::Standby));
+    let plan = run(&g, &layout, &modules, None);
+    assert_eq!(plan.tasks[&ModuleId(1)], Task::Hold { slot: from });
+    assert_ne!(plan.tasks[&ModuleId(9)], Task::Join { slot: from }, "an occupied slot must not be handed out");
+}
+
+#[test]
+fn failed_join_of_a_free_module_returns_to_standby() {
+    let layout = RoadLayout::straight(6.0, PITCH);
+    let (g, mut modules) = holding(&[Axial::new(0, 0)]);
+    modules.insert(ModuleId(9), ModuleStatus { phase: Phase::Failed, ..status(Task::Join { slot: Axial::new(1, 0) }) });
+    let plan = run(&g, &layout, &modules, None);
+    assert!(!matches!(plan.tasks[&ModuleId(9)], Task::Hold { .. }));
+}

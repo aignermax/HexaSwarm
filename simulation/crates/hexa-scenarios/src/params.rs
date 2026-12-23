@@ -77,7 +77,7 @@ pub fn from_sources(yaml: &str, mass_json: Option<&str>, prop_json: Option<&str>
         .and_then(|v| v.get("value"))
         .and_then(|v| v.as_sequence())
         .map(|seq| seq.iter().filter_map(|x| x.as_f64().or_else(|| x.as_i64().map(|i| i as f64))).collect())
-        .unwrap_or_else(|| vec![1.0, 1.0, -1.0, -1.0, 1.0, -1.0]);
+        .expect("geometry.rotor_spin_pattern missing from hx500.yaml");
     let geometry = ModuleGeometry {
         flat_to_flat: s.yaml("geometry.flat_to_flat"),
         dock_gap: s.yaml("geometry.dock_gap"),
@@ -133,11 +133,11 @@ pub fn from_sources(yaml: &str, mass_json: Option<&str>, prop_json: Option<&str>
         motor_efficiency: s.yaml("propulsion.motor_efficiency"),
         esc_efficiency: s.yaml("propulsion.esc_efficiency"),
         deck_loss_factor: s.generated("prop", "power_model.deck_loss_factor", 1.10, "screening estimate before the grating analysis"),
-        avionics_power: 12.0,
+        avionics_power: s.yaml("avionics.avionics_power"),
     };
     let dock = DockParams {
         capture_radius: s.yaml("docking.capture_radius"),
-        capture_angle: 5f64.to_radians(),
+        capture_angle: s.yaml("docking.capture_angle").to_radians(),
         stiffness_translational: s.yaml("docking.stiffness_translational"),
         stiffness_rotational: s.yaml("docking.stiffness_rotational"),
         damping_ratio: s.yaml("docking.damping_ratio"),

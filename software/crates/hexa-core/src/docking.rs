@@ -133,6 +133,8 @@ pub enum DockFault {
     LostSeat,
     Overload,
     UnlockFailed,
+    /// The link still carried load when the unload time ran out; it was not opened.
+    StillLoaded,
 }
 
 /// Result of one step.
@@ -176,7 +178,10 @@ impl DockMachine {
         let next = self.next_state(intent, s);
         let from = self.state;
         if next != from {
-            if next == DockState::Free || next == DockState::LoadBearing {
+            // A fresh start (docked, or free with the partner out of sight) resets the retry
+            // budget; a reset out of Fault in front of the partner does not, or the retry
+            // limit would never be reached.
+            if next == DockState::LoadBearing || (next == DockState::Free && (from == DockState::Depart || !s.partner_visible)) {
                 self.retries = 0;
             }
             self.state = next;
@@ -271,8 +276,12 @@ impl DockMachine {
             Unload => {
                 if intent == DockIntent::Engage {
                     Verify
-                } else if s.force <= l.unload_force || t > l.unload_timeout {
+                } else if s.force <= l.unload_force {
                     Unlock
+                } else if t > l.unload_timeout {
+                    // Never open a lock under load: go back to carrying and say why.
+                    self.last_fault = Some(DockFault::StillLoaded);
+                    Verify
                 } else {
                     Unload
                 }
@@ -299,6 +308,8 @@ impl DockMachine {
                 DockIntent::Reset if s.seated => Lock,
                 DockIntent::Reset => Free,
                 DockIntent::Release if s.seated => Unlock,
+                // Nothing is attached: releasing a faulted, unseated face leaves it free.
+                DockIntent::Release => Free,
                 _ => Fault,
             },
         }

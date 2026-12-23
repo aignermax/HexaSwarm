@@ -137,6 +137,16 @@ fn release_waits_for_unloading_before_unlocking() {
 }
 
 #[test]
+fn a_link_that_stays_loaded_is_never_opened() {
+    let mut m = docked();
+    m.step(DockIntent::Release, &seated_latched(80.0), DT);
+    run(&mut m, DockIntent::Release, seated_latched(80.0), 2.5);
+    assert_ne!(m.state(), DockState::Unlock);
+    assert_ne!(m.state(), DockState::Depart);
+    assert_eq!(m.last_fault(), Some(DockFault::StillLoaded));
+}
+
+#[test]
 fn unload_can_be_aborted_back_to_verification() {
     let mut m = docked();
     m.step(DockIntent::Release, &seated_latched(80.0), DT);

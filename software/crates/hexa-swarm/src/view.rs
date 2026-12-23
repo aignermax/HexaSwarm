@@ -28,6 +28,8 @@ pub fn occupied_slot(task: &Task, faces: &[FaceReport; 6]) -> Option<Axial> {
         Task::Hold { slot } => Some(slot),
         Task::Recycle { from, .. } | Task::Exchange { from } if engaged => Some(from),
         Task::Join { slot } | Task::Recycle { to: slot, .. } if bearing => Some(slot),
+        // Partly caught while joining: the slot is physically taken.
+        Task::Join { slot } if engaged => Some(slot),
         _ => None,
     }
 }
@@ -77,6 +79,8 @@ pub fn releasing_neighbors(me: ModuleId, peers: &BTreeMap<ModuleId, Peer>) -> BT
 }
 
 pub struct DepartureCheck<'a> {
+    pub now: Micros,
+    pub member_timeout: Micros,
     pub graph: &'a StructureGraph,
     pub peers: &'a BTreeMap<ModuleId, Peer>,
     pub vehicle: Option<(VehicleParams, VehicleState)>,
@@ -91,7 +95,14 @@ pub fn may_depart(me: ModuleId, c: &DepartureCheck) -> Result<(), Ineligible> {
         Some((vp, vs)) => (vp.wheel_cells(vs, c.frame, c.planner.wheel_horizon, 0.05), vp.mass * c.module.gravity),
         None => (BTreeSet::new(), 0.0),
     };
-    let departing: BTreeSet<ModuleId> = c.peers.iter().filter(|(_, p)| p.heartbeat.task.is_departing()).map(|(id, _)| *id).collect();
+    // Silent modules are still in the structure (neighbours report the locks), but nobody
+    // knows whether they still lift: they count as contributing nothing, like departing ones.
+    let departing: BTreeSet<ModuleId> = c
+        .peers
+        .iter()
+        .filter(|(_, p)| p.heartbeat.task.is_departing() || c.now.saturating_sub(p.last_heard) > c.member_timeout)
+        .map(|(id, _)| *id)
+        .collect();
     check_departure(
         me,
         &DepartureContext {

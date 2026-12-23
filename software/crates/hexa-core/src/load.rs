@@ -82,7 +82,8 @@ impl VehicleParams {
             let t = horizon * f64::from(k) / f64::from(steps);
             let yaw = s.yaw + s.yaw_rate * t;
             let mid_yaw = s.yaw + s.yaw_rate * t / 2.0;
-            let dist = (s.speed * t).max(0.0);
+            // Signed: a reversing vehicle looks ahead behind it.
+            let dist = s.speed * t;
             let pos = s.position + Vector3::new(mid_yaw.cos(), mid_yaw.sin(), 0.0) * dist;
             let st = VehicleState { position: pos, yaw, ..*s };
             for p in self.wheel_positions(&st) {

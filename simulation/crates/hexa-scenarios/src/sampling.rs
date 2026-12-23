@@ -1,6 +1,6 @@
 //! Metric sampling at 100 Hz from simulation truth (never from what the software believes).
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use hexa_core::ModuleId;
 use nalgebra::Vector3;
@@ -26,6 +26,10 @@ pub fn sample(s: &mut Session) {
     m.max_latched_links = m.max_latched_links.max(latched);
     m.latched_links_end = latched;
 
+    // Modules held in the structure by at least one closed, intact lock (truth, not belief).
+    let in_structure: BTreeSet<ModuleId> =
+        w.links.iter().filter(|l| l.latched && !l.broken).flat_map(|l| [l.probe, l.receptacle]).collect();
+
     // Modules.
     let body_of: HashMap<_, ModuleId> = w.modules.iter().map(|sm| (sm.body, sm.id)).collect();
     let mut docked = 0;
@@ -39,10 +43,7 @@ pub fn sample(s: &mut Session) {
         if b.position.z < 0.12 && (b.velocity.z < -2.5 || up.z < 0.5) {
             crashed.push(sm.id);
         }
-        let docked_here = s.software.get(&sm.id).is_some_and(|sw| {
-            let t = sw.telemetry();
-            t.stage == hexa_drone::Stage::Docked && t.faces.iter().any(|f| f.state.is_load_bearing())
-        });
+        let docked_here = in_structure.contains(&sm.id);
         let held = s.software.get(&sm.id).and_then(|sw| {
             let t = sw.telemetry();
             (t.stage == hexa_drone::Stage::Docked).then(|| t.task.target_slot()).flatten()
@@ -81,14 +82,7 @@ pub fn sample(s: &mut Session) {
                 continue;
             }
             let cell = s.setup.frame.cell_at(&wc.point);
-            if !s.setup.layout.contains(cell) {
-                continue;
-            }
-            let on_module = wc.in_contact
-                && wc
-                    .ground
-                    .and_then(|g| body_of.get(&g))
-                    .is_some_and(|id| s.software.get(id).is_some_and(|sw| sw.telemetry().faces.iter().any(|f| f.state.is_load_bearing())));
+            let on_module = wc.ground.and_then(|g| body_of.get(&g)).is_some_and(|id| in_structure.contains(id));
             let on_abutment = wc.in_contact && wc.ground.is_none() && wc.point.z > 0.05;
             if !on_module && !on_abutment {
                 unsupported = true;
@@ -106,7 +100,8 @@ pub fn sample(s: &mut Session) {
         }
     }
     let st = &w.network.stats;
-    m.network_loss_rate = st.lost as f64 / (st.sent.max(1)) as f64;
+    // Both counted per receiver: a broadcast reaches several modules.
+    m.network_loss_rate = st.lost as f64 / (st.delivered + st.lost).max(1) as f64;
 
     for id in crashed {
         s.crashed().insert(id);

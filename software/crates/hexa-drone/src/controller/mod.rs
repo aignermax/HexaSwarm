@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use hexa_core::docking::{DockLimits, DockState};
+use hexa_core::docking::DockLimits;
 use hexa_core::formation::{Phase, Task};
 use hexa_core::graph::FaceReport;
 use hexa_core::params::ModuleParams;
@@ -14,9 +14,11 @@ use nalgebra::{Vector2, Vector3};
 use serde::{Deserialize, Serialize};
 
 use crate::faces::Faces;
-use crate::insertion::{Insertion, InsertionConfig, Outcome, Pocket};
+use crate::insertion::{Insertion, InsertionConfig};
 use crate::path::{self, Carrot};
 use crate::platform;
+
+mod stages;
 
 /// What the swarm layer wants from this module (mapped from `hexa-swarm` by the composition root).
 #[derive(Clone, Debug)]
@@ -51,7 +53,8 @@ pub struct DroneConfig {
 }
 
 impl DroneConfig {
-    pub fn with_home(home: Vector3<f64>) -> Self {
+    /// Defaults for a module whose pad is at `home`, on a lattice of `pitch` (m).
+    pub fn with_home(home: Vector3<f64>, pitch: f64) -> Self {
         Self {
             home,
             lane_offset: 0.9,
@@ -62,7 +65,8 @@ impl DroneConfig {
             land_rate: 0.4,
             release_timeout: 10.0,
             dock_timeout: 25.0,
-            lane_center_y: 0.504 * 3f64.sqrt() / 4.0,
+            // Halfway between the two rows of the road: row r = 1 sits at y = pitch·√3/2.
+            lane_center_y: pitch * 3f64.sqrt() / 4.0,
             cross_ahead: 0.8,
         }
     }
@@ -167,6 +171,10 @@ impl DroneController {
         self.started = true;
     }
 
+    fn touched_down(&self, nav: &NavState) -> bool {
+        nav.position.z < self.params.geometry.body_height / 2.0 + 0.06 && nav.velocity.norm() < 0.25
+    }
+
     fn set_stage(&mut self, s: Stage) {
         self.stage = s;
         self.stage_time = 0.0;
@@ -218,8 +226,13 @@ impl DroneController {
         match self.task {
             Task::Emergency => self.set_stage(Stage::Emergency),
             Task::Standby => {
-                if airborne && !self.faces.any_latched() {
-                    self.goal = None;
+                self.goal = None;
+                if self.faces.any_latched() {
+                    // Still caught in the structure: hold where we are until the planner gives
+                    // this slot back as a Hold (or releases us).
+                    self.goal = Some(d.frame.cell_at(&nav.position));
+                    self.set_stage(Stage::Docked);
+                } else if airborne {
                     let above_home = Vector3::new(self.cfg.home.x, self.cfg.home.y, self.altitude(d));
                     self.transit_to(nav, d, above_home);
                 }
@@ -318,6 +331,10 @@ impl DroneController {
                 release.insert(f);
             }
         }
+        if !matches!(self.stage, Stage::Docking | Stage::Docked) {
+            // Fly with the road's heading, so body faces and lattice faces coincide.
+            self.yaw_ref = d.frame.yaw;
+        }
         let yaw = self.yaw_ref;
         let hold = |p: Vector3<f64>, v: Vector3<f64>, ff: f64| FlightCommand::Position {
             position: p,
@@ -329,7 +346,12 @@ impl DroneController {
 
         let cmd = match self.stage {
             Stage::Landed => FlightCommand::Disarm,
-            Stage::Emergency => FlightCommand::Land { descent_rate: 0.5 },
+            Stage::Emergency => {
+                if self.touched_down(&nav) {
+                    self.set_stage(Stage::Landed);
+                }
+                FlightCommand::Land { descent_rate: 0.5 }
+            }
             Stage::Climb | Stage::Transit | Stage::Withdraw => {
                 let (p, v) = self.carrot.as_mut().map(|c| c.advance(dt)).unwrap_or((nav.position, Vector3::zeros()));
                 let done = self.carrot.as_ref().is_none_or(Carrot::finished) && (nav.position - p).norm() < 0.08;
@@ -362,95 +384,17 @@ impl DroneController {
                         // First module of a structure: nothing to dock to.
                         self.set_stage(Stage::Docked);
                     } else {
-                        self.insertion = Some(Insertion::new(InsertionConfig::default(), self.yaw_ref));
+                        self.insertion = Some(Insertion::new(InsertionConfig::default(), d.frame.yaw));
                         self.set_stage(Stage::Docking);
                     }
                 }
                 hold(p, v, 0.0)
             }
-            Stage::Docking => {
-                let slot = self.goal.expect("docking has a goal");
-                let targets = Self::target_faces(d, slot);
-                engage.extend(targets.iter().copied().filter(|f| visible.contains(f)));
-                let all_bearing = !targets.is_empty() && targets.iter().all(|f| self.faces.state(*f).is_load_bearing());
-                let pocket = Pocket {
-                    slot_world: d.frame.slot_world(slot),
-                    out: self.out_world(d, slot),
-                    targets: &targets,
-                    dock_gap: self.params.geometry.dock_gap,
-                    all_bearing,
-                };
-                let ins = self.insertion.get_or_insert_with(|| Insertion::new(InsertionConfig::default(), 0.0));
-                let (target, yaw_t, outcome) = ins.step(&nav, &views, &pocket, dt);
-                let (bias, yaw_ref) = (ins.bias, ins.yaw_ref);
-                self.yaw_ref = yaw_t;
-                match outcome {
-                    Outcome::Seated => {
-                        self.bias = bias;
-                        self.yaw_ref = yaw_ref;
-                        self.insertion = None;
-                        self.set_stage(Stage::Docked);
-                    }
-                    Outcome::Failed => self.phase = Phase::Failed,
-                    Outcome::Continue => {}
-                }
-                FlightCommand::Position {
-                    position: target,
-                    velocity: Vector3::zeros(),
-                    accel: Vector3::zeros(),
-                    yaw: yaw_t,
-                    thrust_ff: 0.0,
-                }
-            }
-            Stage::Docked => {
-                let slot = self.goal.expect("docked has a goal");
-                // The structure is anchored by every module holding its absolute slot; following
-                // the neighbours here would be circular and let the platform drift.
-                let relax = 1.0 - (dt / 3.0).min(1.0);
-                self.bias *= relax;
-                // Heading: the road's. The yaw torques of all modules turn the structure back.
-                self.yaw_ref = d.frame.yaw + wrap_angle(self.yaw_ref - d.frame.yaw) * relax;
-                engage.extend(visible.iter().copied().filter(|f| !release.contains(f)));
-                if matches!(self.task, Task::Join { .. } | Task::Recycle { .. }) {
-                    self.phase = Phase::Complete;
-                }
-                let yaw_error = nav.attitude.euler_angles().2 - d.frame.yaw;
-                let target = platform::rigid_slot_target(&d.frame, slot, &d.occupied, yaw_error) + self.bias;
-                FlightCommand::Position {
-                    position: target,
-                    velocity: Vector3::zeros(),
-                    accel: Vector3::zeros(),
-                    yaw: self.yaw_ref,
-                    thrust_ff: d.load_ff,
-                }
-            }
-            Stage::Releasing => {
-                let hold_here = hold(nav.position, Vector3::zeros(), 0.0);
-                if !d.departure_ok && self.stage_time < self.cfg.release_timeout {
-                    // Re-check failed: keep everything latched and wait.
-                    engage.extend(visible.iter().copied());
-                } else if !d.departure_ok {
-                    self.phase = Phase::Failed;
-                    engage.extend(visible.iter().copied());
-                } else {
-                    release.extend(Face::ALL);
-                    let all_free = Face::ALL.into_iter().all(|f| matches!(self.faces.state(f), DockState::Free | DockState::Depart));
-                    if all_free && !self.faces.any_latched() {
-                        let from = match self.task {
-                            Task::Recycle { from, .. } | Task::Exchange { from } => from,
-                            _ => d.frame.cell_at(&nav.position),
-                        };
-                        let mut occ = d.occupied.clone();
-                        occ.remove(&from);
-                        let out = path::staging(&d.frame, from, &occ, self.side_of(d, from), self.cfg.staging_distance);
-                        self.carrot = Some(Carrot::new(nav.position, vec![out], 0.15));
-                        self.set_stage(Stage::Withdraw);
-                    }
-                }
-                hold_here
-            }
+            Stage::Docking => self.docking(&nav, d, &views, &visible, &mut engage, dt),
+            Stage::Docked => self.docked(&nav, d, &visible, &release, &mut engage, dt),
+            Stage::Releasing => self.releasing(&nav, d, &visible, &mut engage, &mut release),
             Stage::Descend => {
-                if nav.position.z < self.params.geometry.body_height / 2.0 + 0.06 && nav.velocity.norm() < 0.25 {
+                if self.touched_down(&nav) {
                     self.set_stage(Stage::Landed);
                     if matches!(self.task, Task::Exchange { .. }) {
                         self.phase = Phase::Complete;
