@@ -20,4 +20,11 @@ rebuilding it ahead of a vehicle that drives across: a flying road that recycles
 | Interactive 3D app | `visualization/` |
 | Animations rendered from simulation recordings | `animations/` |
 
+Start here:
+
+- `documentation/explainer.md`: the idea, what was built and what was found, in plain words;
+- `documentation/feasibility.md`: the feasibility study, demonstrator and full scale;
+- `documentation/roadmap.md`: the staged hardware plan (nothing is built yet);
+- `visualization/`: the 3D replay viewer for the simulated scenarios.
+
 See `CLAUDE.md` for architecture rules and commands.
