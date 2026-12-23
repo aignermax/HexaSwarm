@@ -176,16 +176,17 @@ impl SimModule {
     pub fn apply_rotor_forces(&self, body: &mut RigidBody) {
         let q = quat_from_rapier(body.rotation());
         let origin = from_rapier(body.translation());
-        let up = q * Vector3::z();
         let g = &self.params.geometry;
-        let mut yaw_torque = 0.0;
+        let mut drag_torque = Vector3::zeros();
         for i in 0..6 {
             let t = self.rotor_thrust[i] * self.inflow_factor;
             let p = origin + q * g.rotor_position(i);
-            body.add_force_at_point(to_rapier(&(up * t)), to_rapier(&p), true);
-            yaw_torque += -g.rotor_spin(i) * self.params.rotor.yaw_torque_per_thrust * t;
+            // A canted rotor pushes, and its drag torque acts, along its own tilted axis.
+            let axis = q * g.rotor_axis(i);
+            body.add_force_at_point(to_rapier(&(axis * t)), to_rapier(&p), true);
+            drag_torque += axis * (-g.rotor_spin(i) * self.params.rotor.yaw_torque_per_thrust * t);
         }
-        body.add_torque(to_rapier(&(up * yaw_torque)), true);
+        body.add_torque(to_rapier(&drag_torque), true);
     }
 
     pub fn pose(&self, world: &rapier3d_f64::pipeline::PhysicsWorld) -> (Vector3<f64>, UnitQuaternion<f64>) {

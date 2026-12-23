@@ -26,7 +26,8 @@ geometry:
   rotor_count:      {value: 6, unit: "-", kind: decision, source: "ADR-0003 (hexarotor: single rotor failure tolerant)"}
   rotor_diameter:   {value: 0.1524, unit: m, kind: decision, note: "6 inch propeller"}
   rotor_radius_position: {value: 0.170, unit: m, kind: decision, note: "rotor axis distance from module centre, on vertex directions"}
-  rotor_spin_pattern: {value: [1, 1, -1, -1, 1, -1], unit: "-", kind: decision, source: "ADR-0003 addendum; hexa-flight allocation tests", note: "PPNNPN, +1 = CCW seen from above; keeps control margin after 4 of 6 single rotor failures"}
+  rotor_spin_pattern: {value: [1, 1, -1, 1, -1, -1], unit: "-", kind: decision, source: "ADR-0009 (was PPNNPN, ADR-0003 addendum)", note: "PPNPNN, +1 = CCW seen from above; with the alternating rotor cant it keeps full roll, pitch and yaw control after 4 of 6 single rotor failures (calculated)"}
+  rotor_cant:       {value: [10, -10, 10, -10, 10, -10], unit: deg, kind: decision, source: "ADR-0009; LP over spin x cant patterns (engineering/hexaswarm_eng/control/rotor_cant.py)", note: "tangential tilt, + towards the counter-clockwise tangent, alternating on all six rotors so that sideways force and yaw cancel at equal thrust. A level module pushes 2.6 N sideways in every direction at 3.5 kg and keeps cos 10 deg = 98.5 % of its vertical thrust (calculated)"}
   rotor_tip_clearance_min: {value: 0.008, unit: m, kind: assumed, note: "to duct wall / neighbouring disk"}
 
 deck:

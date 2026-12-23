@@ -40,15 +40,19 @@ The installed value multiplies by the grating thrust ratio at constant power
 
 | Case | mass | T/rotor | rpm | v_h | disk loading | battery power |
 |---|---|---|---|---|---|---|
-| free module, empty, 6S3P | 3.52 kg | 5.76 N | 17 060 | 11.4 m/s | 316 N/m² | **909 W** |
-| docked in a 7-module platform carrying 1/7 of the car, neighbour factor 0.97 | 3.88 kg | 6.34 N | 18 160 | 11.9 m/s | 348 N/m² | 1 096 W |
+| free module, empty, 6S3P | 3.52 kg | 5.85 N | 17 190 | 11.4 m/s | 321 N/m² | **929 W** |
+| docked in a 7-module platform carrying 1/7 of the car, neighbour factor 0.97 | 3.88 kg | 6.44 N | 18 290 | 12.0 m/s | 353 N/m² | 1 121 W |
 
 Power chain: `P_batt = 6 · P_shaft · (1 + K FM a²/4) · r_n^−1.5 / (η_motor η_esc) + P_avionics`
 with η_motor = 0.82, η_esc = 0.95, P_avionics = 15 W (all assumed).
 
-* Thrust-to-weight of the empty module: 72.8 N / (3.52 kg · g) = **2.11** (REQ-PROP-002 ≥ 2.0: met, small margin; with the low end of the C_T range it drops to 1.87).
-* Docked with 1/7 of the car (3.88 kg, neighbour factor 0.97): T/W **1.85**, below 2.0. REQ-PROP-002
-  is read as a free-module requirement; the loaded platform keeps 85 % thrust margin.
+* Rotor thrust includes the canted rotors (ADR-0009): all six rotors tilt by 10°, alternating, so
+  their sideways parts cancel. In hover the module gets cos 10° = 0.985 of the rotor thrust
+  vertically; at full thrust 0.974, because the drag torque along the tilted axes must be
+  trimmed (LP, `level_thrust_factor`).
+* Thrust-to-weight of the empty module: 70.9 N / (3.52 kg · g) = **2.05** (REQ-PROP-002 ≥ 2.0: met, small margin; with the low end of the C_T range it drops to 1.82).
+* Docked with 1/7 of the car (3.88 kg, neighbour factor 0.97): T/W **1.81**, below 2.0. REQ-PROP-002
+  is read as a free-module requirement; the loaded platform keeps 81 % thrust margin.
 * Yaw reaction torque per thrust at hover: Q/T = 0.0106 m.
 * Rotor 1P = 284 Hz, blade-pass frequency = 569 Hz at hover.
 * Motor time constant: 0.04 s (assumed, 0.02–0.08 s), passed to the simulation unchanged.

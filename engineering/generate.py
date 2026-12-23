@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from hexaswarm_eng.params import load  # noqa: E402
-from hexaswarm_eng.reports import electrical, fullscale, geometry, propulsion, safety, structure  # noqa: E402
+from hexaswarm_eng.reports import control, electrical, fullscale, geometry, propulsion, safety, structure  # noqa: E402
 
 OUT = HERE / "generated"
 
@@ -63,6 +63,8 @@ def main(argv: list[str] | None = None) -> int:
     results["structure"] = structure.build(p)
     print("geometry ...", flush=True)
     results["geometry"] = geometry.build(p)
+    print("control ...", flush=True)
+    results["control"] = control.build(p, results["propulsion"])
     print("safety ...", flush=True)
     results["safety"] = safety.build(p)
     if not args.quick:

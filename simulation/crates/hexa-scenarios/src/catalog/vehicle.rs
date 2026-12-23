@@ -111,11 +111,12 @@ pub fn s10_accelerate_and_brake(p: &Parameters, seed: u64) -> Setup {
         .expect(crit("reached 0.8 m/s", "REQ-SYS-001", |m| {
             (m.vehicle_max_speed >= 0.75, format!("max speed {:.2} m/s", m.vehicle_max_speed))
         }))
-        // Braking from 0.8 m/s overshoots the 1.8 m mark by about 0.12 m. The braked vehicle
-        // then still creeps with the floating deck under it (0.04 m/s on seeds 1-5, ADR-0008).
+        // Braking from 0.8 m/s overshoots the 1.8 m mark by up to 0.12 m. Before the rotors were
+        // canted the braked vehicle crept on with the drifting deck at 0.04 m/s (ADR-0008); now
+        // the deck holds (ADR-0009), so it must stand still.
         .expect(crit("stopped at 1.8 m before pulling away", "REQ-SYS-001", |m| {
             let (a, b) = (m.value("vehicle_station_t7"), m.value("vehicle_station_t8"));
-            ((1.8..=2.0).contains(&a) && (b - a).abs() <= 0.06, format!("station {a:.2} m at 7 s, {b:.2} m at 8 s"))
+            ((1.8..=2.0).contains(&a) && (b - a).abs() <= 0.02, format!("station {a:.2} m at 7 s, {b:.2} m at 8 s"))
         }))
 }
 
@@ -168,4 +169,25 @@ pub fn s08_dynamic_load_redistribution(p: &Parameters, seed: u64) -> Setup {
     )
     .at(5.0, Event::Payload { slot: hexa_core::Axial::new(3, 0), mass: super::structure::UNANNOUNCED_PAYLOAD });
     crossing_criteria(s, p, 2.3).expect(no_broken_links())
+}
+
+/// S12: a crossing in a steady crosswind with gusts. Before the rotors were canted the deck had
+/// almost no horizontal stiffness and ran away at 3 m/s (6.5 m, seed 1); see ADR-0009.
+pub fn s12_crossing_in_crosswind(p: &Parameters, seed: u64) -> Setup {
+    const WIND: f64 = 3.0;
+    const GUST: f64 = 1.0;
+    let s = crossing(
+        "S12",
+        "Crossing in a gusty crosswind",
+        "S06 in a 3 m/s crosswind across the road with 1 m/s gusts from the start; the deck must stay within 0.15 m of its lattice.",
+        p,
+        seed,
+        3.0,
+        0.3,
+    )
+    .at(0.0, Event::Fault(hexa_sim::faults::Fault::Wind { velocity: nalgebra::Vector3::new(0.0, WIND, 0.0), gust_sigma: GUST }));
+    crossing_criteria(s, p, 2.3).expect(no_broken_links()).expect(crit("deck drift ≤ 0.15 m", "REQ-SYS-003", |m| {
+        let d = m.value("max_deck_drift");
+        (d <= 0.15, format!("deck moved {d:.3} m off its lattice"))
+    }))
 }

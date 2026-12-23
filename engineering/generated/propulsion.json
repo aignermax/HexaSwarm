@@ -12,7 +12,7 @@
       13.474619620634137
     ],
     "thrust_max_open_N": 12.648297481580254,
-    "yaw_torque_per_thrust_m": 0.010589611456639912,
+    "yaw_torque_per_thrust_m": 0.010591034631528483,
     "time_constant_s": 0.04,
     "figure_of_merit": 0.6,
     "max_rpm": 25000.0,
@@ -44,8 +44,8 @@
   },
   "module": {
     "mass_kg": 3.5230863583361165,
-    "hover_power_W": 908.713329016224,
-    "endurance_to_reserve_s": 700.0170088056831,
-    "thrust_to_weight": 2.1060385169140767
+    "hover_power_W": 929.4733354554896,
+    "endurance_to_reserve_s": 683.449837648148,
+    "thrust_to_weight": 2.0512567973356512
   }
 }

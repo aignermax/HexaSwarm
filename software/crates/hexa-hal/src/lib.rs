@@ -114,10 +114,15 @@ pub struct FlightProfile {
     /// is a sideways acceleration of the whole structure (a = g·tan θ), so docked modules hold
     /// their height stiffer than a free one needs to.
     pub vertical_gain_scale: f64,
+    /// Hold the attitude level and push sideways with the canted rotors, instead of tilting
+    /// (ADR-0009). A docked module cannot tilt without tilting the whole deck, so docked
+    /// modules use this. On PX4 this needs a fully actuated allocation (rotor axes in
+    /// CA_ROTORn_AX/AY/AZ) and a lateral thrust setpoint; *assumed*, not yet tried on PX4.
+    pub lateral_thrust: bool,
 }
 
 impl FlightProfile {
-    pub const FREE: Self = Self { inertia_scale: Vector3::new(1.0, 1.0, 1.0), vertical_gain_scale: 1.0 };
+    pub const FREE: Self = Self { inertia_scale: Vector3::new(1.0, 1.0, 1.0), vertical_gain_scale: 1.0, lateral_thrust: false };
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
