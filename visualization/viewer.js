@@ -196,7 +196,7 @@
         const failed = (m[14] >> k) & 1;
         r.disc.material.color.setHex(failed ? 0xd4281c : 0xffffff);
         r.disc.material.opacity = failed ? 0.55 : 0.12 + Math.min(0.5, th / 22);
-        r.blade.rotation.z += failed ? 0 : (th * 2.5 + 2) * dt * (k % 2 ? -1 : 1);
+        r.blade.rotation.z += failed ? 0 : (th * 2.5 + 2) * dt * (rep.spins ? rep.spins[k] : (k % 2 ? -1 : 1));
       });
       o.g.visible = true;
     }
@@ -332,7 +332,7 @@
 
   fetchJson("replays/index.json").then((l) => {
     list = l;
-    $("scenario").innerHTML = l.map((x) => `<option value="${x.id}">${x.id} · ${x.title.replace(/[&<>"]/g, "")}</option>`).join("");
+    $("scenario").replaceChildren(...l.map((x) => new Option(`${x.id} · ${x.title}`, x.id)));
     open(location.hash.slice(1) || "S09");
     requestAnimationFrame(tick);
   }).catch((e) => { $("load").textContent = `Could not load the replay list: ${e.message}`; });

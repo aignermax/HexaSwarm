@@ -14,10 +14,14 @@
 //! thrust, roll and pitch, yaw, and lateral force last:
 //! 1. all six rows, with the requested lateral force scaled down as far as needed;
 //! 2. zero lateral force, with yaw scaled down;
-//! 3. thrust and roll/pitch exact, with the lateral force only *minimised* in the null space.
-//!    Five rotors cannot meet six rows, so after any single rotor failure a canted set ends up
-//!    here and pushes sideways by itself (about 3 N on the HX-500, ADR-0009). A free module
-//!    tilts against that push; in a structure, its neighbours hold it.
+//! 3. thrust and all torques exact, with the lateral force only *minimised* in the null space.
+//!    Five rotors cannot meet six rows, so after a tolerated single rotor failure (rotors 0, 1,
+//!    4, 5 of the HX-500) a canted set ends up here and pushes sideways by itself (2.6-3.0 N
+//!    at hover, ADR-0009). A free module tilts against that push; in a structure, its
+//!    neighbours hold it;
+//! 4. after a failure that is not tolerated (rotors 2, 3): thrust exact, roll and pitch scaled
+//!    down as far as needed with zero yaw torque, and when not even that fits, yaw let go (the
+//!    module spins) with roll and pitch kept as far as they fit.
 
 use hexa_core::params::ModuleParams;
 use nalgebra::{Matrix6, Vector3, Vector6};
@@ -63,6 +67,9 @@ pub struct Allocator {
     b: Matrix6<f64>,
     t_max: f64,
     failed: [bool; 6],
+    /// Largest Fz the module can make while holding zero roll and pitch torque (yaw and lateral
+    /// force minimised, not held).
+    fz_max: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -85,6 +92,8 @@ const ALL: [f64; 6] = [1.0; 6];
 const NONE: [f64; 6] = [0.0; 6];
 const NO_LATERAL: [f64; 6] = [0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
 const LATERAL: [f64; 6] = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0];
+const THRUST_RP: [f64; 6] = [0.0, 0.0, 1.0, 1.0, 1.0, 0.0];
+const LATERAL_YAW: [f64; 6] = [1.0, 1.0, 0.0, 0.0, 0.0, 1.0];
 
 /// `Bᵀ (BBᵀ)⁺` with the pseudo-inverse from a symmetric eigendecomposition. Accurate for the
 /// badly scaled yaw row and well defined when uncanted or failed rotors make `BBᵀ` singular.
@@ -107,11 +116,35 @@ impl Allocator {
             let torque = r.cross(&a) - a * (s * p.rotor.yaw_torque_per_thrust);
             b.set_column(i, &Vector6::new(a.x, a.y, a.z, torque.x, torque.y, torque.z));
         }
-        Self { b, t_max: p.rotor.thrust_max, failed: [false; 6] }
+        let mut a = Self { b, t_max: p.rotor.thrust_max, failed: [false; 6], fz_max: 0.0 };
+        a.fz_max = a.level_fz_max();
+        a
+    }
+
+    /// Bisection for the largest Fz that is feasible with zero roll and pitch torque, yaw and
+    /// lateral force only minimised. With canted rotors this is below `t_max` × rotors
+    /// (ADR-0009); clamping a request to it keeps roll and pitch control at full throttle.
+    fn level_fz_max(&self) -> f64 {
+        let usable = self.failed.iter().filter(|f| !**f).count() as f64;
+        let feasible = |fz: f64| self.redistribute(&THRUST_RP, &LATERAL_YAW, Vector6::new(0.0, 0.0, fz, 0.0, 0.0, 0.0)).1 < FEASIBLE;
+        let (mut lo, mut hi) = (0.0, self.t_max * usable);
+        if feasible(hi) {
+            return hi;
+        }
+        for _ in 0..30 {
+            let mid = 0.5 * (lo + hi);
+            if feasible(mid) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        lo
     }
 
     pub fn set_failed(&mut self, failed: [bool; 6]) {
         self.failed = failed;
+        self.fz_max = self.level_fz_max();
     }
 
     pub fn failed(&self) -> [bool; 6] {
@@ -173,9 +206,14 @@ impl Allocator {
                     lo = lo.max(a.min(b));
                     hi = hi.min(a.max(b));
                 }
+                // Exact only if the hard rows are met: on an infeasible request `tf` is a
+                // least-squares compromise, and accepting it would trade torque error into Fz.
                 if lo <= hi {
-                    t += v * step.dot(&v).clamp(lo, hi);
-                    break;
+                    let c = t + v * step.dot(&v).clamp(lo, hi);
+                    if (h * (self.b * c - w)).norm() < FEASIBLE {
+                        t = c;
+                        break;
+                    }
                 }
             } else if soft.iter().any(|x| *x > 0.0) {
                 // Move towards the soft target only as far as the bounds allow (line search).
@@ -233,9 +271,8 @@ impl Allocator {
 
     /// Priorities: collective thrust, then roll/pitch, then yaw, then lateral force.
     pub fn allocate(&self, wrench: Wrench) -> Allocation {
-        let usable = self.failed.iter().filter(|f| !**f).count() as f64;
         let w = wrench.rows();
-        let fz = w[2].clamp(0.0, self.t_max * usable);
+        let fz = w[2].clamp(0.0, self.fz_max);
         let with = |fx: f64, fy: f64, tx: f64, ty: f64, tz: f64| Vector6::new(fx, fy, fz, tx, ty, tz);
         let exact = (&ALL, &NONE);
         let loose = (&NO_LATERAL, &LATERAL);
@@ -246,9 +283,15 @@ impl Allocator {
                 (0.0, 1.0, yaw, t)
             } else if let Some((yaw, t)) = self.best_scale(loose, |k| with(0.0, 0.0, w[3], w[4], w[5] * k)) {
                 (0.0, 1.0, yaw, t)
+            } else if let Some((rp, t)) = self.best_scale(loose, |k| with(0.0, 0.0, w[3] * k, w[4] * k, 0.0)) {
+                (0.0, rp, 0.0, t)
             } else {
-                let rp = self.best_scale(loose, |k| with(0.0, 0.0, w[3] * k, w[4] * k, 0.0));
-                let (rp, t) = rp.unwrap_or_else(|| (0.0, self.redistribute(&NO_LATERAL, &LATERAL, with(0.0, 0.0, 0.0, 0.0, 0.0)).0));
+                // Not even zero yaw torque can be held with this thrust (rotor 2 or 3 out): let
+                // yaw go (the module spins) and keep thrust and as much roll and pitch as fits.
+                // `fz_max` guarantees that zero roll and pitch torque is feasible here.
+                let spin = (&THRUST_RP, &LATERAL_YAW);
+                let rp = self.best_scale(spin, |k| with(0.0, 0.0, w[3] * k, w[4] * k, 0.0));
+                let (rp, t) = rp.unwrap_or_else(|| (0.0, self.redistribute(&THRUST_RP, &LATERAL_YAW, with(0.0, 0.0, 0.0, 0.0, 0.0)).0));
                 (0.0, rp, 0.0, t)
             };
         let mut thrusts = [0.0; 6];
@@ -256,7 +299,8 @@ impl Allocator {
             thrusts[i] = if self.failed[i] { 0.0 } else { t[i] };
         }
         let delivered = (self.b * Vector6::from_column_slice(&thrusts))[2];
-        Allocation { thrusts, lateral_scale, rp_scale, yaw_scale, thrust_saturated: delivered < w[2] - 1e-6 }
+        // Saturated whenever the delivered thrust differs from the request, short or over.
+        Allocation { thrusts, lateral_scale, rp_scale, yaw_scale, thrust_saturated: (delivered - w[2]).abs() > 1e-6 }
     }
 
     /// Wrench produced by a set of rotor thrusts.

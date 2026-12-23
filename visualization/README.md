@@ -14,6 +14,6 @@ python -m http.server -d visualization 8765    # http://127.0.0.1:8765/#s09@60
 ```
 
 `#s09` opens a scenario, and `#s09@60` opens it at 60 s. Three.js comes from jsDelivr;
-everything else is in this folder. The page is also published as a shareable artifact.
+everything else is in this folder. A copy runs as a shareable Claude artifact: https://claude.ai/artifact/T8YGW6bEB429AcpGpSybx7 (private until shared).
 The committed replays were recorded with the rotor set of ADR-0009 on seed 1. Re-export them
 when the physics or the controllers change.

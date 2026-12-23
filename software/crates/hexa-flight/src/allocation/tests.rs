@@ -129,3 +129,37 @@ fn a_healthy_canted_module_gives_up_yaw_before_it_pushes_sideways() {
     assert!(r.yaw_scale < 1.0);
     assert!(a.wrench(&r.thrusts).force.xy().norm() < 1e-6, "no push bought with yaw");
 }
+
+#[test]
+fn an_untolerated_failure_never_overshoots_thrust_or_kicks_the_attitude() {
+    // Review finding: an infeasible request used to come back as a least-squares compromise
+    // with up to 28 % more thrust than asked and an uncommanded torque, not flagged.
+    let p = params_canted();
+    let hover = p.mass * p.gravity;
+    for failed in [2usize, 3, 0] {
+        let mut a = Allocator::new(&p);
+        let mut f = [false; 6];
+        f[failed] = true;
+        a.set_failed(f);
+        let grid = [-0.6, -0.3, -0.1, 0.0, 0.1, 0.3, 0.6];
+        let cases = [0.6, 1.0, 1.4, 1.9]
+            .into_iter()
+            .flat_map(|fz| grid.into_iter().flat_map(move |tx| grid.into_iter().map(move |ty| (fz, tx, ty, 0.05 * tx))));
+        for (fz, tx, ty, tz) in cases {
+            // Lateral requests too: the controller sends them, scaled away after a failure.
+            let w = Wrench::new(Vector3::new(4.0 * ty, -3.0 * tx, fz * hover), Vector3::new(tx, ty, tz));
+            let r = a.allocate(w);
+            let got = a.wrench(&r.thrusts);
+            assert!(got.force.z <= w.force.z + 1e-6, "rotor {failed}: Fz {} for {}", got.force.z, w.force.z);
+            // Roll and pitch torque never act against the request (yaw may be let go).
+            for k in 0..2 {
+                assert!(got.torque[k] * w.torque[k] >= -1e-6, "rotor {failed}: torque {:?} against {:?}", got.torque, w.torque);
+            }
+            assert_eq!(r.thrust_saturated, (got.force.z - w.force.z).abs() > 1e-6);
+            // Hover thrust is kept: the module may spin, but it does not drop.
+            if fz <= 1.0 {
+                assert!((got.force.z - w.force.z).abs() < 1e-6, "rotor {failed}: Fz {} for {}", got.force.z, w.force.z);
+            }
+        }
+    }
+}

@@ -33,6 +33,12 @@ def rotor_axes(n: int) -> list[list[float]]:
     return out
 
 
+def rotor_spins(n: int) -> list[int]:
+    """Spin of each rotor, +1 counter-clockwise seen from above (geometry.rotor_spin_pattern)."""
+    p = yaml.safe_load((ROOT / "engineering/parameters/hx500.yaml").read_text(encoding="utf-8"))
+    return [int(x) for x in (p["geometry"]["rotor_spin_pattern"]["value"] + [1] * n)[:n]]
+
+
 def index(table: list[str], s: str) -> int:
     if s not in table:
         table.append(s)
@@ -75,6 +81,7 @@ def export(out_dir: Path, sid: str, rate: float) -> dict:
         "bh": head["body_height"],
         "rotors": head["rotor_positions"],
         "axes": rotor_axes(len(head["rotor_positions"])),
+        "spins": rotor_spins(len(head["rotor_positions"])),
         "rd": head["rotor_diameter"],
         "vehicle": head["vehicle"],
         "statics": head["statics"],

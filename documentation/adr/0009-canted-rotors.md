@@ -51,7 +51,7 @@ results are in `results.json → control`. A pattern has to pass four checks:
 4. **It keeps thrust-to-weight ≥ 2.0** (REQ-PROP-002) with both pack options: 6S3P at 3.52 kg
    today, and 6S2P at 3.59 kg with the rev A3 dock that the CAD rework proposes.
 
-| rotor set | sideways force, level (3.52 kg) | max. vertical thrust, level | full control after failure of rotor … | stray push after such a failure |
+| rotor set | sideways force, level (3.52 kg) | max. vertical thrust, level | full control after failure of rotor … | stray push after such a failure (\|Fx\| + \|Fy\|) |
 |---|---|---|---|---|
 | upright, PPNNPN (main) | 0 N | 100 % | 0, 1, 2, 3 | 0 N |
 | first try: −+−+00 at 15°, PPNNPN | 1.43 N | **81 %** | 0, 3, 4, 5 | 2.1–2.9 N |
@@ -79,8 +79,14 @@ The loads the deck has to resist are small against 2.6 N per module. These estim
   It works through the tiers below in order:
   1. it meets all six rows, scaling down the requested sideways force as far as needed;
   2. it holds zero sideways force and scales down yaw;
-  3. only when that fails too (after any single rotor failure), it meets thrust and the torques
-     exactly and *minimises* the sideways force in the null space that is left.
+  3. only when that fails too, which happens after any single rotor failure, it meets thrust
+     and the torques exactly and *minimises* the sideways force in the null space that is left.
+     This works for the tolerated failures (rotors 0, 1, 4, 5);
+  4. after a failure that is not tolerated (rotors 2, 3), it keeps the thrust and scales down
+     roll and pitch with zero yaw torque. Above about 92 % of the hover thrust, not even zero
+     yaw torque fits, so it lets yaw go (the module spins) and keeps thrust, roll and pitch as
+     far as they fit. It never delivers more thrust than requested; an earlier version did,
+     by up to 28 %, which the second PR review found.
 
   With one rotor out, that null space is one-dimensional, and the allocator solves it exactly:
   it takes the interval of the line that keeps every rotor in bounds. The bound-pinning
@@ -115,7 +121,8 @@ The loads the deck has to resist are small against 2.6 N per module. These estim
   `engineering/generated` and the engineering documents are updated.
 - **Rotor-failure tolerance.** The set of tolerated single failures changes from {0, 1, 2, 3}
   to {0, 1, 4, 5}. After a tolerated failure the module must accept a stray sideways push of
-  about 3 N. S16 fails rotor 0, which is tolerated by both sets.
+  about 3 N (|Fx| + |Fy|; 2.6–3.0 N as a vector at 3.52 kg). S16 fails rotor 0, which is
+  tolerated by both sets.
 - **The spin pattern changes** (PPNNPN to PPNPNN). This replaces the choice in the ADR-0003
   addendum. On the hardware it means swapping the propeller handedness and motor direction of
   rotors 3 and 4.
