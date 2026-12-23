@@ -156,3 +156,5 @@ b[data-v] .tag{margin-left:5px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .linkbtn{font:inherit;font-size:14px;background:none;border:1px solid var(--line);border-radius:8px;padding:4px 10px;min-height:32px;cursor:pointer;color:var(--ink)}
+.demo-card{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--sim);border-radius:12px;padding:14px 18px;margin:0 0 26px;max-width:860px}
+.demo-card p{margin:0}

@@ -4,6 +4,8 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions: { contents: read }
+
 # Builds the project website (site/) and uploads it as the artifact "hexaswarm-site".
 # It does NOT publish anything: deploying to GitHub Pages needs the repository owner's decision
 # (the repository is private, and a Pages site may be public). See the commented job below.
@@ -22,10 +24,18 @@ jobs:
       - run: pip install -r engineering/cad/requirements.txt
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      # Pass/fail of every scenario on seed 1, plus recordings for the replays. A failing scenario
-      # does not stop the build: the gallery shows it as failed.
+      # A compile error fails the job here.
+      - run: cargo build --release -p hexa-scenarios
+      # Pass/fail of every scenario on seed 1, plus recordings for the replays. Exit code 1 means
+      # an acceptance criterion failed: the build goes on and the gallery shows it as failed.
+      # Any other non-zero code (a panic, a missing file) fails the job.
       - name: Run every scenario (seed 1)
-        run: cargo run --release -p hexa-scenarios -- all --seed 1 --out scenario-out || echo "::warning::some scenarios failed; the gallery shows them as failed"
+        run: |
+          set +e
+          cargo run --release -p hexa-scenarios -- all --seed 1 --out scenario-out
+          rc=$?
+          if [ "$rc" -eq 1 ]; then echo "::warning::some scenarios failed; the gallery shows them as failed"
+          elif [ "$rc" -ne 0 ]; then exit "$rc"; fi
       - name: Build the site
         run: python site/build.py --scenarios-from scenario-out
       - run: python -m pytest site -q

@@ -134,7 +134,11 @@
 <section id="car" class="band">
   <div class="wrap">
     <h2>Could it carry a real car?</h2>
-    <p class="intro">This is the honest answer, and it matters most. Move the slider from the <b data-v="engineering.demo.vehicle_kg" data-plain></b> model car to a <b data-v="engineering.full.car_kg" data-plain></b> car and compare two ways of flying it. Every value comes from the engineering model, computed in advance for the masses the slider stops at; nothing is interpolated or extrapolated in your browser.</p>
+    <div class="demo-card">
+      <h3>First, at model scale: it works in the simulation</h3>
+      <p><b data-v="engineering.demo.s09_modules"></b> HX-500 modules of <b data-v="engineering.module.mass_kg"></b> carry the <b data-v="engineering.demo.vehicle_kg"></b> model car across a recycling road (S09). Each module needs <b data-v="engineering.module.hover_power_W"></b> and hovers for <b data-v="engineering.module.hover_min"></b>; its downwash reaches <b data-v="engineering.module.downwash_ms" data-kmh></b>. <a href="viewer/index.html#s09" target="_blank" rel="noopener">Watch S09</a></p>
+    </div>
+    <p class="intro">For a real car, this is the honest answer, and it matters most. Move the slider between a <b data-v="carry.min_kg" data-plain></b> kg vehicle and a <b data-v="engineering.full.car_kg" data-plain></b> car and compare two ways of flying it. Every value comes from the engineering model, computed in advance for the masses the slider stops at; nothing is interpolated or extrapolated in your browser.</p>
 
     <div class="carry">
       <div class="carry-ctl">
@@ -151,6 +155,7 @@
       <div class="carry-out">
         <dl class="readout" id="carry-readout"></dl>
         <p class="small" id="carry-caveat"></p>
+        <p class="small muted">The module counts do not grow smoothly with the mass. At every mass the model picks the module size and platform width that need the least power, and when that choice switches to another module size the count jumps, for example to fewer, larger modules.</p>
         <figure class="chart">
           <svg id="carry-chart" viewBox="0 0 520 300" role="img" aria-label="Airborne mass against vehicle mass for the flying road, the ground start and a single multirotor"></svg>
           <figcaption class="small muted">Airborne mass for a <span data-v="carry.reference_hover_min" data-plain></span>-minute hover, against vehicle mass (both axes logarithmic) <i class="tag calculated">calculated</i>.</figcaption>

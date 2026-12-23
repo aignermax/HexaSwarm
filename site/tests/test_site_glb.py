@@ -58,3 +58,19 @@ def test_page_data_covers_every_node(visual):
     for pn, p in data["parts"].items():
         assert p["class"] in ("CNC aluminium", "CNC stainless steel", "3D print (FDM)", "cut from sheet", "purchased"), pn
         assert p["unit_eur"]["label"] == "assumed" and p["unit_eur"]["v"] is not None, pn
+
+
+def test_rotor_axis_arrows_follow_the_cants_in_hx500_yaml():
+    """axis_i = (-sin a sin c, cos a sin c, cos c), a = 30 + 60 i deg, c = geometry.rotor_cant[i]."""
+    import math
+
+    import yaml
+
+    cants = yaml.safe_load((build.ROOT / "engineering/parameters/hx500.yaml").read_text(encoding="utf-8"))["geometry"]["rotor_cant"]["value"]
+    rotors = build.parts_data()["rotors"]
+    assert [r["rotor"] for r in rotors] == list(range(6))
+    for r in rotors:
+        a, c = math.radians(30 + 60 * r["rotor"]), math.radians(cants[r["rotor"]])
+        want = (-math.sin(a) * math.sin(c), math.cos(a) * math.sin(c), math.cos(c))
+        assert r["cant_deg"] == pytest.approx(cants[r["rotor"]])
+        assert r["axis"] == pytest.approx(want, abs=1e-5), r

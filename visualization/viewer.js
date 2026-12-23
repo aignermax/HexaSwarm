@@ -335,7 +335,10 @@
   }
 
   // `?embed` (site hero): the scene only, no panels, always following the vehicle.
-  if (embedded) document.documentElement.classList.add("embed");
+  if (embedded) {
+    document.documentElement.classList.add("embed");
+    $("follow").checked = true;   // the hero always follows the vehicle; its controls are hidden
+  }
 
   let list = [];
   $("play").addEventListener("click", () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; });

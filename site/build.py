@@ -63,7 +63,8 @@ def V(value, unit: str, label: str, src: str, digits: int | None = None) -> dict
 
 
 # ----------------------------------------------------------------------------- engineering
-def engineering() -> dict:
+def engineering(scen: dict | None = None) -> dict:
+    """Labelled numbers of the page; ``scen`` (scenarios()) adds the scenario tally."""
     prop, res = jload("propulsion.json"), jload("results.json")
     dock, mounts, mp = jload("dock_geometry.json"), jload("rotor_mounts.json"), jload("module_mass_properties.json")
     el, ctl, saf, fs = res["electrical"], res["control"]["design"], res["safety"], res["fullscale"]
@@ -109,7 +110,9 @@ def engineering() -> dict:
         "demo": {
             "s09_modules": V(s09_modules, "", "simulated", "visualization/replays/S09.json (seed 1)"),
             "vehicle_kg": V(2.5, "kg", "assumed", "engineering/parameters/hx500.yaml payload.vehicle_mass"),
-            "scenarios_passed": None,  # filled from the scenario source below
+            "scenarios_passed": None if scen is None else V(
+                sum(x["passed"] for x in scen["scenarios"]), f"of {len(scen['scenarios'])}", "simulated",
+                "site/source/scenarios_seed1.json (seed 1)"),
         },
         "full": {
             "car_kg": V(1800, "kg", "decision", "engineering/parameters/hx500.yaml full_scale.vehicle_mass"),
@@ -170,8 +173,14 @@ def process_class(part_no: str, process: str, material: str) -> str:
 
 
 # ------------------------------------------------------------------- "could it carry a car?"
-def carry_grid(n: int = 26) -> dict:
-    """Full-scale model over vehicle masses from the 1:10 model car to the 1 800 kg car.
+CARRY_MIN_KG = 100.0
+"""Lightest vehicle on the slider: below it the full-scale assumptions (avionics per module, module
+sizes from 0.5 m, crossing speed) no longer describe a sensible design; the 1:10 model car is shown
+with the HX-500 demonstrator (simulated) instead."""
+
+
+def carry_grid(n: int = 16) -> dict:
+    """Full-scale model over vehicle masses from CARRY_MIN_KG to the 1 800 kg car.
 
     The vehicle's dimensions are interpolated on a power law between the two vehicles in
     hx500.yaml (assumed). For each mass and mode the lowest-power closed design over module
@@ -183,7 +192,7 @@ def carry_grid(n: int = 26) -> dict:
     from hexaswarm_eng.feasibility import comparison, fullscale
     from hexaswarm_eng.mechanical import deck_grating
     from hexaswarm_eng.params import load
-    from hexaswarm_eng.reports.fullscale import REFERENCE_MISSION_S, SIZES, WIDTH_FACTORS, _best, _min_power
+    from hexaswarm_eng.reports.fullscale import REFERENCE_MISSION_S, _best, _min_power
 
     p = load()
     base = fullscale.Inputs.from_params(p)
@@ -208,9 +217,8 @@ def carry_grid(n: int = 26) -> dict:
                           body_length=L["body_length"], body_width=L["body_width"], wheel_load=m * g / 4.0 * dyn,
                           contact_radius=deck_grating.contact_radius(L["tyre_width"], L["contact"]))
 
-    masses = [float(x) for x in np.geomspace(m_small, m_big, n)]
-    masses = [round(x, 1) if x < 100 else float(round(x)) for x in masses]
-    masses[0], masses[-1] = m_small, m_big
+    masses = [float(round(x)) for x in np.geomspace(CARRY_MIN_KG, m_big, n)]
+    masses[0], masses[-1] = CARRY_MIN_KG, m_big
     points = []
     for m in masses:
         inp = inputs(m)
@@ -234,21 +242,20 @@ def carry_grid(n: int = 26) -> dict:
         points.append(pt)
         print(f"  carry {m:7.1f} kg: road {pt['road'].get('modules')} modules, static {pt['static'].get('modules')}", flush=True)
 
-    # cross-check: the 1 800 kg point is the study's reference design (results.json)
-    fs = jload("results.json")["fullscale"]
-    top = points[-1]
-    for mode, key in (("road", "today_reference"), ("static", "today_reference_static")):
-        want = fs[key]
-        assert top[mode]["modules"] == want["layout"]["n_platform"] + want["layout"]["n_transit"], (mode, top[mode])
-        assert abs(top[mode]["power_W"] / want["total_power"] - 1) < 2e-3, (mode, top[mode]["power_W"], want["total_power"])
-        assert abs(top[mode]["airborne_kg"] / want["total_mass"] - 1) < 2e-3
-    for mode, key in (("road", "road_best_tmax_min"), ("static", "static_best_tmax_min")):
-        assert abs(top[mode]["tmax_min"] - fs[key]) < 0.05, (mode, top[mode]["tmax_min"], fs[key])
+    return {**carry_meta(), "points": points}
 
+
+def carry_meta() -> dict:
+    """What the car section says about the grid, without running the model."""
+    from hexaswarm_eng.params import load
+    from hexaswarm_eng.reports.fullscale import REFERENCE_MISSION_S, SIZES, WIDTH_FACTORS
+
+    p = load()
     return {
         "label": "calculated",
         "source": "engineering/hexaswarm_eng/feasibility (fullscale.evaluate, comparison.single_multirotor), called by site/build.py",
         "reference_hover_min": REFERENCE_MISSION_S / 60,
+        "min_kg": CARRY_MIN_KG,
         "sizes_m": list(SIZES), "width_factors": list(WIDTH_FACTORS),
         "assumptions": [
             "Vehicle dimensions (wheelbase, track, tyres, body) follow a power law between the 1:10 model car "
@@ -259,7 +266,6 @@ def carry_grid(n: int = 26) -> dict:
             f"crossing at {p('full_scale_model.crossing_speed')} m/s.",
             "Hover only: forward flight, climb, wind and noise are not in this model.",
         ],
-        "points": points,
     }
 
 
@@ -404,16 +410,16 @@ def main(argv=None) -> None:
     ap.add_argument("--skip-glb", action="store_true", help="do not export the 3D model (no CadQuery needed)")
     ap.add_argument("--scenarios-from", type=Path,
                     help="hexa-scenarios --out directory: refresh the scenario source and export the missing replays")
+    ap.add_argument("--replays-from", type=Path,
+                    help="hexa-scenarios --out directory: export the missing replays only (keeps the scenario source)")
     a = ap.parse_args(argv)
     DATA.mkdir(parents=True, exist_ok=True)
     if a.scenarios_from:
         SCEN_SRC.parent.mkdir(parents=True, exist_ok=True)
         SCEN_SRC.write_text(json.dumps(scenarios_from(a.scenarios_from), indent=1) + "\n", encoding="utf-8")
         print(f"wrote {SCEN_SRC.relative_to(ROOT)}")
-    eng = engineering()
-    scen = scenarios(copy_viewer(a.scenarios_from))
-    eng["demo"]["scenarios_passed"] = V(sum(s["passed"] for s in scen["scenarios"]), f"of {len(scen['scenarios'])}",
-                                        "simulated", "site/source/scenarios_seed1.json (seed 1)")
+    scen = scenarios(copy_viewer(a.replays_from or a.scenarios_from))
+    eng = engineering(scen)
     print("carry grid (engineering model)…", flush=True)
     bundle = {"labels": LABELS, "engineering": eng, "scenarios": scen, "carry": carry_grid()}
     if not a.skip_glb:

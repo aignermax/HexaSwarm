@@ -11,6 +11,7 @@
   const animBox = document.getElementById("carry-anim");
   const chart = document.getElementById("carry-chart");
   slider.max = String(pts.length - 1);
+  slider.value = slider.max;   // opens at the 1 800 kg car
   let mode = "road", anim = null;
 
   const NOTES = {
@@ -38,7 +39,7 @@
     if (!r.closes) {
       cell("Design", "does not close", `no module size closes for a ${C.reference_hover_min}-minute hover`, "no");
     } else {
-      cell("Modules", num(r.modules), mode === "road" ? `${num(r.docked)} in the road, ${num(r.transit)} flying round` : `${num(r.docked)} in the platform, ${num(r.module_size_m, 1)} m each`);
+      cell("Modules", num(r.modules), (mode === "road" ? `${num(r.docked)} in the road, ${num(r.transit)} flying round; ` : `all in the platform; `) + `${num(r.module_size_m, 1)} m each`);
       cell("Airborne mass", fmt(mass(r.airborne_kg)), "modules and vehicle");
       cell("Hover power", fmt(power(r.power_W)), `for a ${C.reference_hover_min}-minute hover`);
       cell("Longest hover", `${num(r.tmax_min, 1)} min`, "any battery size, best module size");
@@ -51,13 +52,7 @@
     lab.append("All values ", tag("calculated"), ` by the full-scale model in hexaswarm_eng.feasibility at ${num(p.mass_kg)} kg (point ${i + 1} of ${pts.length}).`);
     out.appendChild(lab);
     caveat.textContent = "";
-    if (p.mass_kg < 100) {
-      caveat.append(`Careful at small masses: this is the full-scale model, built for the ${num(E.full.car_kg.v)} kg car. ${C.assumptions[1]} `, tag("assumed"),
-        " At model-car scale the detailed HX-500 design is the better reference: ",
-        `${E.demo.s09_modules.v} modules of ${E.module.mass_kg.v} kg carry the ${E.demo.vehicle_kg.v} kg car in the simulation `, tag("simulated"), ".");
-    } else {
-      caveat.append(...C.assumptions.slice(0, 1), " ", tag("assumed"));
-    }
+    caveat.append(...C.assumptions.slice(0, 1), " ", tag("assumed"));
     drawMarker(p);
   }
 
@@ -91,7 +86,7 @@
       svg("line", { x1: L, x2: W - R, y1: y, y2: y, stroke: "#d3e0ea" }, chart);
       svg("text", { x: L - 6, y: y + 4, "text-anchor": "end" }, chart).textContent = e >= 3 ? `${num(10 ** (e - 3))} t` : `${num(10 ** e)} kg`;
     }
-    for (const kg of [2.5, 10, 100, 1800]) {
+    for (const kg of [100, 300, 1000, 1800]) {
       if (kg < pts[0].mass_kg || kg > pts.at(-1).mass_kg) continue;
       const x = X(kg);
       svg("line", { x1: x, x2: x, y1: T, y2: H - B, stroke: "#eef3f7" }, chart);
