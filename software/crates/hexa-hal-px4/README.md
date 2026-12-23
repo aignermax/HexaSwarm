@@ -22,7 +22,10 @@ The main loop calls `Px4Hal::service()` every cycle before `ModuleSoftware::step
 
 - **Failsafe.** `NavState.valid` is false until attitude and position have arrived, when either is
   older than 0.3 s, or when PX4's heartbeat is older than 2 s (*assumed* thresholds).
-  Note: `hexa-drone` does not read `NavState.valid` today, so the flag reaches nothing yet.
+  `hexa-drone` acts on it (`controller/nav_loss.rs`): no new decision and no latch command, last
+  flight command repeated, module reported unhealthy, and a free-flying module lands at
+  0.3 m/s after 2 s (*assumed* thresholds). If PX4's heartbeat is gone too, nothing reaches
+  PX4, and PX4's own offboard-loss failsafe acts.
 - **Leaving offboard.** Once the link has had the vehicle armed in offboard, any exit it did not
   ask for (RC mode switch, pilot disarm, PX4 failsafe) latches a hand-over. No mode or arm
   request is sent again until the software starts a new command phase (Land or Disarm) or the

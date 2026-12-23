@@ -207,3 +207,69 @@ mod module_software {
         assert!(!hal.ports().radio.sent.is_empty(), "swarm heartbeats on the radio");
     }
 }
+
+mod nav_loss {
+    use super::*;
+    use hexa_core::formation::{PlannerConfig, Task};
+    use hexa_core::hex::Axial;
+    use hexa_core::road::{RoadFrame, RoadLayout};
+    use hexa_drone::DroneConfig;
+    use hexa_node::ModuleSoftware;
+    use hexa_swarm::SwarmConfig;
+
+    /// PX4's attitude and position stop while a free module climbs (heartbeats go on, as with
+    /// an estimator failure): the module stops deciding and, after NAV_LOSS_LAND_S, asks PX4 to
+    /// land (*simulated*, fake PX4). With the heartbeat gone too, nothing reaches PX4 and its
+    /// own offboard-loss failsafe acts instead.
+    #[test]
+    fn a_free_module_that_loses_its_navigation_lands() {
+        let params = module();
+        let (mut hal, mut px4, clock) = setup(LinkConfig::for_module(&params));
+        let pitch = params.geometry.pitch();
+        let frame = RoadFrame { origin: Vector3::new(0.0, 0.0, 3.0), yaw: 0.0, pitch };
+        let id = ModuleId(7);
+        let cfg = SwarmConfig {
+            roster: vec![id],
+            layout: RoadLayout::straight(4.0, pitch),
+            frame,
+            planner: PlannerConfig::default(),
+            module: params.clone(),
+            vehicle: None,
+            heartbeat_period: 200_000,
+            member_timeout: 600_000,
+            election: Default::default(),
+            initial_task: Task::Join { slot: Axial::new(0, 0) },
+        };
+        let mut sw = ModuleSoftware::new(id, cfg, DroneConfig::with_home(Vector3::zeros(), pitch), 0);
+        let run = |n: usize, hal: &mut Hal, px4: &mut FakePx4, sw: &mut ModuleSoftware| {
+            for _ in 0..n {
+                clock.advance(CYCLE);
+                px4.step(clock.now());
+                hal.service();
+                sw.step(hal, CYCLE as f64 * 1e-6);
+            }
+        };
+        run(600, &mut hal, &mut px4, &mut sw);
+        assert!(px4.armed && px4.offboard, "airborne first: {:?}", px4.command_ids());
+        let lands_before = px4.command_ids().iter().filter(|c| **c == MAV_CMD_NAV_LAND).count();
+        px4.nav_streaming = false;
+        // 1 s without navigation: holding, no landing yet.
+        run(100, &mut hal, &mut px4, &mut sw);
+        assert!(!hal.nav().valid);
+        assert_eq!(px4.command_ids().iter().filter(|c| **c == MAV_CMD_NAV_LAND).count(), lands_before, "no landing within 1 s");
+        // Past NAV_LOSS_LAND_S: the module asks PX4 to land.
+        run(200, &mut hal, &mut px4, &mut sw);
+        assert!(px4.command_ids().iter().filter(|c| **c == MAV_CMD_NAV_LAND).count() > lands_before, "lands after losing navigation");
+        assert_eq!(sw.telemetry().phase, hexa_core::formation::Phase::Failed, "committed to the landing");
+        // Navigation returns: the module keeps landing, and nothing asks PX4 to take off again.
+        let commands_before = px4.commands.len();
+        px4.nav_streaming = true;
+        run(400, &mut hal, &mut px4, &mut sw);
+        let relaunch = px4.commands[commands_before..]
+            .iter()
+            .filter(|(_, c)| c.command == MAV_CMD_DO_SET_MODE || (c.command == MAV_CMD_COMPONENT_ARM_DISARM && c.params[0] == 1.0))
+            .count();
+        assert_eq!(relaunch, 0, "no offboard or arm request after a nav-loss landing: {:?}", px4.command_ids());
+        assert!(!px4.offboard, "PX4 stays out of offboard");
+    }
+}
