@@ -11,7 +11,7 @@ pub fn crossing(id: &str, title: &str, description: &str, p: &Parameters, seed: 
     s.layout = hexa_core::road::RoadLayout::straight(length, s.frame.pitch);
     let cells = road_cells(&s, 0.0, length);
     s = with_platform(s, &cells, 0, 1.0);
-    s = with_vehicle(s, p);
+    s = with_vehicle(s, p, p.module.geometry.dock_gap);
     // A static platform: nothing behind the vehicle is recycled.
     s.planner.behind = 10.0 * length;
     s.duration = 6.0 + length / speed + 6.0;
@@ -78,7 +78,7 @@ pub fn s09_recycling_road(p: &Parameters, seed: u64) -> Setup {
     s.layout = hexa_core::road::RoadLayout::straight(length, s.frame.pitch);
     let cells = road_cells(&s, 0.0, initial);
     s = with_platform(s, &cells, 0, 1.0);
-    s = with_vehicle(s, p);
+    s = with_vehicle(s, p, RECYCLING_CLEARANCE);
     let stop = 4.0;
     // The vehicle waits at the end of its movement authority while modules are recycled (one
     // about every 14 s, two per section), so the run allows for the recycling as well as the drive.

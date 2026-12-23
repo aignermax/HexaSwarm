@@ -15,6 +15,9 @@ use nalgebra::Vector3;
 
 use crate::faces::FaceView;
 
+/// Time constant (s) with which the pocket estimate follows the structure during the stroke.
+const INSERT_TRACKING: f64 = 0.5;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct InsertionConfig {
     pub standoff: f64,
@@ -151,6 +154,10 @@ impl Insertion {
                 (target, self.yaw_ref, Outcome::Continue)
             }
             Phase::Insert { depth, time } => {
+                // Keep following the pocket while pressing in: a floating structure moves by
+                // centimetres in the seconds the stroke takes.
+                self.observe(nav, views, pocket, (dt / INSERT_TRACKING).min(1.0));
+                let base = pocket.slot_world + self.bias;
                 let depth = (depth + c.insert_speed * dt).min(c.standoff + c.press);
                 let time = time + dt;
                 if time > c.insert_timeout {
@@ -237,6 +244,36 @@ mod tests {
         assert!(inserted, "went through the insert phase");
         assert!(pocket.all_bearing, "reached the seat");
         assert!((p.y - slot.y - 0.01).abs() < 0.002, "followed the neighbour laterally: {p:?}");
+    }
+
+    #[test]
+    fn the_stroke_follows_a_pocket_that_moves_during_insertion() {
+        let targets: BTreeSet<Face> = [Face::new(3).unwrap()].into();
+        let slot = Vector3::new(1.0, 0.0, 0.6);
+        let mut pocket =
+            Pocket { slot_world: slot, out: Vector3::new(1.0, 0.0, 0.0), targets: &targets, dock_gap: 0.004, all_bearing: false };
+        let mut ins = Insertion::new(InsertionConfig::default(), 0.0);
+        let mut p = slot + Vector3::new(0.05, 0.0, 0.0);
+        // The structure (and with it the pocket) drifts 3 cm sideways once the stroke starts.
+        let mut drift = 0.0;
+        for _ in 0..3000 {
+            if matches!(ins.phase, Phase::Insert { .. }) {
+                drift = (drift + 0.0002f64).min(0.03);
+            }
+            let gap_vec = Vector3::new(-(p.x - slot.x) - 0.004, drift - (p.y - slot.y), 0.0);
+            let (target, _, out) = ins.step(&nav(p), &views(gap_vec), &pocket, 0.02);
+            p += (target - p) * 0.3;
+            assert_ne!(out, Outcome::Failed);
+            if out == Outcome::Seated {
+                break;
+            }
+            // The cone centres what arrives within its capture radius (12 mm).
+            if (p.x - slot.x).abs() < 0.001 && (p.y - slot.y - drift).abs() < 0.008 {
+                pocket.all_bearing = true;
+            }
+        }
+        assert!(pocket.all_bearing, "seated in the moved pocket: {p:?}, drift {drift}");
+        assert_eq!(ins.retries, 0, "seated on the first stroke, not after a fresh alignment");
     }
 
     #[test]

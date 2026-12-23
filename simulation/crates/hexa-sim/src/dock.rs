@@ -289,6 +289,42 @@ mod tests {
     }
 
     #[test]
+    fn the_ejector_pushes_an_unlocked_probe_out_over_its_stroke_only() {
+        let s = stiff();
+        let a = at(0.0, 0.0);
+        let mut l = link();
+        // Seated, bolt retracted: the ejector pushes the probe module away (−x) with its force.
+        let f = link_forces(&mut l, &a, &at(0.504, 0.0), &s, false).force;
+        assert!(!l.latched);
+        assert!((f.x + s.ejector_force).abs() < 1e-9, "{f:?}");
+        // Half the stroke out: half the force; beyond it nothing.
+        let f = link_forces(&mut l, &a, &at(0.504 + s.ejector_stroke / 2.0, 0.0), &s, false).force;
+        assert!((f.x + s.ejector_force / 2.0).abs() < 1e-9, "{f:?}");
+        let f = link_forces(&mut l, &a, &at(0.504 + s.ejector_stroke + 0.001, 0.0), &s, false).force;
+        assert!(f.x.abs() < 1e-9, "{f:?}");
+        // Bolt forward (capturing): no ejector, the probe is free to seat.
+        let mut l = link();
+        l.slipped = true; // keep it from latching in this check
+        let f = link_forces(&mut l, &a, &at(0.506, 0.0), &s, true).force;
+        assert!(f.x.abs() < 1e-9, "{f:?}");
+    }
+
+    #[test]
+    fn an_unlatched_probe_tilts_freely_within_its_play() {
+        let s = stiff();
+        let a = at(0.0, 0.0);
+        let mut l = link();
+        let mut b = at(0.504, 0.0);
+        // Seated: the play is PROBE_FLOAT over the probe length (0.86°).
+        let play = PROBE_FLOAT / PROBE_LENGTH;
+        b.rotation = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), 0.8 * play);
+        assert!(link_forces(&mut l, &a, &b, &s, false).torque.norm() < 1e-12);
+        b.rotation = UnitQuaternion::from_axis_angle(&Vector3::y_axis(), 2.0 * play);
+        let t = link_forces(&mut l, &a, &b, &s, false).torque;
+        assert!(t.norm() > 0.0 && t.norm() < s.k_r * 2.0 * play, "only the part beyond the play: {t:?}");
+    }
+
+    #[test]
     fn an_injected_broken_lock_never_latches_again() {
         let s = stiff();
         let mut l = DockLink { broken: true, ..link() };

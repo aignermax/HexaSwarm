@@ -105,6 +105,11 @@ impl StructureGraph {
         Face::ALL.into_iter().any(|f| self.face(m, f).is_some_and(|r| r.state.is_engaged()))
     }
 
+    /// Partners of the faces of `m` that are engaged.
+    pub fn engaged_partners(&self, m: ModuleId) -> Vec<ModuleId> {
+        Face::ALL.into_iter().filter_map(|f| self.face(m, f).filter(|r| r.state.is_engaged()).and_then(|r| r.partner)).collect()
+    }
+
     /// Every face of `m` is either load-bearing or free: no docking or undocking in progress.
     pub fn is_settled(&self, m: ModuleId) -> bool {
         Face::ALL.into_iter().all(|f| self.face(m, f).is_none_or(|r| matches!(r.state, DockState::LoadBearing | DockState::Free)))

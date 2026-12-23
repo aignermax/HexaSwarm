@@ -121,8 +121,9 @@ pub struct DroneController {
     phase: Phase,
     carrot: Option<Carrot>,
     /// Backing out of a structure: where the neighbours' faces were when the module started
-    /// (mean, world frame) and which faces must come clear.
-    withdraw_from: Option<(Vector3<f64>, BTreeSet<Face>)>,
+    /// (mean, world frame; taken at the first sighting when unknown) and which faces must come
+    /// clear.
+    withdraw_from: Option<(Option<Vector3<f64>>, BTreeSet<Face>)>,
     stage_time: f64,
     /// Low-passed offset between where the neighbours say we are and the nominal slot.
     bias: Vector3<f64>,
@@ -396,7 +397,10 @@ impl DroneController {
                     // Back out relative to the neighbours, which move with the structure, and
                     // finish when every probe is out of its cone.
                     if let Some(now) = self.neighbour_anchor(&nav, &views, &faces) {
-                        p += now - start;
+                        match start {
+                            Some(start) => p += now - start,
+                            None => self.withdraw_from = Some((Some(now), faces.clone())),
+                        }
                     }
                     let clear = faces.iter().all(|f| {
                         let s = &views[f.index() as usize].sensing;

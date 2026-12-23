@@ -143,9 +143,16 @@ pub fn plan(input: &PlannerInput) -> Plan {
             (Task::Exchange { .. }, Phase::Complete) => Task::Standby,
             // A module still caught in the structure keeps the slot it physically occupies;
             // only a free one goes back to standby.
-            (Task::Recycle { from, .. }, Phase::Failed) if input.graph.is_engaged(m) => {
-                notes.push(format!("{m}: departure failed while latched, holding {from:?}"));
-                Task::Hold { slot: from }
+            (Task::Recycle { from, to }, Phase::Failed) if input.graph.is_engaged(m) => {
+                // Caught where its engaged partners are: still at the slot it left, or at the
+                // one it failed to dock into.
+                let g = input.graph;
+                let near =
+                    |slot: Axial| g.engaged_partners(m).iter().filter(|p| g.slot(**p).is_some_and(|s| s.distance(slot) == 1)).count();
+                let slot = if near(to) > near(from) { to } else { from };
+                let what = if slot == to { "docking" } else { "departure" };
+                notes.push(format!("{m}: {what} failed while latched, holding {slot:?}"));
+                Task::Hold { slot }
             }
             (Task::Join { slot }, Phase::Failed) if input.graph.is_engaged(m) => {
                 notes.push(format!("{m}: join failed while latched, holding {slot:?}"));

@@ -77,6 +77,10 @@ impl DroneController {
         let slot = self.goal.expect("docking has a goal");
         let out = d.frame.slot_world(slot) + self.out_world(d, slot) * self.cfg.staging_distance;
         self.carrot = Some(Carrot::new(nav.position, vec![out], 0.15));
+        // Every face that saw a partner backs away with its bolt retracted, so a probe that
+        // touches a cone on the way out does not latch.
+        let near: BTreeSet<Face> = Face::ALL.into_iter().filter(|f| self.faces.partner(*f).is_some()).collect();
+        self.withdraw_from = Some((None, near));
         self.set_stage(Stage::Withdraw);
         position(nav.position, d.frame.yaw, 0.0)
     }
@@ -148,13 +152,11 @@ impl DroneController {
             // its cone wall. A module whose probes face each other cannot leave sideways.
             let mut occ = d.occupied.clone();
             occ.remove(&from);
-            let away = path::withdraw_direction(&d.frame, &engaged)
-                .map(|dir| dir * self.cfg.withdraw_distance)
-                .unwrap_or_else(|| {
-                    path::staging(&d.frame, from, &occ, self.side_of(d, from), self.cfg.withdraw_distance) - d.frame.slot_world(from)
-                });
+            let away = path::withdraw_direction(&d.frame, &engaged).map(|dir| dir * self.cfg.withdraw_distance).unwrap_or_else(|| {
+                path::staging(&d.frame, from, &occ, self.side_of(d, from), self.cfg.withdraw_distance) - d.frame.slot_world(from)
+            });
             self.carrot = Some(Carrot::new(nav.position, vec![nav.position + away], 0.05));
-            self.withdraw_from = self.neighbour_anchor(nav, views, &engaged).map(|a| (a, engaged));
+            self.withdraw_from = Some((self.neighbour_anchor(nav, views, &engaged), engaged));
             self.set_stage(Stage::Withdraw);
         }
         hold

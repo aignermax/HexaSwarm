@@ -109,6 +109,49 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn leaving_a_structure_clears_the_horizontal_integrator() {
+        use crate::{FlightController, Gains};
+        use hexa_hal::{FlightCommand, FlightProfile, NavState};
+        use nalgebra::UnitQuaternion;
+        let p = params();
+        let docked = FlightProfile { inertia_scale: Vector3::new(1.0, 1.0, 4.0), vertical_gain_scale: 2.0 };
+        let tilt_after = |leave: bool| {
+            let mut fc = FlightController::new(&p, Gains::default());
+            fc.set_profile(&docked);
+            // Docked 3 cm off its slot for 20 s: the structure holds it there.
+            let mut nav = NavState {
+                t_us: 0,
+                position: Vector3::new(0.03, 0.0, 0.0),
+                velocity: Vector3::zeros(),
+                attitude: UnitQuaternion::identity(),
+                angular_rate: Vector3::zeros(),
+                valid: true,
+            };
+            let cmd = |at: Vector3<f64>| FlightCommand::Position {
+                position: at,
+                velocity: Vector3::zeros(),
+                accel: Vector3::zeros(),
+                yaw: 0.0,
+                thrust_ff: 0.0,
+            };
+            for _ in 0..10_000 {
+                fc.update(&cmd(Vector3::zeros()), &nav, 0.002);
+            }
+            if leave {
+                fc.set_profile(&FlightProfile::FREE);
+            } else {
+                fc.set_vertical_gain_scale(1.0);
+            }
+            // Free again and at its new setpoint: it should hang level.
+            nav.position = Vector3::new(0.5, 0.0, 0.0);
+            let q = fc.update(&cmd(nav.position), &nav, 0.002).attitude_setpoint;
+            q.angle()
+        };
+        assert!(tilt_after(true) < 1e-3, "{}", tilt_after(true));
+        assert!(tilt_after(false) > 0.01, "the wound-up integrator would tilt it: {}", tilt_after(false));
+    }
+
+    #[test]
     fn closed_loop_rigid_body_reaches_setpoint() {
         use crate::{FlightController, Gains};
         use hexa_hal::{FlightCommand, NavState};

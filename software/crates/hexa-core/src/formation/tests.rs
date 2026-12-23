@@ -144,6 +144,23 @@ fn failed_departure_while_latched_keeps_the_slot() {
 }
 
 #[test]
+fn failed_docking_while_latched_at_the_destination_keeps_the_destination() {
+    use crate::docking::DockState;
+    use crate::graph::FaceReport;
+    let layout = RoadLayout::straight(6.0, PITCH);
+    let cells = [Axial::new(0, 0), Axial::new(1, 0), Axial::new(2, 0), Axial::new(3, 0)];
+    let (mut g, mut modules) = holding(&cells);
+    // Module 9 left (0,1) to dock at (4,0) and caught on the probe of the module at (3,0).
+    let (from, to) = (Axial::new(0, 1), Axial::new(4, 0));
+    g.set_slot(ModuleId(9), Some(to));
+    let toward = to.neighbors().find(|(_, n)| *n == cells[3]).unwrap().0;
+    g.report_face(ModuleId(9), toward, FaceReport { partner: Some(ModuleId(3)), state: DockState::Lock });
+    modules.insert(ModuleId(9), ModuleStatus { phase: Phase::Failed, ..status(Task::Recycle { from, to }) });
+    let plan = run(&g, &layout, &modules, None);
+    assert_eq!(plan.tasks[&ModuleId(9)], Task::Hold { slot: to });
+}
+
+#[test]
 fn failed_join_of_a_free_module_returns_to_standby() {
     let layout = RoadLayout::straight(6.0, PITCH);
     let (g, mut modules) = holding(&[Axial::new(0, 0)]);

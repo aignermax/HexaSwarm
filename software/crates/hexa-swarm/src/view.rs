@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use hexa_core::docking::DockState;
 use hexa_core::eligibility::{DepartureContext, Ineligible, check_departure};
-use hexa_core::formation::{PlannerConfig, Task};
+use hexa_core::formation::{Phase, PlannerConfig, Task};
 use hexa_core::graph::{CommLink, FaceReport, StructureGraph};
 use hexa_core::load::{VehicleParams, VehicleState};
 use hexa_core::params::ModuleParams;
@@ -69,10 +69,12 @@ pub fn releasing_neighbors(me: ModuleId, peers: &BTreeMap<ModuleId, Peer>) -> BT
         .iter()
         .filter(|(_, p)| p.heartbeat.task.is_departing())
         .filter(|(_, p)| {
-            p.heartbeat
-                .faces
-                .iter()
-                .any(|f| f.partner == Some(me) && matches!(f.state, DockState::Unload | DockState::Unlock | DockState::Depart))
+            // A module backing out of a failed docking wants no probe of ours to catch it,
+            // whatever state its own face reached.
+            let aborting = p.heartbeat.phase == Phase::Failed;
+            p.heartbeat.faces.iter().any(|f| {
+                f.partner == Some(me) && (aborting || matches!(f.state, DockState::Unload | DockState::Unlock | DockState::Depart))
+            })
         })
         .map(|(id, _)| *id)
         .collect()
@@ -117,4 +119,43 @@ pub fn may_depart(me: ModuleId, c: &DepartureCheck) -> Result<(), Ineligible> {
             max_concurrent: c.planner.max_concurrent_moves,
         },
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use hexa_core::Term;
+    use hexa_proto::Role;
+    use nalgebra::Vector3;
+
+    use super::*;
+
+    fn recycling(phase: Phase, toward_me: DockState) -> BTreeMap<ModuleId, Peer> {
+        let mut faces = [FaceReport { partner: None, state: DockState::Free }; 6];
+        faces[3] = FaceReport { partner: Some(ModuleId(1)), state: toward_me };
+        let heartbeat = Heartbeat {
+            term: Term(1),
+            role: Role::Follower,
+            coordinator: Some(ModuleId(0)),
+            task: Task::Recycle { from: Axial::new(0, 0), to: Axial::new(6, 0) },
+            phase,
+            position: Vector3::zeros(),
+            velocity: Vector3::zeros(),
+            yaw: 0.0,
+            energy: 0.9,
+            healthy: true,
+            rotor_faults: 0,
+            faces,
+            heard: Vec::new(),
+        };
+        [(ModuleId(2), Peer { last_heard: 0, heartbeat })].into()
+    }
+
+    #[test]
+    fn a_neighbour_backing_out_of_a_failed_docking_is_released_even_unlatched() {
+        // Our probe sits in its receptacle, its own face never latched: without the abort our
+        // spring-forward bolt would catch it on the way out.
+        assert!(releasing_neighbors(ModuleId(1), &recycling(Phase::Failed, DockState::Capture)).contains(&ModuleId(2)));
+        assert!(releasing_neighbors(ModuleId(1), &recycling(Phase::InProgress, DockState::Capture)).is_empty());
+        assert!(releasing_neighbors(ModuleId(1), &recycling(Phase::InProgress, DockState::Unlock)).contains(&ModuleId(2)));
+    }
 }
