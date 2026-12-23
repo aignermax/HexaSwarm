@@ -104,7 +104,9 @@ fn depleted_module_goes_out_and_a_spare_fills_in() {
     let layout = RoadLayout::straight(6.0, PITCH);
     let cells: Vec<Axial> = layout.sections_between(0.0, 2.0).flat_map(|s| s.cells.clone()).collect();
     let (g, mut modules) = holding(&cells);
-    let low = ModuleId(3);
+    // The front module: an interior one is trapped between neighbours on opposite faces.
+    let front = cells.iter().enumerate().max_by(|a, b| layout.station_of_cell(*a.1).total_cmp(&layout.station_of_cell(*b.1))).unwrap().0;
+    let low = ModuleId(front as u16);
     modules.get_mut(&low).unwrap().energy = 0.05;
     modules.insert(ModuleId(50), status(Task::Standby));
     let p1 = run(&g, &layout, &modules, None);
@@ -118,7 +120,7 @@ fn depleted_module_goes_out_and_a_spare_fills_in() {
     m2.insert(low, ModuleStatus { task: p1.tasks[&low], phase: Phase::Complete, energy: 0.05, healthy: true });
     let p2 = run(&g2, &layout, &m2, None);
     assert_eq!(p2.tasks[&low], Task::Standby);
-    assert_eq!(p2.tasks[&ModuleId(50)], Task::Join { slot: cells[3] });
+    assert_eq!(p2.tasks[&ModuleId(50)], Task::Join { slot: cells[front] });
 }
 
 #[test]
@@ -167,4 +169,43 @@ fn failed_join_of_a_free_module_returns_to_standby() {
     modules.insert(ModuleId(9), ModuleStatus { phase: Phase::Failed, ..status(Task::Join { slot: Axial::new(1, 0) }) });
     let plan = run(&g, &layout, &modules, None);
     assert!(!matches!(plan.tasks[&ModuleId(9)], Task::Hold { .. }));
+}
+
+#[test]
+fn a_low_module_in_the_road_waits_for_a_spare_before_it_leaves() {
+    let layout = RoadLayout::straight(6.0, PITCH);
+    let (g, mut modules) = holding(&[Axial::new(0, 0), Axial::new(1, 0), Axial::new(0, 1)]);
+    modules.get_mut(&ModuleId(1)).unwrap().energy = 0.1;
+    let plan = run(&g, &layout, &modules, None);
+    assert_eq!(plan.tasks[&ModuleId(1)], Task::Hold { slot: Axial::new(1, 0) }, "{:?}", plan.notes);
+    // With a charged spare on its pad the exchange goes ahead.
+    modules.insert(ModuleId(9), status(Task::Standby));
+    let plan = run(&g, &layout, &modules, None);
+    assert_eq!(plan.tasks[&ModuleId(1)], Task::Exchange { from: Axial::new(1, 0) }, "{:?}", plan.notes);
+}
+
+#[test]
+fn an_empty_module_leaves_even_without_a_spare() {
+    let layout = RoadLayout::straight(6.0, PITCH);
+    let (g, mut modules) = holding(&[Axial::new(0, 0), Axial::new(1, 0), Axial::new(0, 1)]);
+    let m = modules.get_mut(&ModuleId(1)).unwrap();
+    m.energy = 0.0;
+    m.healthy = false;
+    let plan = run(&g, &layout, &modules, None);
+    assert_eq!(plan.tasks[&ModuleId(1)], Task::Exchange { from: Axial::new(1, 0) }, "{:?}", plan.notes);
+}
+
+#[test]
+fn a_module_between_two_neighbours_is_not_sent_out() {
+    let layout = RoadLayout::straight(6.0, PITCH);
+    let cells: Vec<Axial> = layout.sections_between(0.0, 2.0).flat_map(|s| s.cells.clone()).collect();
+    let (g, mut modules) = holding(&cells);
+    let mid = ModuleId(3);
+    let st = modules.get_mut(&mid).unwrap();
+    st.energy = 0.0;
+    st.healthy = false;
+    modules.insert(ModuleId(50), status(Task::Standby));
+    let plan = run(&g, &layout, &modules, None);
+    assert!(matches!(plan.tasks[&mid], Task::Hold { .. }), "{:?}", plan.notes);
+    assert!(plan.notes.iter().any(|n| n.contains("Trapped")), "{:?}", plan.notes);
 }

@@ -200,13 +200,26 @@ pub fn plan(input: &PlannerInput) -> Plan {
         )
     };
 
-    // 2. Exchange depleted or faulty modules when it is safe.
+    // 2. Exchange depleted or faulty modules when it is safe. A module that is merely low (still
+    // above its reserve) and holds a road slot waits until a spare can take the slot:
+    // leaving would open a hole in the road. A faulty or empty one leaves regardless.
+    let spares = tasks
+        .iter()
+        .filter(|(m, t)| **t == Task::Standby && input.modules[*m].healthy)
+        .filter(|(m, _)| input.modules[*m].energy >= 2.0 * input.config.exchange_energy)
+        .count();
+    let mut exchanges_planned = 0;
     for (&slot, &m) in &held {
         let st = &input.modules[&m];
         let needs_out = st.energy < input.config.exchange_energy || !st.healthy;
+        if needs_out && st.healthy && input.layout.contains(slot) && exchanges_planned >= spares {
+            notes.push(format!("{m}: exchange waits for a spare"));
+            continue;
+        }
         if needs_out && moves < input.config.max_concurrent_moves {
             match ok(m, &departing) {
                 Ok(()) => {
+                    exchanges_planned += 1;
                     tasks.insert(m, Task::Exchange { from: slot });
                     departing.insert(m);
                     claimed.remove(&slot);

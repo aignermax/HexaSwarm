@@ -242,7 +242,10 @@ impl DroneController {
         self.phase = Phase::InProgress;
         let airborne = self.stage != Stage::Landed;
         match self.task {
-            Task::Emergency => self.set_stage(Stage::Emergency),
+            Task::Emergency => {
+                self.carrot = None;
+                self.set_stage(Stage::Emergency);
+            }
             Task::Standby => {
                 self.goal = None;
                 if self.faces.any_latched() {
@@ -375,12 +378,7 @@ impl DroneController {
 
         let cmd = match self.stage {
             Stage::Landed => FlightCommand::Disarm,
-            Stage::Emergency => {
-                if self.touched_down(&nav) {
-                    self.set_stage(Stage::Landed);
-                }
-                FlightCommand::Land { descent_rate: 0.5 }
-            }
+            Stage::Emergency => self.emergency_descent(&nav, d, dt),
             Stage::Climb | Stage::Transit | Stage::Withdraw => {
                 let (mut p, v) = self.carrot.as_mut().map(|c| c.advance(dt)).unwrap_or((nav.position, Vector3::zeros()));
                 let carrot_done = self.carrot.as_ref().is_none_or(Carrot::finished);
