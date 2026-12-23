@@ -18,7 +18,7 @@ pub struct ModuleGeometry {
     pub rotor_diameter: f64,
     /// Distance of the rotor axes from the module centre, on vertex directions (m).
     pub rotor_radius_position: f64,
-    /// Spin of rotor i: +1 counter-clockwise seen from above, -1 clockwise. HX-500 uses PPNNPN,
+    /// Spin of rotor i: +1 counter-clockwise seen from above, -1 clockwise. HX-500 uses PPNPNN (ADR-0009),
     /// which keeps full control margin after 4 of 6 single rotor failures (alternating PNPNPN
     /// keeps none); see `hexa-flight` allocation tests and ADR-0003.
     pub rotor_spin_pattern: Vec<f64>,

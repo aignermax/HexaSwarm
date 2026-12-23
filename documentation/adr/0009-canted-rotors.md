@@ -25,40 +25,49 @@ coupled into the height loops and were dropped.
    tried twice and rejected, because it couples into the height loops and the vehicle.
 2. **Moorings to the abutments.** These are passive and stiff, but they only work next to an
    abutment. A long road, or a road that moves, would still float in the middle.
-3. **Canted rotors (partly fully actuated hexarotor).** Tilt some rotor axes sideways so that
+3. **Canted rotors (fully actuated hexarotor).** Tilt the rotor axes sideways so that
    the module produces a horizontal force while staying level. This costs some vertical
    thrust, and the rotor-failure tolerance has to be checked again.
 
 ## Decision
 
-Option 3. Rotors 0 to 3 are canted by 15° towards the tangent of the rotor circle, with signs
-−, +, −, +. Rotors 4 and 5 stay upright, and the PPNNPN spin pattern is unchanged.
+Option 3. **All six rotors are canted by 10° towards the tangent of the rotor circle,
+alternating + − + − + −, and the spin pattern changes from PPNNPN to PPNPNN.**
 
-The pattern comes from a search over all balanced spin patterns × cant patterns (−1, 0, +1 per
-rotor) at 20°, done with linear programmes and then checked at 12° to 20°. It runs in
-`engineering/hexaswarm_eng/control/rotor_cant.py` (`search`), and its results are in
-`results.json → control`. The search ranks the patterns by the number of single-rotor failures
-after which the module keeps full roll, pitch and yaw control, and then by the smallest
-sideways force the module can hold level in any direction:
+### How it was chosen
 
-| rotor set | sideways force, level, at hover (3.52 kg) | vertical thrust | full control after the failure of rotor … |
-|---|---|---|---|
-| upright | 0 N | 100 % | 0, 1, 2, 3 |
-| **canted −+−+00 at 15° (chosen)** | **1.43 N** (0.41 m/s²) | **97.7 %** | **0, 3, 4, 5** |
-| canted −+−+00 at 20° | 1.70 N | 96.0 % | 0, 3, 4, 5 |
-| all six canted, alternating, 15° | 4.07 N | 96.6 % | 4, 5 |
+Every value in this section is *calculated* with linear programmes over the rotor
+effectiveness matrix. The code is `engineering/hexaswarm_eng/control/rotor_cant.py`, and the
+results are in `results.json → control`. A pattern has to pass four checks:
 
-Every value in the table is *calculated*. Alternating cant on all six rotors pushes harder but
-keeps only two of the six single failures. The chosen set keeps four, the same number as the
-upright set.
+1. **It cancels at equal thrust.** The sideways parts of the canted rotors add up to zero. Then
+   hover costs only cos c of the thrust. `level_thrust_factor` checks this: it is the largest
+   vertical thrust the module can make level, with zero sideways force and zero torque.
+2. **It pushes sideways in every direction**, level and at hover (`lateral_authority`).
+3. **It keeps full roll, pitch and yaw control after as many single rotor failures as
+   possible.** With only five rotors left, no pattern can also hold the two sideways rows, so
+   the module then has to accept a stray sideways push, and `stray_force_after_failure` gives
+   its smallest value.
+4. **It keeps thrust-to-weight ≥ 2.0** (REQ-PROP-002) with both pack options: 6S3P at 3.52 kg
+   today, and 6S2P at 3.59 kg with the rev A3 dock that the CAD rework proposes.
 
-The cant angle is set by thrust-to-weight. 20° was simulated first and also passes every
-scenario. With the 6S2P pack and the heavier rev A3 dock proposed in the CAD rework (3.59 kg,
-T/W 2.07 upright), though, 20° drops T/W to 1.99, below REQ-PROP-002. At 15° it is 2.02 there,
-and 2.06 with the present 6S3P pack. Below 14°, the module keeps full control after only two
-single failures (12°: rotors 4 and 5).
+| rotor set | sideways force, level (3.52 kg) | max. vertical thrust, level | full control after failure of rotor … | stray push after such a failure |
+|---|---|---|---|---|
+| upright, PPNNPN (main) | 0 N | 100 % | 0, 1, 2, 3 | 0 N |
+| first try: −+−+00 at 15°, PPNNPN | 1.43 N | **81 %** | 0, 3, 4, 5 | 2.1–2.9 N |
+| **alternating 10°, PPNPNN (chosen)** | **2.62 N** (0.74 m/s²) | **97.4 %** (hover 98.5 %) | **0, 1, 4, 5** | **2.9–3.0 N** |
+| alternating 12°, PPNPNN | 3.2 N | 96.9 % | 0, 1, 4, 5 at 3.52 kg; only 0, 5 at 3.59 kg | – |
 
-The loads the deck has to resist are small against this. These estimates are *calculated*:
+The first try had passed review in the simulation, but it was wrong. Its four canted rotors do
+not cancel at equal thrust. Held level, two of them must run at half thrust, and the module
+keeps only 81 % of its thrust, against the 97.7 % (the mean cosine) first written here. The PR
+review caught it, and check 1 now guards against it. Four-rotor patterns that do cancel (canted
+in opposite pairs) cannot push sideways at all at zero torque. Only a cant on all six rotors
+both cancels and pushes. With PPNPNN it keeps four of the six single failures, as many as the
+upright set, up to 10° at both masses. At 12°, the heavier module keeps only two.
+
+The loads the deck has to resist are small against 2.6 N per module. These estimates are
+*calculated*:
 
 - the 2.5 kg vehicle braking at about 2.7 m/s² puts about 7 N into a deck of 8 to 16 modules,
   that is 0.5 to 0.8 N per module;
@@ -67,37 +76,53 @@ The loads the deck has to resist are small against this. These estimates are *ca
 ### Control
 
 - **Allocation.** `hexa-flight` now allocates the full body wrench `[Fx, Fy, Fz, τx, τy, τz]`.
-  When the request cannot be met, it gives up the sideways force first. If even zero sideways
-  force cannot be held together with the torques (a canted rotor has failed), it drops the
-  sideways rows and lets the module drift, so that the attitude is not lost.
+  It works through the tiers below in order:
+  1. it meets all six rows, scaling down the requested sideways force as far as needed;
+  2. it holds zero sideways force and scales down yaw;
+  3. only when that fails too (after any single rotor failure), it meets thrust and the torques
+     exactly and *minimises* the sideways force in the null space that is left.
+
+  With one rotor out, that null space is one-dimensional, and the allocator solves it exactly:
+  it takes the interval of the line that keeps every rotor in bounds. The bound-pinning
+  heuristic alone missed feasible solutions there. The tests compare the allocator with the LP
+  results.
 - **Docked modules.** Docked modules (`FlightProfile::lateral_thrust`) keep a level attitude
   setpoint. They turn the horizontal output of the position loop into a sideways push, capped
   at their lateral authority, and the velocity integrator is capped at the same value.
 - **Free modules.** Free modules push level up to the same limit and tilt only for the rest of
-  the demand. Large moves still tilt, which gives far more acceleration than 0.41 m/s². Small
-  corrections, such as the last centimetres of a docking approach, no longer wait for the
-  attitude loop. The first version tilted free modules as before, and S02 then failed on seed 5
-  (14.6 mm of misalignment at first contact, against 12 mm allowed; main had 6.6 mm). The hybrid
-  version fixed that.
+  the demand. Small corrections, such as the last centimetres of a docking approach, therefore
+  no longer wait for the attitude loop.
+
+  The first version tilted free modules as before. S02 then failed on seed 5, with 14.6 mm of
+  misalignment at first contact against 12 mm allowed (main had 6.6 mm). The hybrid version
+  fixed that.
+- **After a rotor failure.** The lateral authority is recomputed when a rotor fails. It drops to
+  zero, so a free module tilts again and can lean against the stray push of about 3 N, a tilt
+  of about 5°. A docked module is held by its neighbours.
 - **Decentralised.** Every module pushes its own share, m·a, so the structure accelerates as one
   body without a structure-level loop.
 
 ## Consequences
 
-- **Thrust.** The module gives up 2.3 % of its vertical thrust (*calculated*):
-  - thrust-to-weight falls from 2.11 to **2.06**. That still meets REQ-PROP-002 (≥ 2.0), and at
-    the low end of the C_T range it drops to 1.83;
-  - hover endurance falls from 11.7 to **11.3 min**;
-  - the 2 g manoeuvre current at the reserve rises from 148 to **155 A**, against the 135 A
-    rating. That widens the REQ-ELEC-004 violation, and the load-factor cap at the reserve
-    falls from 1.91 to 1.87 g.
+- **Thrust** (*calculated*). The module gives up 1.5 % of its hover thrust and 2.6 % of its
+  maximum thrust:
+  - thrust-to-weight falls from 2.11 to **2.05**, and to about 2.02 with 6S2P at 3.59 kg. That
+    still meets REQ-PROP-002, and at the low end of the C_T range it drops to 1.82;
+  - hover endurance falls from 11.7 to **11.4 min**;
+  - the 2 g manoeuvre current at the reserve rises from 148 to **152 A**, against the 135 A
+    rating, and the load-factor cap at the reserve falls from 1.91 to 1.88 g.
 
   `engineering/generated` and the engineering documents are updated.
 - **Rotor-failure tolerance.** The set of tolerated single failures changes from {0, 1, 2, 3}
-  to {0, 3, 4, 5}. S16 fails rotor 0, which is tolerated by both sets.
-- **CAD.** The motor mounts of rotors 0 to 3 must be tilted by 15°. The tilt is tangential, so
-  the rotor disk stays inside its duct, but tip clearance and the cut-out in the grating must
-  be checked. This is open in the CAD model.
+  to {0, 1, 4, 5}. After a tolerated failure the module must accept a stray sideways push of
+  about 3 N. S16 fails rotor 0, which is tolerated by both sets.
+- **The spin pattern changes** (PPNNPN to PPNPNN). This replaces the choice in the ADR-0003
+  addendum. On the hardware it means swapping the propeller handedness and motor direction of
+  rotors 3 and 4.
+- **CAD.** Every motor mount must be tilted by 10° about its arm axis, alternating. The tilt is
+  tangential, so the rotor disk stays inside its duct, but the blade tips move about ±13 mm up
+  and down, so tip clearance and the cut-out in the grating must be checked. This is still open
+  in the CAD model.
 - **PX4 is *assumed*, not tried.** PX4's control allocation takes arbitrary rotor axes
   (`CA_ROTORn_AX/AY/AZ`) and computes a 6-row effectiveness matrix. Using the lateral rows
   needs a thrust setpoint with x and y components while the attitude is held. That is the
@@ -106,21 +131,33 @@ The loads the deck has to resist are small against this. These estimates are *ca
 
 ## Results (simulated)
 
-All 20 scenarios pass on seeds 1–5 at 15°. Deck drift, the largest mean offset of the docked
-deck from its lattice:
+All 20 scenarios pass on seeds 1–5 with the chosen set. Deck drift is the largest mean offset of
+the docked deck from its lattice:
 
-| scenario | upright rotors (main) | canted 20° | canted 15° (chosen) |
+| scenario | upright rotors (main) | first try −+−+00, 15° | alternating 10° (chosen) |
 |---|---|---|---|
-| S10 stop-and-go, braked vehicle | 0.12–0.13 m, vehicle creeps 0.04 m/s | 0.013 m | 0.013 m, vehicle stands (≤ 0.013 m in 1 s) |
-| S12 3 m/s crosswind, 1 m/s gusts | ran away (6.5 m, seed 1); 2 m/s failed on seed 5 (1.2 m) | 0.028–0.063 m | 0.059–0.126 m |
-| S07 1 m/s and hard braking | – | 0.015 m | 0.015–0.016 m |
+| S10 stop-and-go, braked vehicle | 0.12–0.13 m, vehicle creeps 0.04 m/s | 0.013 m | vehicle stands (1.86 m at 7 s, 1.85 m at 8 s) |
+| S12 3 m/s crosswind, 1 m/s gusts | ran away (6.5 m, seed 1); 2 m/s failed on seed 5 (1.2 m) | 0.059–0.126 m | **0.020–0.029 m** |
+| S12 at 4 m/s | – | – | 0.026–0.072 m |
+| S12 at 5 m/s | – | – | runs away (1.0–7.6 m) |
 
-S12 returns to the catalogue at 3 m/s with 1 m/s gusts and a criterion of at most 0.15 m of deck
-drift. At 15° the margin is small: seed 4 reached 0.126 m. At 20°, 4 m/s already failed
-(0.21–0.37 m) and 5 m/s drifted 0.9–1.35 m, so the wind limit of the demonstrator deck is about
-3 m/s. That is light air. A real road needs moorings or more lateral authority, and this ADR
-does not claim more.
+S12 is in the catalogue at 3 m/s with 1 m/s gusts and a limit of 0.15 m of deck drift. The
+simulated wind limit of the demonstrator deck is about 4 m/s. That is still light air; a real
+road needs moorings or more lateral authority, and this ADR does not claim more.
 
-Capture accuracy improved as a side effect. In S02 the misalignment at first contact is at most
-5.2 mm on seeds 1–5 (main: up to 7.1 mm, and 11.9 mm on seed 7), because free modules make the
-final corrections level.
+### Capture accuracy and the paused stroke
+
+S02 showed that the docking capture was sensitive to the rotor set for a reason that has little
+to do with it. During the insertion stroke the module follows the pocket only slowly. When a gust
+moves the partner by a centimetre, the module can meet the cone up to 18 mm off, against a
+capture range of 12 mm. That happened on 2 or 3 of 16 seeds with every variant tried, the
+upright rotors included (11.9 mm on seed 7 on main).
+
+The stroke now pauses before contact while the measured misalignment is above 1.5 × the
+alignment threshold, that is 9 mm (`hexa-drone/src/insertion.rs`). It goes on once the module
+has caught up. With the pause, S02 passes on all 16 seeds tried: at most 11.0 mm, and 1.0–7.4 mm
+on seeds 1–5.
+
+A free module (and a module alone in its slot, which nothing stops from tilting) pushes level up
+to its lateral authority and tilts for the rest of the demand. Tilt only, without the push, was
+tried as well and gave the same S02 spread (at most 11.6 mm).

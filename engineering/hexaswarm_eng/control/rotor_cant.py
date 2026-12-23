@@ -42,12 +42,37 @@ class Rotors:
 
     @property
     def vertical_factor(self) -> float:
-        """Share of the total rotor thrust that acts vertically when the module holds level."""
+        """Mean cosine of the cants: the vertical share of the rotor thrust *if* the sideways
+        components cancel at equal thrust. Check with :func:`level_thrust_factor`."""
         return float(np.mean([math.cos(math.radians(c)) for c in self.cant_deg]))
 
 
 def _bounds(n: int, failed: int | None, t_max: float) -> list[tuple[float, float]]:
     return [(0.0, 0.0) if i == failed else (0.0, t_max) for i in range(n)]
+
+
+def level_thrust_factor(r: Rotors) -> float:
+    """Largest vertical thrust the module can make level, with zero sideways force and zero
+    torque, as a share of ``n x thrust_max``. Equal to :attr:`Rotors.vertical_factor` only if the
+    cants cancel at equal thrust; a pattern that does not cancel loses much more (ADR-0009)."""
+    b = r.effectiveness()
+    n = b.shape[1]
+    res = linprog(-b[2], A_eq=b[[0, 1, 3, 4, 5]], b_eq=[0] * 5, bounds=_bounds(n, None, r.thrust_max), method="highs")
+    return -res.fun / (n * r.thrust_max) if res.status == 0 else 0.0
+
+
+def stray_force_after_failure(r: Rotors, weight: float, failed: int) -> float | None:
+    """Smallest sideways force (N, |Fx| + |Fy|) the module must accept at hover with zero torque
+    after rotor ``failed`` stops: five rotors cannot also hold the two lateral rows."""
+    b = r.effectiveness()
+    n = b.shape[1]
+    cost = np.r_[np.zeros(n), 1.0, 1.0]
+    pad = lambda row, ux, uy: np.r_[row, ux, uy]  # noqa: E731
+    a_ub = np.vstack([pad(b[0], -1, 0), pad(-b[0], -1, 0), pad(b[1], 0, -1), pad(-b[1], 0, -1)])
+    a_eq = np.hstack([b[2:], np.zeros((4, 2))])
+    bounds = _bounds(n, failed, r.thrust_max) + [(0.0, None), (0.0, None)]
+    res = linprog(cost, A_ub=a_ub, b_ub=np.zeros(4), A_eq=a_eq, b_eq=[weight, 0, 0, 0], bounds=bounds, method="highs")
+    return float(res.fun) if res.status == 0 else None
 
 
 def lateral_authority(r: Rotors, weight: float, directions: int = 24) -> float:
@@ -87,7 +112,7 @@ def full_control_after_failure(r: Rotors, weight: float, torque: float = 0.2, ya
 
 def search(radius: float, thrust_max: float, yaw_k: float, weight: float, cant_deg: float,
            min_lateral: float = 1.0) -> list[dict]:
-    """All PPNNPN-balanced spin patterns times cant patterns (-1, 0, +1 per rotor) with at
+    """All balanced spin patterns (three of each direction) times cant patterns (-1, 0, +1 per rotor) with at
     least ``min_lateral`` N of lateral authority, best first: most rotor failures tolerated,
     then most lateral authority."""
     spins = [s for s in itertools.product((1, -1), repeat=6) if sum(s) == 0 and s[0] == 1]

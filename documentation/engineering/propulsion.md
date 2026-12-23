@@ -40,15 +40,17 @@ The installed value multiplies by the grating thrust ratio at constant power
 
 | Case | mass | T/rotor | rpm | v_h | disk loading | battery power |
 |---|---|---|---|---|---|---|
-| free module, empty, 6S3P | 3.52 kg | 5.89 N | 17 250 | 11.5 m/s | 323 N/m² | **940 W** |
-| docked in a 7-module platform carrying 1/7 of the car, neighbour factor 0.97 | 3.88 kg | 6.49 N | 18 360 | 12.1 m/s | 356 N/m² | 1 134 W |
+| free module, empty, 6S3P | 3.52 kg | 5.85 N | 17 190 | 11.4 m/s | 321 N/m² | **929 W** |
+| docked in a 7-module platform carrying 1/7 of the car, neighbour factor 0.97 | 3.88 kg | 6.44 N | 18 290 | 12.0 m/s | 353 N/m² | 1 121 W |
 
 Power chain: `P_batt = 6 · P_shaft · (1 + K FM a²/4) · r_n^−1.5 / (η_motor η_esc) + P_avionics`
 with η_motor = 0.82, η_esc = 0.95, P_avionics = 15 W (all assumed).
 
-* Rotor thrust includes the canted rotors (ADR-0009): four rotors tilt by 15°, so the level module
-  gets cos 15° of their thrust vertically, 0.977 of the total.
-* Thrust-to-weight of the empty module: 71.1 N / (3.52 kg · g) = **2.06** (REQ-PROP-002 ≥ 2.0: met, small margin; with the low end of the C_T range it drops to 1.83).
+* Rotor thrust includes the canted rotors (ADR-0009): all six rotors tilt by 10°, alternating, so
+  their sideways parts cancel. In hover the module gets cos 10° = 0.985 of the rotor thrust
+  vertically; at full thrust 0.974, because the drag torque along the tilted axes must be
+  trimmed (LP, `level_thrust_factor`).
+* Thrust-to-weight of the empty module: 70.9 N / (3.52 kg · g) = **2.05** (REQ-PROP-002 ≥ 2.0: met, small margin; with the low end of the C_T range it drops to 1.82).
 * Docked with 1/7 of the car (3.88 kg, neighbour factor 0.97): T/W **1.81**, below 2.0. REQ-PROP-002
   is read as a free-module requirement; the loaded platform keeps 81 % thrust margin.
 * Yaw reaction torque per thrust at hover: Q/T = 0.0106 m.

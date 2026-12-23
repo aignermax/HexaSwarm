@@ -47,7 +47,7 @@ Two configurations are distinguished:
 |---|---|---|---|
 | REQ-PROP-001 | Hover by simulated rotor thrust only | no kinematic constraint on module poses in the sim | I (arch guard), S01 |
 | REQ-PROP-002 | Thrust-to-weight ≥ 2.0 per module (empty) | analysis + sim parameter | A |
-| REQ-PROP-003 | Rotor-out tolerance | hexarotor hovers with any one rotor failed (alone or docked). Calculated: a free module keeps full control after 4 of the 6 single failures (rotors 0, 3, 4, 5 with the canted set, ADR-0009); docked, its neighbours carry it | A, S16 (rotor 0) |
+| REQ-PROP-003 | Rotor-out tolerance | hexarotor hovers with any one rotor failed (alone or docked). Calculated: a free module keeps full control after 4 of the 6 single failures (rotors 0, 1, 4, 5 with the canted set, ADR-0009), accepting a stray sideways push of about 3 N; docked, its neighbours carry it | A, S16 (rotor 0) |
 | REQ-ELEC-001 | Mass closure | battery, structure, propulsion masses mutually consistent (iteration converged < 0.1 %) | A |
 | REQ-ELEC-002 | Hover endurance | demonstrator module ≥ 5 min hover to reserve (calculated) | A |
 | REQ-ELEC-003 | Emergency reserve | 20 % of usable energy reserved; module departs for exchange before reaching it | V, S18, S19 |

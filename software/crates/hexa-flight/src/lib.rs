@@ -18,7 +18,8 @@ pub(crate) mod tests {
     /// `params()` with the HX-500's canted rotors (ADR-0009).
     pub fn params_canted() -> ModuleParams {
         let mut p = params();
-        p.geometry.rotor_cant = [-15.0f64, 15.0, -15.0, 15.0, 0.0, 0.0].iter().map(|d| d.to_radians()).collect();
+        p.geometry.rotor_spin_pattern = vec![1.0, 1.0, -1.0, 1.0, -1.0, -1.0];
+        p.geometry.rotor_cant = [10.0f64, -10.0, 10.0, -10.0, 10.0, -10.0].iter().map(|d| d.to_radians()).collect();
         p
     }
 

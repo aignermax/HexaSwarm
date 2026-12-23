@@ -62,11 +62,11 @@ units. These matter for **light, temporary, reconfigurable platforms** at demons
 and as a research vehicle for distributed docking and control, not for heavy-lift transport.
 
 **The HX-500 demonstrator closes** (calculated): 3.52 kg module (6S3P Molicel P45B), hover
-power **940 W**, **11.3 min** hover to the 20 % reserve (9.0 min at end of life, 9.2 min docked
-with 1/7 of the car), thrust-to-weight **2.06** (1.81 docked with 1/7 of the car; both include the 2.3 % the canted rotors give up, ADR-0009), joint loads at 4 % (force) and 27 % (moment)
+power **929 W**, **11.4 min** hover to the 20 % reserve (9.1 min at end of life, 9.3 min docked
+with 1/7 of the car), thrust-to-weight **2.05** (1.81 docked with 1/7 of the car; both include what the canted rotors give up, ADR-0009), joint loads at 4 % (force) and 27 % (moment)
 of the dock limits under a moving 1:10 car with load factor 2. Open problems found: a 2 g
-manoeuvre near the reserve draws 155 A against a 135 A continuous rating (REQ-ELEC-004
-violated by 15 %); the car body blocks the inflow of the rotors beneath it; re-docking from
+manoeuvre near the reserve draws 152 A against a 135 A continuous rating (REQ-ELEC-004
+violated by 13 %); the car body blocks the inflow of the rotors beneath it; re-docking from
 above costs the lower rotors ~30 % thrust; platform elastic modes (2.9 Hz for 19 modules) sit
 inside the attitude-control bandwidth; the downwash reaches strong-gale speed (23 m/s).
 
@@ -91,21 +91,21 @@ thrust is a short-time rating.
 | demonstrator hover (calculated) | free, empty | docked, 1/7 car |
 |---|---|---|
 | mass | 3.52 kg | 3.88 kg |
-| thrust per rotor / rpm | 5.89 N / 17 250 | 6.49 N / 18 360 |
-| disk loading / induced velocity | 323 N/m² / 11.5 m/s | 356 N/m² / 12.1 m/s |
-| battery power | **940 W** | 1 134 W |
-| thrust-to-weight | 2.06 | 1.81 |
+| thrust per rotor / rpm | 5.85 N / 17 190 | 6.44 N / 18 290 |
+| disk loading / induced velocity | 321 N/m² / 11.4 m/s | 353 N/m² / 12.0 m/s |
+| battery power | **929 W** | 1 121 W |
+| thrust-to-weight | 2.05 | 1.81 |
 
 ## 2. Demonstrator energy (details: engineering/electrical.md)
 
 Mass closure over the parallel count of 6S·P Molicel P45B (documented cell: 4.5 Ah, 16.2 Wh,
-70 g, 45 A): endurance rises to a maximum of 13.8 min at P = 8 and then falls; T/W ≥ 2 allows
-P ≤ 3. **Decision: 6S3P** (was 6S2P): 292 Wh, 1.49 kg, 11.3 min. Continuous closure converges
+70 g, 45 A): endurance rises to a maximum of 13.9 min at P = 8 and then falls; T/W ≥ 2 allows
+P ≤ 3. **Decision: 6S3P** (was 6S2P): 292 Wh, 1.49 kg, 11.4 min. Continuous closure converges
 below 0.1 % (REQ-ELEC-001); 20 min has no closure. Rint model with assumed 15 mΩ cells:
-hover current 46 A at the reserve SOC. REQ-ELEC-004: the 2 g manoeuvre draws 155 A at the
-reserve (122 A full), above 135 A; the flight software should cap the load factor at 1.87 g
-near the reserve, and the requirement should be reworded. Energy per km of road: 1.47 kWh/km
-(7 modules) and 3.65 kWh/km (19 modules) at 1.5 m/s. Running cost ~1.4 EUR per module flight
+hover current 46 A at the reserve SOC. REQ-ELEC-004: the 2 g manoeuvre draws 152 A at the
+reserve (121 A full), above 135 A; the flight software should cap the load factor at 1.88 g
+near the reserve, and the requirement should be reworded. Energy per km of road: 1.45 kWh/km
+(7 modules) and 3.61 kWh/km (19 modules) at 1.5 m/s. Running cost ~1.4 EUR per module flight
 hour, 78 % of it battery wear.
 
 ## 3. Structure (details: engineering/structure.md)
@@ -255,7 +255,7 @@ Wake velocity 23 m/s (Beaufort 9) under every module; netting and test area must
 | parameter | old | new | reason |
 |---|---|---|---|
 | `deck.open_area_ratio` | 0.62 | 0.75 | grating hover-power penalty 17 % → 7 %; grating mass −34 % |
-| `battery.parallel` | 2 | 3 | longest endurance that keeps T/W ≥ 2 when free (11.3 min) |
+| `battery.parallel` | 2 | 3 | longest endurance that keeps T/W ≥ 2 when free (11.4 min) |
 | `structure.arm_section`, `rim_section` (new, assumed) | – | 15×15×1, 8×20×1 mm 6061 | frame stress < 5 % of yield |
 
 ## 8. Open issues

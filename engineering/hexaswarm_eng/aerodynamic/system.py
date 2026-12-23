@@ -38,8 +38,12 @@ class PropulsionConfig:
     neighbour_ratio: float
     grating_area_ratio: float
     cant_factor: float = 1.0
-    """Mean cosine of the rotor cant angles: the share of rotor thrust that acts vertically
-    when the canted rotors' sideways components cancel (ADR-0009)."""
+    """Mean cosine of the rotor cant angles: the vertical share of the rotor thrust in hover,
+    where the canted rotors run at (nearly) equal thrust and their sideways parts cancel."""
+    level_factor: float = 1.0
+    """Largest vertical thrust a level module makes with zero sideways force and zero torque,
+    as a share of all rotors at full thrust (an LP, ``control.rotor_cant.level_thrust_factor``).
+    Below ``cant_factor``: the drag torque along the tilted axes must be trimmed (ADR-0009)."""
 
     @classmethod
     def from_params(cls, p: Params, **overrides: float) -> "PropulsionConfig":
@@ -55,6 +59,7 @@ class PropulsionConfig:
             neighbour_ratio=1.0,
             grating_area_ratio=ModuleLayout.from_params(p).disk_to_duct_area_ratio,
             cant_factor=cant_factor(p),
+            level_factor=level_factor(p),
         )
         values.update(overrides)
         return cls(**values)  # type: ignore[arg-type]
@@ -114,6 +119,25 @@ def cant_factor(p: Params) -> float:
     return sum(math.cos(math.radians(c)) for c in cants) / n
 
 
+def level_factor(p: Params) -> float:
+    """:attr:`PropulsionConfig.level_factor` for the rotors in ``hx500.yaml``, with the reaction
+    torque ratio of the propeller at full thrust."""
+    from ..control.rotor_cant import Rotors, level_thrust_factor
+
+    n = int(p("geometry.rotor_count"))
+    try:
+        cants = [float(c) for c in p("geometry.rotor_cant")]
+    except KeyError:
+        return 1.0
+    prop = Propeller.from_params(p)
+    rho, fm = float(p("environment.air_density")), float(p("propulsion.figure_of_merit"))
+    t = prop.thrust_max(rho)
+    r = Rotors(radius=float(p("geometry.rotor_radius_position")),
+               spin=tuple(float(x) for x in p("geometry.rotor_spin_pattern")),
+               cant_deg=tuple((cants + [0.0] * n)[:n]), thrust_max=t, yaw_k=prop.yaw_torque_per_thrust(rho, fm, t))
+    return level_thrust_factor(r)
+
+
 def max_thrust_installed(cfg: PropulsionConfig, prop: Propeller) -> float:
     """Module thrust at the rotor RPM limit, including the grating loss.
 
@@ -121,7 +145,7 @@ def max_thrust_installed(cfg: PropulsionConfig, prop: Propeller) -> float:
     ``(1 + K FM a^2/4)^(-2/3)`` (:func:`deck.thrust_ratio_at_constant_power`).
     """
     ratio = deck.thrust_ratio_at_constant_power(cfg.deck_k, cfg.fm, cfg.grating_area_ratio) * cfg.neighbour_ratio
-    return cfg.rotor_count * prop.thrust_max(cfg.rho) * ratio * cfg.cant_factor
+    return cfg.rotor_count * prop.thrust_max(cfg.rho) * ratio * cfg.level_factor
 
 
 def layout_rotor_area(p: Params) -> float:

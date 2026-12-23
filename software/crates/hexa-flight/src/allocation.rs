@@ -11,10 +11,13 @@
 //! The minimum-norm solution is `t = Bᵀ(BBᵀ)⁺ w`. A failed rotor gets a zero column.
 //!
 //! When the request cannot be met, the allocator protects the axes in this order: collective
-//! thrust, roll and pitch, yaw, and lateral force last. The lateral force is the first thing
-//! given up. When even zero lateral force cannot be held together with the torques (a canted
-//! set with a failed rotor), the lateral rows are dropped: the module drifts sideways instead of
-//! losing attitude.
+//! thrust, roll and pitch, yaw, and lateral force last:
+//! 1. all six rows, with the requested lateral force scaled down as far as needed;
+//! 2. zero lateral force, with yaw scaled down;
+//! 3. thrust and roll/pitch exact, with the lateral force only *minimised* in the null space.
+//!    Five rotors cannot meet six rows, so after any single rotor failure a canted set ends up
+//!    here and pushes sideways by itself (about 3 N on the HX-500, ADR-0009). A free module
+//!    tilts against that push; in a structure, its neighbours hold it.
 
 use hexa_core::params::ModuleParams;
 use nalgebra::{Matrix6, Vector3, Vector6};
@@ -77,9 +80,11 @@ pub struct Allocation {
 }
 
 const FEASIBLE: f64 = 1e-6;
-/// Row masks: all six rows, or without the lateral force rows.
+/// Row masks: rows that must be met exactly, and rows only minimised in their null space.
 const ALL: [f64; 6] = [1.0; 6];
+const NONE: [f64; 6] = [0.0; 6];
 const NO_LATERAL: [f64; 6] = [0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
+const LATERAL: [f64; 6] = [1.0, 1.0, 0.0, 0.0, 0.0, 0.0];
 
 /// `Bᵀ (BBᵀ)⁺` with the pseudo-inverse from a symmetric eigendecomposition. Accurate for the
 /// badly scaled yaw row and well defined when uncanted or failed rotors make `BBᵀ` singular.
@@ -113,13 +118,13 @@ impl Allocator {
         self.failed
     }
 
-    /// Redistributed pseudo-inverse over the rows selected by `mask`. It solves with the free
-    /// rotors, pins the worst violator to its bound and repeats. This uses the null space, which
-    /// a plain pseudo-inverse ignores. Returns thrusts within bounds and the residual norm.
-    fn redistribute(&self, mask: &[f64; 6], w: Vector6<f64>) -> (Vector6<f64>, f64) {
-        let rows = Matrix6::from_diagonal(&Vector6::from_column_slice(mask));
-        let b = rows * self.b;
-        let w = rows * w;
+    /// Redistributed pseudo-inverse. It meets the rows in `hard` and, in what is left of the
+    /// null space, minimises the residual of the rows in `soft`. It then pins the worst bound
+    /// violator and repeats; that uses the null space, which a plain pseudo-inverse ignores.
+    /// Returns thrusts within bounds and the residual norm of the hard rows.
+    fn redistribute(&self, hard: &[f64; 6], soft: &[f64; 6], w: Vector6<f64>) -> (Vector6<f64>, f64) {
+        let h = Matrix6::from_diagonal(&Vector6::from_column_slice(hard));
+        let sm = Matrix6::from_diagonal(&Vector6::from_column_slice(soft));
         let mut fixed: [Option<f64>; 6] = [None; 6];
         for i in 0..6 {
             if self.failed[i] {
@@ -128,7 +133,7 @@ impl Allocator {
         }
         let mut t = Vector6::zeros();
         for _ in 0..7 {
-            let mut b_free = b;
+            let mut b_free = self.b;
             let mut t_fixed = Vector6::zeros();
             for i in 0..6 {
                 if let Some(v) = fixed[i] {
@@ -136,7 +141,56 @@ impl Allocator {
                     t_fixed[i] = v;
                 }
             }
-            t = pseudo_inverse(&b_free) * (w - b * t_fixed) + t_fixed;
+            let rest = w - self.b * t_fixed;
+            let bh = h * b_free;
+            let ph = pseudo_inverse(&bh);
+            let tf = ph * (h * rest);
+            t = tf + t_fixed;
+            let free: Vec<usize> = (0..6).filter(|i| fixed[*i].is_none()).collect();
+            // Null space of the hard rows among the free rotors only (a pinned rotor's own axis is
+            // trivially in the null space of `bh`, but it must not move).
+            let keep = Matrix6::from_diagonal(&Vector6::from_fn(|i, _| if fixed[i].is_none() { 1.0 } else { 0.0 }));
+            let null = keep * (Matrix6::identity() - ph * bh) * keep;
+            // Soft target: the step along the null space that best meets the soft rows.
+            let bs = sm * b_free;
+            let step =
+                if soft.iter().any(|x| *x > 0.0) { null * pseudo_inverse(&(bs * null)) * (sm * rest - bs * tf) } else { Vector6::zeros() };
+            if null.trace().round() as i64 == 1 {
+                // One free direction v (one rotor out, four hard rows): every solution of the
+                // hard rows is t + a·v. Take the a nearest the soft target that keeps all free
+                // rotors in bounds; this is exact, where pinning alone can miss it.
+                let col = (0..6).map(|k| null.column(k).into_owned()).max_by(|a, b| a.norm().total_cmp(&b.norm())).unwrap_or_default();
+                let v = col.normalize();
+                let (mut lo, mut hi) = (f64::NEG_INFINITY, f64::INFINITY);
+                for &i in &free {
+                    if v[i].abs() < 1e-12 {
+                        if t[i] < -1e-9 || t[i] > self.t_max + 1e-9 {
+                            lo = f64::INFINITY;
+                        }
+                        continue;
+                    }
+                    let (a, b) = ((-t[i]) / v[i], (self.t_max - t[i]) / v[i]);
+                    lo = lo.max(a.min(b));
+                    hi = hi.min(a.max(b));
+                }
+                if lo <= hi {
+                    t += v * step.dot(&v).clamp(lo, hi);
+                    break;
+                }
+            } else if soft.iter().any(|x| *x > 0.0) {
+                // Move towards the soft target only as far as the bounds allow (line search).
+                let mut alpha: f64 = 1.0;
+                for &i in &free {
+                    if t[i] < -1e-12 || t[i] > self.t_max + 1e-12 {
+                        alpha = 0.0;
+                    } else if step[i] < 0.0 {
+                        alpha = alpha.min(-t[i] / step[i]);
+                    } else if step[i] > 0.0 {
+                        alpha = alpha.min((self.t_max - t[i]) / step[i]);
+                    }
+                }
+                t += step * alpha.max(0.0);
+            }
             let worst = (0..6)
                 .filter(|i| fixed[*i].is_none())
                 .map(|i| (i, (-t[i]).max(t[i] - self.t_max)))
@@ -148,25 +202,25 @@ impl Allocator {
             }
         }
         let t = t.map(|v| v.clamp(0.0, self.t_max));
-        let err = (b * t - w).norm();
+        let err = (h * (self.b * t - w)).norm();
         (t, err)
     }
 
     /// Largest k in [0, 1] for which `make(k)` is feasible on the rows of `mask` (bisection),
     /// with its solution. Returns `None` when not even k = 0 is feasible.
-    fn best_scale(&self, mask: &[f64; 6], make: impl Fn(f64) -> Vector6<f64>) -> Option<(f64, Vector6<f64>)> {
-        let (t1, e1) = self.redistribute(mask, make(1.0));
+    fn best_scale(&self, (hard, soft): (&[f64; 6], &[f64; 6]), make: impl Fn(f64) -> Vector6<f64>) -> Option<(f64, Vector6<f64>)> {
+        let (t1, e1) = self.redistribute(hard, soft, make(1.0));
         if e1 < FEASIBLE {
             return Some((1.0, t1));
         }
-        let (t0, e0) = self.redistribute(mask, make(0.0));
+        let (t0, e0) = self.redistribute(hard, soft, make(0.0));
         if e0 >= FEASIBLE {
             return None;
         }
         let (mut lo, mut hi, mut best) = (0.0, 1.0, t0);
         for _ in 0..12 {
             let mid = 0.5 * (lo + hi);
-            let (t, e) = self.redistribute(mask, make(mid));
+            let (t, e) = self.redistribute(hard, soft, make(mid));
             if e < FEASIBLE {
                 lo = mid;
                 best = t;
@@ -183,21 +237,26 @@ impl Allocator {
         let w = wrench.rows();
         let fz = w[2].clamp(0.0, self.t_max * usable);
         let with = |fx: f64, fy: f64, tx: f64, ty: f64, tz: f64| Vector6::new(fx, fy, fz, tx, ty, tz);
+        let exact = (&ALL, &NONE);
+        let loose = (&NO_LATERAL, &LATERAL);
         let (lateral_scale, rp_scale, yaw_scale, t) =
-            if let Some((k, t)) = self.best_scale(&ALL, |k| with(w[0] * k, w[1] * k, w[3], w[4], w[5])) {
+            if let Some((k, t)) = self.best_scale(exact, |k| with(w[0] * k, w[1] * k, w[3], w[4], w[5])) {
                 (k, 1.0, 1.0, t)
-            } else if let Some((yaw, t)) = self.best_scale(&NO_LATERAL, |k| with(0.0, 0.0, w[3], w[4], w[5] * k)) {
+            } else if let Some((yaw, t)) = self.best_scale(exact, |k| with(0.0, 0.0, w[3], w[4], w[5] * k)) {
+                (0.0, 1.0, yaw, t)
+            } else if let Some((yaw, t)) = self.best_scale(loose, |k| with(0.0, 0.0, w[3], w[4], w[5] * k)) {
                 (0.0, 1.0, yaw, t)
             } else {
-                let rp = self.best_scale(&NO_LATERAL, |k| with(0.0, 0.0, w[3] * k, w[4] * k, 0.0));
-                let (rp, t) = rp.unwrap_or_else(|| (0.0, self.redistribute(&NO_LATERAL, with(0.0, 0.0, 0.0, 0.0, 0.0)).0));
+                let rp = self.best_scale(loose, |k| with(0.0, 0.0, w[3] * k, w[4] * k, 0.0));
+                let (rp, t) = rp.unwrap_or_else(|| (0.0, self.redistribute(&NO_LATERAL, &LATERAL, with(0.0, 0.0, 0.0, 0.0, 0.0)).0));
                 (0.0, rp, 0.0, t)
             };
         let mut thrusts = [0.0; 6];
         for i in 0..6 {
             thrusts[i] = if self.failed[i] { 0.0 } else { t[i] };
         }
-        Allocation { thrusts, lateral_scale, rp_scale, yaw_scale, thrust_saturated: fz < w[2] - 1e-9 }
+        let delivered = (self.b * Vector6::from_column_slice(&thrusts))[2];
+        Allocation { thrusts, lateral_scale, rp_scale, yaw_scale, thrust_saturated: delivered < w[2] - 1e-6 }
     }
 
     /// Wrench produced by a set of rotor thrusts.

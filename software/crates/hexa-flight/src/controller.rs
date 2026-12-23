@@ -98,7 +98,12 @@ impl FlightController {
     }
 
     pub fn set_failed_rotors(&mut self, failed: [bool; 6]) {
+        if failed == self.allocator.failed() {
+            return;
+        }
         self.allocator.set_failed(failed);
+        // Five rotors cannot push sideways level: the module goes back to tilting (ADR-0009).
+        self.lateral_max = self.allocator.lateral_authority(self.mass * self.gravity);
     }
 
     /// Schedules the attitude loops for a plant `scale` times the module's own inertia.

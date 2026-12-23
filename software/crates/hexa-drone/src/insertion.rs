@@ -3,8 +3,11 @@
 //! 1. Align: hover at a standoff in front of the pocket. Correct position and yaw from the
 //!    fiducial observations of the neighbours' faces until every target face is within half
 //!    the cone's capture radius.
-//! 2. Insert: move straight in at low speed with the correction frozen, so the module never
-//!    chases a structure it is pushing. Stop when every target face is load-bearing.
+//! 2. Insert: move straight in at low speed, following the pocket slowly, so the module never
+//!    chases a structure it is pushing. While the measured misalignment is above
+//!    `HOLD_FACTOR` × `lateral_ready` and the cones have not met yet, the stroke pauses: a gust
+//!    that moves the pocket by a centimetre is corrected before contact, not captured by the
+//!    cone. Stop when every target face is load-bearing.
 //! 3. Back off and retry when insertion does not complete in time.
 
 use std::collections::BTreeSet;
@@ -17,6 +20,8 @@ use crate::faces::FaceView;
 
 /// Time constant (s) with which the pocket estimate follows the structure during the stroke.
 const INSERT_TRACKING: f64 = 0.5;
+/// Misalignment, as a multiple of `lateral_ready`, above which the stroke pauses before contact.
+const HOLD_FACTOR: f64 = 1.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct InsertionConfig {
@@ -156,9 +161,14 @@ impl Insertion {
             Phase::Insert { depth, time } => {
                 // Keep following the pocket while pressing in: a floating structure moves by
                 // centimetres in the seconds the stroke takes.
-                self.observe(nav, views, pocket, (dt / INSERT_TRACKING).min(1.0));
+                if let Some((lat, yaw, _)) = self.observe(nav, views, pocket, (dt / INSERT_TRACKING).min(1.0)) {
+                    let (fl, fy) = self.misalignment.unwrap_or((lat, yaw));
+                    self.misalignment = Some((fl + (lat - fl) * 0.2, fy + (yaw - fy) * 0.2));
+                }
                 let base = pocket.slot_world + self.bias;
-                let depth = (depth + c.insert_speed * dt).min(c.standoff + c.press);
+                let off = self.misalignment.is_some_and(|(fl, _)| fl > HOLD_FACTOR * c.lateral_ready);
+                let speed = if off && depth < c.standoff { 0.0 } else { c.insert_speed };
+                let depth = (depth + speed * dt).min(c.standoff + c.press);
                 let time = time + dt;
                 if time > c.insert_timeout {
                     self.retries += 1;
@@ -274,6 +284,30 @@ mod tests {
         }
         assert!(pocket.all_bearing, "seated in the moved pocket: {p:?}, drift {drift}");
         assert_eq!(ins.retries, 0, "seated on the first stroke, not after a fresh alignment");
+    }
+
+    #[test]
+    fn the_stroke_pauses_while_a_gust_has_moved_the_pocket_out_of_reach() {
+        let targets: BTreeSet<Face> = [Face::new(3).unwrap()].into();
+        let slot = Vector3::new(1.0, 0.0, 0.6);
+        let pocket = Pocket { slot_world: slot, out: Vector3::new(1.0, 0.0, 0.0), targets: &targets, dock_gap: 0.004, all_bearing: false };
+        let mut ins = Insertion::new(InsertionConfig::default(), 0.0);
+        ins.phase = Phase::Insert { depth: 0.01, time: 0.0 };
+        ins.misalignment = Some((0.0, 0.0));
+        // The module stands 15 mm beside the pocket (it has not caught up yet), 4 cm out.
+        let p = slot + Vector3::new(0.04, -0.015, 0.0);
+        for _ in 0..50 {
+            ins.step(&nav(p), &views(Vector3::new(-0.044, 0.015, 0.0)), &pocket, 0.02);
+        }
+        let Phase::Insert { depth, .. } = ins.phase else { panic!("still inserting") };
+        assert!(depth < 0.012, "the stroke waited for the module to catch up: depth {depth}");
+        // Caught up: the stroke goes on.
+        let p = slot + Vector3::new(0.04, 0.0, 0.0);
+        for _ in 0..50 {
+            ins.step(&nav(p), &views(Vector3::new(-0.044, 0.0, 0.0)), &pocket, 0.02);
+        }
+        let Phase::Insert { depth, .. } = ins.phase else { panic!("still inserting") };
+        assert!(depth > 0.02, "inserting again: depth {depth}");
     }
 
     #[test]
