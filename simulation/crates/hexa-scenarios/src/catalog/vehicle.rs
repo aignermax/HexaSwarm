@@ -44,7 +44,9 @@ pub fn s06_at(p: &Parameters, seed: u64, speed: f64) -> Setup {
         3.0,
         speed,
     );
-    crossing_criteria(s, p, 2.8).expect(no_broken_links())
+    // The driver stops at station 2.2 m, 2.8 m from the start; 5 cm below that, so the criterion
+    // asks for the station and not for sub-millimetre overshoot.
+    crossing_criteria(s, p, 2.75).expect(no_broken_links())
 }
 
 pub fn s07_fast_crossing(p: &Parameters, seed: u64) -> Setup {
