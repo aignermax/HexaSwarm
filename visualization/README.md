@@ -17,3 +17,6 @@ python -m http.server -d visualization 8765    # http://127.0.0.1:8765/#s09@60
 everything else is in this folder. A copy runs as a shareable Claude artifact: https://claude.ai/artifact/T8YGW6bEB429AcpGpSybx7 (private until shared).
 The committed replays were recorded with the rotor set of ADR-0009 on seed 1. Re-export them
 when the physics or the controllers change.
+
+`?embed` shows the scene only (used as the website hero). Opened from `file://`, the viewer
+loads `replays/<id>.js` instead of fetching JSON; `site/build.py` writes those next to the copy.
