@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HexaSwarm flying road replay</title>
+<meta name="claude:search" content="Interactive 3D replay of HexaSwarm simulation runs: hexagonal flying modules dock into a platform that a small vehicle drives across, while rear modules fly round and re-dock ahead. Play, pause, scrub and orbit the camera; switch between scenarios such as the recycling road, crosswind, rotor failure and emergency descent. A sky-blue scene with aluminium modules and an orange vehicle, plus a panel of the scenario's pass or fail criteria.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+<main id="app">
+  <div id="stage" aria-label="3D view of the simulation"></div>
+  <header id="top">
+    <h1>Flying road replay</h1>
+    <label class="pick"><span>Scenario</span>
+      <select id="scenario"></select>
+    </label>
+  </header>
+  <aside id="panel">
+    <h2 id="title">Loading…</h2>
+    <p id="desc"></p>
+    <p id="evidence">Simulated in HexaSwarm's physics model. Nothing here has been built or measured.</p>
+    <dl id="readout"></dl>
+    <ul id="criteria"></ul>
+    <ol id="events"></ol>
+  </aside>
+  <footer id="bar">
+    <button id="play" type="button" aria-label="Play or pause">Pause</button>
+    <input id="time" type="range" min="0" max="1000" value="0" step="1" aria-label="Time">
+    <output id="clock">0.0 s</output>
+    <select id="speed" aria-label="Playback speed">
+      <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+    </select>
+    <label class="tog"><input id="follow" type="checkbox" checked> Follow</label>
+  </footer>
+  <div id="load" role="status">Loading the replay…</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="viewer.js"></script>
+</body>
+</html>

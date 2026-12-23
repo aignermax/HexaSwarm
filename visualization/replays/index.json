@@ -1,0 +1,32 @@
+[
+ {
+  "id": "S03",
+  "title": "Autonomous assembly from the ground",
+  "file": "S03.json",
+  "passed": true
+ },
+ {
+  "id": "S09",
+  "title": "Recycling road: rear modules re-dock ahead",
+  "file": "S09.json",
+  "passed": true
+ },
+ {
+  "id": "S12",
+  "title": "Crossing in a gusty crosswind",
+  "file": "S12.json",
+  "passed": true
+ },
+ {
+  "id": "S16",
+  "title": "Rotor failure under the vehicle",
+  "file": "S16.json",
+  "passed": true
+ },
+ {
+  "id": "S20",
+  "title": "Controlled emergency descent",
+  "file": "S20.json",
+  "passed": true
+ }
+]
