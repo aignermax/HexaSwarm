@@ -67,7 +67,7 @@ def hard_stops() -> dict:
 def retention_path() -> dict:
     """Stresses at the pull-out hard stop under the required retention (calculated)."""
     f = val("docking.latch_retention_force")
-    ear_h = (D.ZC1 - D.ZC0) * 1e-3
+    ear_h = (D.EAR_Z[1] - D.EAR_Z[0]) * 1e-3
     ear_u = (D.EAR[1] - D.EAR[0]) * 1e-3
     ear_d = D.EAR[2] * 1e-3
     # two ears bearing on the slot faces; root shear and bending of each ear

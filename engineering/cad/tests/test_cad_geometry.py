@@ -106,15 +106,49 @@ def test_dock_faces_alternate_and_secondary_pins_mirror():
     # probe secondary at +t meets receptacle hole at -t of the neighbour (t flips across a joint)
     assert dock.SEC_T > 0
     assert dock.MOUTH_R - dock.PIN_R == pytest.approx(mm("docking.capture_radius"))
-    # when the dowel tip reaches its mouth, the primary pin has already centred the faces:
-    # residual lateral error in the primary cone + 5 deg roll error at the dowel radius must lie
-    # inside the dowel's capture radius
-    depth_at_dowel_entry = dock.PROTRUDE - dock.SEC_P
-    residual = max(0.0, dock.CONE_DEPTH - depth_at_dowel_entry) * math.tan(dock.HALF_ANGLE)
-    roll = dock.SEC_T * math.sin(math.radians(5.0))
-    assert residual + roll < dock.SEC_MOUTH - dock.SEC_D / 2
-    # the latch notch lies in the bolt plane when the faces are dock_gap apart
-    assert dock.PIN_TIP_DEPTH < dock.BORE_DEPTH
+
+
+def test_docked_pin_seats_without_contact_and_latches():
+    """Docked at the nominal gap: the pin touches neither core, cone, bolt nor housing; its tip
+    clears the flat bore bottom by 0.3..1.0 mm (and the web hole edge); the ejector stem rests on the tip; and the
+    bolt really sits in the notch: 0.6 mm of pull-out brings the notch shoulder onto it."""
+    pin = dock.probe_pin()
+    seated = dock.docked(pin).val()
+    for part in (dock.latch_core(), dock.float_nose(), dock.latch_bolt(), dock.receptacle_housing(),
+                 dock.ejector_plunger()):
+        assert seated.intersect(part.val()).Volume() < 1e-3, part
+    core = dock.latch_core().val()
+    clearance = dock.BORE_DEPTH - dock.PIN_TIP_DEPTH
+    assert 0.3 <= clearance <= 1.0
+    assert dock.docked(pin, pull_out=-(clearance - 0.05)).val().intersect(core).Volume() < 1e-3
+    # the Ø3 tip (r 1.5) enters the Ø4.2 web hole; the 35° nose meets the hole edge a little deeper
+    edge = clearance + (dock.EJ_HOLE_R - dock.NOSE_TIP_R) / math.tan(dock.HALF_ANGLE)
+    assert dock.docked(pin, pull_out=-(edge - 0.05)).val().intersect(core).Volume() < 1e-3
+    assert dock.docked(pin, pull_out=-(edge + 0.3)).val().intersect(core).Volume() > 0.01
+    assert dock.ejector_plunger().translate((0.1, 0, 0)).val().intersect(seated).Volume() > 1e-3
+    bolt = dock.latch_bolt().val()
+    assert dock.docked(pin, pull_out=0.3).val().intersect(bolt).Volume() < 1e-3
+    assert dock.docked(pin, pull_out=0.6).val().intersect(bolt).Volume() > 0.1
+
+
+def test_bolt_rests_on_its_upper_stop_at_the_locked_height():
+    """Undocked, the spring lifts the bolt only until its slot bottom meets the Ø2 stop pin,
+    which sits at the locked height; retracted, the bolt top clears the pin body."""
+    bolt, stop = dock.latch_bolt().val(), dock.stop_pin().val()
+    assert bolt.intersect(stop).Volume() < 1e-3
+    assert dock.latch_bolt().translate((0, 0, 0.2)).val().intersect(stop).Volume() > 1e-3
+    assert dock.latch_bolt(locked=False).val().BoundingBox().zmax < dock.PZ - dock.PIN_R - 1.0
+
+
+def test_latch_core_bolt_slot_is_open_from_the_top_with_full_radius_ends():
+    core = dock.latch_core().val()
+    probe = cq.Workplane("XY").box(dock.BOLT_T, dock.BOLT_W, 0.5).translate(
+        (dock.UB, 0, dock.ZC1 - 0.25)).val()
+    assert probe.intersect(core).Volume() < 1e-3                 # bolt section passes the top face
+    corners = [(dock.U_BOLT[0], -dock.BOLT_W / 2), (dock.U_BOLT[1], dock.BOLT_W / 2)]
+    for u, t in corners:                                         # the square corners clear the slot ends
+        pt = cq.Workplane("XY").box(0.2, 0.2, 0.5).translate((u, t, dock.PZ - 10.0)).val()
+        assert pt.intersect(core).Volume() < 1e-6, (u, t)
 
 
 def test_propeller_handedness_follows_spin_pattern():

@@ -292,15 +292,15 @@ cad:
     mass_split:         {value: {fc: 0.040, cm5: 0.045, lidar: 0.007, uwb: 0.004, camera: 0.014, radio: 0.010}, unit: "-", kind: assumed, note: "fractions of avionics_mass x 1/0.12; sum = avionics_mass"}
   dock:
     primary_z:          {value: -0.004, unit: m, kind: decision, note: "probe pin axis height"}
-    pin_protrusion:     {value: 0.040, unit: m, kind: decision, note: "from the probe face plane"}
+    pin_protrusion:     {value: 0.027, unit: m, kind: decision, note: "from the probe face plane; short so that a corner module can withdraw 30° off the pin axis (docking_concepts.md section 3.6): full diameter reaches only 0.86 mm into the 10 H8 land"}
     pin_embed:          {value: 0.018, unit: m, kind: decision}
     pin_bore_d:         {value: 0.005, unit: m, kind: decision, note: "lightening bore in the pin"}
     notch_depth:        {value: 0.0025, unit: m, kind: decision, note: "latch notch, one-sided flat on the pin"}
-    latch_depth:        {value: 0.030, unit: m, kind: decision, note: "latch bolt plane, measured from the receptacle face plane"}
-    secondary_d:        {value: 0.006, unit: m, kind: decision, note: "ISO 8734 dowel 6 x 30, anti-roll pin"}
-    secondary_protrusion: {value: 0.020, unit: m, kind: decision}
-    secondary_t:        {value: 0.028, unit: m, kind: decision, note: "probe faces +t, receptacle faces -t (mirror)"}
-    secondary_mouth_r:  {value: 0.007, unit: m, kind: decision}
+    latch_depth:        {value: 0.014, unit: m, kind: decision, note: "latch bolt plane, measured from the receptacle face plane; the notch must lie on the full-diameter part of the pin, in front of the land"}
+    secondary_d:        {value: 0.006, unit: m, kind: decision, note: "ISO 8734 dowel 6 x 20, anti-roll pin; runs in a horizontal groove open in t, so it stops roll (z) but not the oblique withdrawal (u, t)"}
+    secondary_protrusion: {value: 0.012, unit: m, kind: decision, note: "8 mm into the receptacle groove when docked"}
+    secondary_t:        {value: 0.030, unit: m, kind: decision, note: "probe faces +t, receptacle faces -t (mirror); clears the floating cone by 1.9 mm at the end of its oblique travel"}
+    secondary_mouth_r:  {value: 0.011, unit: m, kind: decision, note: "half height (z) of the anti-roll groove mouth; the lead-in closes at 60° from u to 4 mm (dowel radius + float)"}
     pad_t:              {value: 0.018, unit: m, kind: decision}
     pad_z:              {value: [-0.034, 0.026], unit: m, kind: decision}
     pad_size:           {value: 0.008, unit: m, kind: decision}
@@ -310,7 +310,7 @@ cad:
     spring_rate:        {value: 1000.0, unit: N/m, kind: assumed, note: "small compression spring, e.g. 0.5 mm wire, OD 5 mm"}
     spring_preload:     {value: 6.0, unit: N, kind: decision}
     servo_torque:       {value: 0.15, unit: N*m, kind: assumed, note: "9 g-class metal-gear micro servo, to be confirmed on the chosen part"}
-    servo_horn_radius:  {value: 0.008, unit: m, kind: decision}
+    servo_horn_radius:  {value: 0.00205, unit: m, kind: decision, note: "crank radius of the over-centre latch cam HX-PR-10: 180° pull 2 r = 4.1 mm >= bolt travel, dead centre holds the bolt retracted unpowered"}
     servo_mass:         {value: 0.009, unit: kg, kind: assumed}
     servo_box:          {value: [0.012, 0.023, 0.025], unit: m, kind: assumed, note: "(u, t, z) envelope"}
     sensor_mass:        {value: 0.004, unit: kg, kind: assumed, note: "2 Hall sensors, magnet, strain-gauge bridge per receptacle"}

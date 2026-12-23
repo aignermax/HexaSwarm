@@ -2,27 +2,27 @@
   "source": "engineering/cad/mass_properties.py (CadQuery model engineering/cad/assembly.py)",
   "status": "preliminary, calculated from CAD; not measured",
   "frame": "module body frame: origin hex centre, z=0 mid-height of body, z up, metres",
-  "mass_kg": 3.3512,
+  "mass_kg": 3.4294,
   "com_m": [
-    0.00104,
-    0.00014,
-    -0.00831
+    0.00102,
+    0.00013,
+    -0.00871
   ],
   "inertia_kgm2": [
     [
-      0.04319,
+      0.044456,
       0.000195,
-      -4.1e-05
+      -4.2e-05
     ],
     [
       0.000195,
-      0.044914,
-      -2.5e-05
+      0.04618,
+      -2.6e-05
     ],
     [
-      -4.1e-05,
-      -2.5e-05,
-      0.083768
+      -4.2e-05,
+      -2.6e-05,
+      0.086309
     ]
   ],
   "parts": [
@@ -44,7 +44,7 @@
     },
     {
       "name": "HX-AL-01 Motor arm",
-      "material": "EN AW-6061-T6 plate",
+      "material": "EN AW-6061-T6 (plate or bar, see process)",
       "count": 6,
       "mass_kg": 0.02776,
       "process": "CNC mill, 3 mm plate, 2 setups",
@@ -92,9 +92,9 @@
     },
     {
       "name": "HX-AL-02 Dock spoke",
-      "material": "EN AW-6061-T6 plate",
+      "material": "EN AW-6061-T6 (plate or bar, see process)",
       "count": 6,
-      "mass_kg": 0.01199,
+      "mass_kg": 0.01215,
       "process": "CNC mill, 3 mm plate, 1 setup",
       "mass_source": "CAD volume x density"
     },
@@ -102,13 +102,13 @@
       "name": "HX-PR-07 Probe housing",
       "material": "PA12-CF, FDM",
       "count": 3,
-      "mass_kg": 0.02788,
+      "mass_kg": 0.02786,
       "process": "FDM print",
       "mass_source": "CAD volume x density"
     },
     {
       "name": "HX-AL-04 Pin block",
-      "material": "EN AW-6061-T6 plate",
+      "material": "EN AW-6061-T6 (plate or bar, see process)",
       "count": 3,
       "mass_kg": 0.02231,
       "process": "CNC mill, block, 3 setups",
@@ -118,15 +118,15 @@
       "name": "HX-ST-01 Probe pin",
       "material": "1.4305 bar",
       "count": 3,
-      "mass_kg": 0.02757,
+      "mass_kg": 0.0204,
       "process": "CNC mill in collet block, 3 setups (no lathe)",
       "mass_source": "CAD volume x density"
     },
     {
-      "name": "HX-BY-01 Dowel pin ISO 8734 6x30",
+      "name": "HX-BY-01 Dowel pin ISO 8734 6x20",
       "material": "ISO 8734 dowel",
       "count": 3,
-      "mass_kg": 0.00666,
+      "mass_kg": 0.00444,
       "process": "purchased",
       "mass_source": "CAD volume x density"
     },
@@ -134,40 +134,40 @@
       "name": "HX-PR-08 Receptacle housing",
       "material": "PA12-CF, FDM",
       "count": 3,
-      "mass_kg": 0.02696,
+      "mass_kg": 0.01943,
       "process": "FDM print",
       "mass_source": "CAD volume x density"
     },
     {
       "name": "HX-AL-05 Floating latch core",
-      "material": "EN AW-6061-T6 plate",
+      "material": "EN AW-6061-T6 (plate or bar, see process)",
       "count": 3,
-      "mass_kg": 0.0234,
-      "process": "CNC mill, block, 3 setups",
+      "mass_kg": 0.04778,
+      "process": "CNC mill, block, 4 setups",
       "mass_source": "CAD volume x density"
     },
     {
       "name": "HX-PR-09 Floating lead-in cone",
       "material": "PA12-CF, FDM",
       "count": 3,
-      "mass_kg": 0.01237,
+      "mass_kg": 0.00482,
       "process": "FDM print",
       "mass_source": "CAD volume x density"
     },
     {
-      "name": "HX-AL-07 Insert carrier",
-      "material": "EN AW-6061-T6 plate",
+      "name": "HX-AL-07 Insert carrier, lower half",
+      "material": "EN AW-6061-T6 (plate or bar, see process)",
       "count": 3,
-      "mass_kg": 0.03851,
+      "mass_kg": 0.04895,
       "process": "CNC mill, block, 2 setups",
       "mass_source": "CAD volume x density"
     },
     {
-      "name": "HX-AL-08 Carrier cap",
-      "material": "EN AW-6061-T6 plate",
+      "name": "HX-AL-08 Insert carrier, upper half",
+      "material": "EN AW-6061-T6 (plate or bar, see process)",
       "count": 3,
-      "mass_kg": 0.00867,
-      "process": "CNC mill, 6 mm plate, 1 setup",
+      "mass_kg": 0.0224,
+      "process": "CNC mill, block, 2 setups",
       "mass_source": "CAD volume x density"
     },
     {
@@ -180,9 +180,9 @@
     },
     {
       "name": "HX-AL-06 Latch bolt",
-      "material": "EN AW-6061-T6 plate",
+      "material": "EN AW-6061-T6 (plate or bar, see process)",
       "count": 3,
-      "mass_kg": 0.00071,
+      "mass_kg": 0.00061,
       "process": "CNC mill, 3 mm plate, 2 setups",
       "mass_source": "CAD volume x density"
     },
@@ -193,6 +193,38 @@
       "mass_kg": 0.0005,
       "process": "purchased",
       "mass_source": "yaml (purchased)"
+    },
+    {
+      "name": "HX-BY-07 Bolt stop pin ISO 8734 2x8",
+      "material": "ISO 8734 dowel",
+      "count": 3,
+      "mass_kg": 0.0002,
+      "process": "purchased",
+      "mass_source": "CAD volume x density"
+    },
+    {
+      "name": "HX-ST-02 Ejector plunger (stem + magnet head)",
+      "material": "1.4305 bar",
+      "count": 3,
+      "mass_kg": 0.00096,
+      "process": "CNC mill in collet block, 1 setup; magnet bonded",
+      "mass_source": "CAD volume x density"
+    },
+    {
+      "name": "HX-BY-06 Ejector spring (compression, d 0.5, De 5, L0 11)",
+      "material": "purchased",
+      "count": 3,
+      "mass_kg": 0.0003,
+      "process": "purchased",
+      "mass_source": "yaml (purchased)"
+    },
+    {
+      "name": "HX-PR-10 Latch cam (over-centre crank)",
+      "material": "PA12-CF, FDM",
+      "count": 3,
+      "mass_kg": 0.00032,
+      "process": "FDM print",
+      "mass_source": "CAD volume x density"
     },
     {
       "name": "HX-BY-03 Latch servo, 9 g micro class",
@@ -220,7 +252,7 @@
     },
     {
       "name": "HX-AL-03 Hub plate",
-      "material": "EN AW-6061-T6 plate",
+      "material": "EN AW-6061-T6 (plate or bar, see process)",
       "count": 1,
       "mass_kg": 0.10403,
       "process": "CNC mill, 2 mm plate, 1 setup",

@@ -6,6 +6,7 @@ import math
 
 from params import G, REPO, is_probe_face, mm, val
 from parts import dock as D
+import dock_calcs as C
 import float_mount as FM
 
 OUT = REPO / "engineering" / "generated" / "dock_geometry.json"
@@ -48,8 +49,9 @@ def build() -> dict:
         else:
             ub = sum(D.U_BOLT) / 2
             f["latch_bolt_m"] = face_point(i, ub, 0, D.BOLT_TOP)
-            f["hall_latch_m"] = face_point(i, ub, D.CT - 1.0, D.BOLT_TOP - D.BOLT_L - D.TRAVEL / 2)
-            f["hall_pin_seated_m"] = face_point(i, D.CU0 + 1.5, 0, D.PZ)
+            f["hall_latch_m"] = face_point(i, D.U_BOLT[0] - 3.0, 0, D.PZ - 18.0)
+            f["hall_pin_seated_m"] = face_point(i, -D.EJ_PLUG[0] + 4.5, 5.5, D.PZ)
+            f["ejector_axis_point_m"] = face_point(i, -D.EJ_TIP_FREE, 0, D.PZ)
             f["load_sensor_m"] = face_point(i, D.GAUGE[0], -D.CW_OUT, D.GAUGE[1])
             f["load_sensor_type"] = "strain-gauge full bridge on the insert carrier wall (pull-out load beyond the float)"
             f["float_insert_centre_m"] = face_point(i, (D.CU0 + D.CU1) / 2, 0, D.PZ)
@@ -63,8 +65,9 @@ def build() -> dict:
         "source": "engineering/cad/dock_geometry.py (parts/dock.py, hx500.yaml docking + cad.dock)",
         "status": "preliminary design values (decision/calculated), not measured",
         "frame": "module body frame, metres; u = along the face normal, t = CCW tangent",
-        "concept": "tapered probe pin + 30 deg lead-in cone, spring-held latch bolt in a pin notch "
-                   "(passive, servo release), anti-roll dowel, four contact pads",
+        "concept": f"probe pin with a {val('docking.cone_half_angle_deg'):g} deg nose in a matching lead-in cone and a "
+                   "short 10 H8 land, spring-held latch bolt in a pin notch (passive, servo release, "
+                   "over-centre cam), ejector plunger, anti-roll dowel in a groove open in t, four contact pads",
         "face_apothem_m": _m(G.apothem),
         "dock_gap_m": _m(G.dock_gap),
         "module_pitch_m": _m(2 * G.apothem + G.dock_gap),
@@ -77,8 +80,19 @@ def build() -> dict:
         "capture_radius_m": _m(D.CAPTURE),
         "bore_depth_m": _m(D.BORE_DEPTH),
         "bore_fit": "10 H8 bore / 10 h9 pin (ISO 286): clearance 0 .. 0.058 mm",
+        "land_engagement_m": _m(D.LAND_ENGAGE),
+        "oblique_withdrawal": {
+            "angle_deg": C.OBLIQUE_DEG, "path_m": _m(C.OBLIQUE_PATH),
+            "min_margin_m": _m(C.oblique_withdrawal()["min_margin_mm"]),
+            "float_used_m": _m(C.oblique_withdrawal()["float_used_mm"]),
+            "kind": "calculated (profile sweep, dock_calcs.oblique_withdrawal)"},
+        "ejector": {"force_at_seat_N": val("docking.ejector_force"), "stroke_m": val("docking.ejector_stroke"),
+                    "type": "spring plunger at the bore bottom on the pin tip; bolt held retracted by an over-centre cam",
+                    "kind": "decision values; spring sized by calculation, not measured"},
         "secondary": {"diameter_m": _m(D.SEC_D), "protrusion_m": _m(D.SEC_P),
-                      "mouth_radius_m": _m(D.SEC_MOUTH), "t_offset_probe_m": _m(D.SEC_T),
+                      "type": "dowel in a horizontal groove open in t: roll stop (z) only",
+                      "groove_mouth_half_height_m": _m(D.SEC_MOUTH),
+                      "groove_half_height_m": _m(D.SEC_LAND_H), "t_offset_probe_m": _m(D.SEC_T),
                       "t_offset_receptacle_m": _m(-D.SEC_T)},
         "latch": {"type": "spring-held sliding bolt rising from below into a notch on the pin underside, normally locked",
                   "depth_from_receptacle_face_m": _m(D.LATCH_U),

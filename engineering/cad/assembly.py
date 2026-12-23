@@ -17,7 +17,7 @@ from parts import core, dock, exhaust_guard, frame, pod_shell, purchased
 
 # material key -> (density kg/m3 or None for purchased-by-mass, RGBA colour, label)
 MATERIALS = {
-    "al6061_t6": (density("al6061_t6"), (0.78, 0.80, 0.83, 1.0), "EN AW-6061-T6 plate"),
+    "al6061_t6": (density("al6061_t6"), (0.78, 0.80, 0.83, 1.0), "EN AW-6061-T6 (plate or bar, see process)"),
     "pa12_cf_printed": (density("pa12_cf_printed"), (0.22, 0.23, 0.25, 1.0), "PA12-CF, FDM"),
     "petg_printed": (density("petg_printed"), (0.95, 0.55, 0.12, 1.0), "PETG, FDM"),
     "stainless_1_4305": (density("stainless_1_4305"), (0.60, 0.60, 0.63, 1.0), "1.4305 bar"),
@@ -99,13 +99,20 @@ def catalogue() -> dict[str, Part]:
         P("HX-AL-03", "Hub plate", frame.hub_plate, "al6061_t6", "CNC mill, 2 mm plate, 1 setup",
           plate_2d=True),
         P("HX-AL-04", "Pin block", dock.pin_block, "al6061_t6", "CNC mill, block, 3 setups"),
-        P("HX-AL-05", "Floating latch core", dock.latch_core, "al6061_t6", "CNC mill, block, 3 setups"),
+        P("HX-AL-05", "Floating latch core", dock.latch_core, "al6061_t6", "CNC mill, block, 4 setups"),
         P("HX-AL-06", "Latch bolt", dock.latch_bolt, "al6061_t6", "CNC mill, 3 mm plate, 2 setups"),
-        P("HX-AL-07", "Insert carrier", dock.insert_carrier, "al6061_t6", "CNC mill, block, 2 setups"),
-        P("HX-AL-08", "Carrier cap", dock.carrier_cap, "al6061_t6", "CNC mill, 6 mm plate, 1 setup"),
+        P("HX-AL-07", "Insert carrier, lower half", dock.insert_carrier, "al6061_t6", "CNC mill, block, 2 setups"),
+        P("HX-AL-08", "Insert carrier, upper half", dock.carrier_cap, "al6061_t6", "CNC mill, block, 2 setups"),
         P("HX-ST-01", "Probe pin", dock.probe_pin, "stainless_1_4305",
           "CNC mill in collet block, 3 setups (no lathe)"),
-        P("HX-BY-01", "Dowel pin ISO 8734 6x30", dock.secondary_dowel, "steel_dowel", "purchased"),
+        P("HX-ST-02", "Ejector plunger (stem + magnet head)", dock.ejector_plunger, "stainless_1_4305",
+          "CNC mill in collet block, 1 setup; magnet bonded"),
+        P("HX-PR-10", "Latch cam (over-centre crank)", dock.latch_cam, "pa12_cf_printed", "FDM print",
+          printed=True),
+        P("HX-BY-01", "Dowel pin ISO 8734 6x20", dock.secondary_dowel, "steel_dowel", "purchased"),
+        P("HX-BY-07", "Bolt stop pin ISO 8734 2x8", dock.stop_pin, "steel_dowel", "purchased"),
+        P("HX-BY-06", "Ejector spring (compression, d 0.5, De 5, L0 11)", dock.ejector_spring, "purchased",
+          "purchased", mass_kg=0.0003, colour=(0.7, 0.7, 0.2, 1)),
         P("HX-BY-02", "Latch spring (compression)", dock.latch_spring, "purchased", "purchased",
           mass_kg=0.0005, colour=(0.7, 0.7, 0.2, 1)),
         P("HX-BY-05", "Float pad set: 8 PU pads ~25 Shore A, bonded (per receptacle)", dock.float_pads, "elastomer_pu",
@@ -169,6 +176,8 @@ def module() -> list[Instance]:
                            ("HX-PR-09", "float_cone"), ("HX-AL-07", "insert_carrier"),
                            ("HX-AL-08", "carrier_cap"), ("HX-BY-05", "float_pads"),
                            ("HX-AL-06", "latch_bolt"), ("HX-BY-02", "latch_spring"),
+                           ("HX-BY-07", "stop_pin"), ("HX-ST-02", "ejector_plunger"),
+                           ("HX-BY-06", "ejector_spring"), ("HX-PR-10", "latch_cam"),
                            ("HX-BY-03", "servo"), ("HX-BY-04", "dock_sensors")):
                 out.append(Instance(c[pn], f"{nm}_f{i}", ang, off))
     out.append(Instance(c["HX-BY-26"], "camera_f0", 0.0, (G.apothem, 0.0, 0.0)))
