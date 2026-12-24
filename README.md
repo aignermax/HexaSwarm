@@ -18,7 +18,7 @@ and an honest feasibility study that says where the idea works and where it does
 > - The 0.5 m **HX-500 demonstrator** closes on paper, with a thin margin: 3.59 kg, 954 W hover,
 >   **7.1 min** hover, thrust-to-weight 2.02 against the required 2.0 (calculated).
 > - The **full-scale car case does not close** with today's batteries: at most **about 6.5 minutes**
->   of hover per charge, whatever the mass, and a recycling road for an 1 800 kg car would need
+>   of hover per charge, whatever the mass, and a recycling road for a 1 800 kg car would need
 >   about **17.7 MW** of hover power, with 255 of its 309 modules in transit (calculated:
 >   [feasibility study](documentation/feasibility.md), `engineering/generated/results.json`).
 
@@ -91,7 +91,7 @@ few days in December 2026. What keeps it honest is the process:
   one). Each PR is reviewed by independent review agents that did not write the code, and every
   finding is fixed or answered before the merge.
 - **No merge without green CI.** CI runs `cargo fmt`, `clippy -D warnings` and the Rust tests
-  (183 `#[test]` functions), the Python analysis and site tests (132 test functions), all
+  (183 `#[test]` functions), the Python analysis and site tests (135 test functions), all
   scenarios, the CAD build and the website build.
 - **Architecture guards.** [`tools/arch_guard.mjs`](tools/arch_guard.mjs) enforces the layering
   in a hook and in CI: pure domain logic in `hexa-core`, controllers that see the world only
