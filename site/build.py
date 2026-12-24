@@ -13,7 +13,8 @@ and the scenario results (site/source/scenarios_seed1.json). The page's JavaScri
 values up; it never computes or extrapolates an engineering number.
 
 Outputs (git-ignored, rebuilt by CI): site/data/*.json, site/data/site-data.js (the same data
-for file:// use), site/assets/hx500_module.glb (+ .glb.js), site/viewer/ (copy of
+for file:// use), site/assets/hx500_module.glb (+ .glb.js), site/assets/hexaswarm.mp4 and its poster
+(copied from media/), site/viewer/ (copy of
 visualization/ with the vendored three.js).
 """
 from __future__ import annotations
@@ -37,6 +38,8 @@ GEN = ROOT / "engineering" / "generated"
 SCEN_SRC = SITE / "source" / "scenarios_seed1.json"
 GLB = ASSETS / "hx500_module.glb"
 GLB_TOL_MM, GLB_ANG_RAD = 0.4, 0.5   # tessellation: linear and angular deflection
+MEDIA = ROOT / "media"
+FILM = ("hexaswarm.mp4", "hexaswarm-poster.jpg")   # rendered by site/film/render.mjs, committed in media/
 
 sys.path.insert(0, str(ROOT / "engineering"))
 
@@ -400,6 +403,18 @@ def copy_viewer(replays_from: Path | None = None, rate: float = 10.0) -> set[str
     return {x["id"] for x in index}
 
 
+# --------------------------------------------------------------------------------- film
+def copy_film() -> list[str]:
+    """Copy the committed film and its poster frame (media/) into site/assets/ for the page."""
+    ASSETS.mkdir(parents=True, exist_ok=True)
+    for name in FILM:
+        src = MEDIA / name
+        if not src.exists():
+            raise FileNotFoundError(f"{src.relative_to(ROOT)} is missing: render it with node site/film/render.mjs")
+        shutil.copy2(src, ASSETS / name)
+    return [f"assets/{n}" for n in FILM]
+
+
 # --------------------------------------------------------------------------------- main
 def write_json(name: str, obj) -> None:
     (DATA / name).write_text(json.dumps(obj, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -433,6 +448,7 @@ def main(argv=None) -> None:
         print(f"  GLB {info['bytes'] / 1e6:.2f} MB, {info['triangles']} triangles, {len(bundle['parts']['parts'])} parts")
     elif (DATA / "parts.json").exists():
         bundle["parts"] = json.loads((DATA / "parts.json").read_text(encoding="utf-8"))
+    print(f"  film: {', '.join(copy_film())}")
     for k, v in bundle.items():
         write_json(f"{k}.json", v)
     (DATA / "site-data.js").write_text("window.HX=" + json.dumps(bundle, ensure_ascii=False, separators=(",", ":")) + ";\n",
