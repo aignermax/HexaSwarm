@@ -6,9 +6,9 @@ on:
 
 permissions: { contents: read }
 
-# Builds the project website (site/) and uploads it as the artifact "hexaswarm-site".
-# It does NOT publish anything: deploying to GitHub Pages needs the repository owner's decision
-# (the repository is private, and a Pages site may be public). See the commented job below.
+# Builds the project website (site/) and uploads it as the artifact "hexaswarm-site". On a push
+# to main it also publishes the site to GitHub Pages (Settings > Pages > Source: GitHub Actions);
+# pull requests only build.
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -50,21 +50,25 @@ jobs:
             !site/build.py
             !site/source/
           if-no-files-found: error
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v5
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        name: Stage the Pages tree (without build inputs and tests)
+        run: |
+          mkdir -p pages
+          rsync -a --exclude tests/ --exclude build.py --exclude source/ --exclude __pycache__/ site/ pages/
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with: { path: pages }
 
-  # Deployment to GitHub Pages is deliberately disabled. Before enabling it, the owner decides
-  # whether the site may be public, enables Pages (Settings > Pages > Source: GitHub Actions),
-  # and then uncomments this job and the `actions/upload-pages-artifact` step it needs.
-  #
-  # deploy:
-  #   needs: build
-  #   if: github.ref == 'refs/heads/main'
-  #   runs-on: ubuntu-latest
-  #   permissions: { pages: write, id-token: write }
-  #   environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
-  #   steps:
-  #     - uses: actions/download-artifact@v4
-  #       with: { name: hexaswarm-site, path: site }
-  #     - uses: actions/upload-pages-artifact@v3
-  #       with: { path: site }
-  #     - id: deployment
-  #       uses: actions/deploy-pages@v4
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    concurrency: { group: pages, cancel-in-progress: false }
+    environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+

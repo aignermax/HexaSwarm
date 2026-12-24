@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HexaSwarm – the film (render page)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Deterministic film scene. Nothing here reads a clock: the picture is a pure function of t.
+    film/index.html?t=12.5      renders that moment
+    window.renderAt(t)          (returns a Promise) is what film/render.mjs calls per frame
+  Inputs: the real HX-500 CAD (../assets/hx500_module.glb and ../data/parts.json, written by
+  site/build.py) and the simulation replays S03 and S09 (../viewer/replays/, copied by build.py).
+-->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe3f2; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  canvas { display: block; }
+  #shade { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: linear-gradient(transparent, rgba(8, 20, 32, .55)); }
+  #cap { position: absolute; left: 6%; bottom: 9%; color: #fff; text-shadow: 0 2px 14px rgba(10, 25, 40, .55); }
+  #cap h1 { margin: 0; font-size: 58px; font-weight: 650; letter-spacing: -.5px; }
+  #cap p { margin: 8px 0 0; font-size: 30px; font-weight: 400; opacity: .95; }
+  #tag { position: absolute; right: 4%; top: 5%; color: #fff; font-size: 22px; padding: 6px 14px; border-radius: 999px;
+         background: rgba(15, 35, 55, .45); letter-spacing: .3px; }
+  #end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+         color: #0e2236; text-align: center; background: linear-gradient(#bcd9ef, #eef5fa); }
+  #end h1 { font-size: 132px; margin: 0; font-weight: 700; letter-spacing: -2px; }
+  #end h1 span { color: #e8731c; }
+  #end .sub { font-size: 40px; margin: 10px 0 46px; }
+  #end .status { font-size: 30px; padding: 10px 26px; border: 2px solid #0e2236; border-radius: 999px; }
+  #end .url { font-size: 30px; margin-top: 42px; color: #33536f; font-family: Consolas, "Courier New", monospace; }
+</style>
+</head>
+<body>
+<div id="shade"></div><div id="cap"><h1></h1><p></p></div>
+<div id="tag"></div>
+<div id="end"><h1>Hexa<span>Swarm</span></h1><div class="sub">an idea by a 10-year-old, engineered with AI</div>
+  <div class="status">simulated and calculated, not yet built or flown</div><div class="url">github.com/aignermax/HexaSwarm</div></div>
+<script src="../vendor/three/three.min.js"></script>
+<script src="../vendor/three/GLTFLoader.js"></script>
+<script>
+"use strict";
+// ------------------------------------------------------------------ timeline (seconds)
+const DURATION = 45;
+const SHOT = { A: [0, 11], B: [11, 18], C: [18, 28.5], D: [28.5, 40], E: [40, 45] };
+const S03_WIN = [2, 80];     // replay seconds shown in shot C
+const S09_WIN = [30, 205];   // replay seconds shown in shot D
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+const lerp = (a, b, s) => a + (b - a) * s;
+const within = (t, [a, b]) => t >= a && t < b;
+const local = (t, [a, b]) => (t - a) / (b - a);
+
+const W = window.innerWidth, H = window.innerHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, W / H, 0.02, 400);
+
+// sky: a vertical gradient on a large sphere, fog in the horizon colour
+const HORIZON = new THREE.Color(0xe4eef3);
+scene.fog = new THREE.Fog(HORIZON, 18, 90);
+const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { top: { value: new THREE.Color(0x5d97cf) }, bottom: { value: HORIZON } },
+  vertexShader: "varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
+  fragmentShader: "uniform vec3 top; uniform vec3 bottom; varying vec3 p; void main(){ float h = clamp(normalize(p).y*1.6+0.04,0.,1.); gl_FragColor = vec4(mix(bottom, top, pow(h,0.8)),1.); }",
+}));
+scene.add(sky);
+
+scene.add(new THREE.HemisphereLight(0xdfeaf7, 0x5d6b4f, 0.55));
+const sun = new THREE.DirectionalLight(0xfff1dc, 1.0);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.01;
+scene.add(sun, sun.target);
+const fill = new THREE.DirectionalLight(0xcfe0ff, 0.35);
+fill.position.set(-5, 3, -4);
+scene.add(fill);
+function aimSun(target, span) {     // keeps the shadow map tight around what the shot shows
+  sun.target.position.copy(target);
+  sun.position.copy(target).add(new THREE.Vector3(3, 6, 2.2).multiplyScalar(span / 3));
+  Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 0.1, far: span * 6 });
+  sun.shadow.camera.updateProjectionMatrix();
+}
+
+// the world is the simulation frame (z up, metres); three.js is y up
+const world = new THREE.Group();
+world.rotation.x = -Math.PI / 2;
+scene.add(world);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(120, 64), new THREE.MeshStandardMaterial({ color: 0x5f7d4c, roughness: 1 }));
+ground.receiveShadow = true;
+world.add(ground);
+
+// ------------------------------------------------------------------ assets
+const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); });
+const unitQ = (a, i) => new THREE.Quaternion(a[i], a[i + 1], a[i + 2], a[i + 3]).normalize();
+
+let P, R03, R09, proto, ready;
+const hero = { group: null, nodes: [], props: [] };
+const arrows = new THREE.Group();
+
+function prepare(root, collect) {
+  // every mesh: original matrix, explode offset; propellers spin about their real rotor axis
+  root.updateMatrixWorld(true);
+  const out = { nodes: [], props: [] };
+  root.traverse((o) => {
+    const info = P.nodes[o.userData.name || o.name];
+    if (!info || !o.isMesh) return;
+    o.castShadow = o.receiveShadow = true;
+    const n = { obj: o, base: o.position.clone(), explode: new THREE.Vector3(...info.explode_m), part: info.part_no };
+    out.nodes.push(n);
+    const m = /:propeller_(\d)$/.exec(o.userData.name || o.name);
+    if (m) {
+      const r = P.rotors[Number(m[1])];
+      n.prop = { axis: new THREE.Vector3(...r.axis).normalize(), centre: new THREE.Vector3(...r.centre_m),
+                 q0: o.quaternion.clone(), dir: Number(m[1]) % 2 ? -1 : 1 };
+      out.props.push(n);
+    }
+  });
+  return out;
+}
+const tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3();
+function spin(n, angle, explodeShift) {
+  const p = n.prop;
+  tmpQ.setFromAxisAngle(p.axis, angle * p.dir);
+  // rotate the propeller's placement about its rotor centre
+  tmpV.copy(n.base).sub(p.centre).applyQuaternion(tmpQ).add(p.centre);
+  if (explodeShift) tmpV.add(explodeShift);
+  n.obj.position.copy(tmpV);
+  n.obj.quaternion.copy(tmpQ).multiply(p.q0);
+}
+
+function makeModule() {
+  const g = proto.clone(true);
+  const s = prepare(g);
+  world.add(g);
+  return { g, props: s.props };
+}
+
+function carMesh(dims) {
+  const [l, w, h, wr] = dims;
+  const g = new THREE.Group();
+  const paint = new THREE.MeshStandardMaterial({ color: 0xe8731c, roughness: 0.35, metalness: 0.2 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x1d2c38, roughness: 0.15, metalness: 0.5 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(l, w, h), paint);
+  body.position.z = wr * 0.6;
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(l * 0.5, w * 0.86, h * 0.9), glass);
+  cabin.position.set(-l * 0.06, 0, wr * 0.6 + h * 0.9);
+  for (const m of [body, cabin]) { m.castShadow = true; g.add(m); }
+  const wheelGeo = new THREE.CylinderGeometry(wr, wr, 0.035, 24);
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.85 });
+  for (const sx of [-0.33, 0.33]) for (const sy of [-0.5, 0.5]) {
+    const wh = new THREE.Mesh(wheelGeo, wheelMat);
+    wh.position.set(sx * l, sy * (w + 0.02), wr * 0.6 - h / 2);
+    wh.castShadow = true;
+    g.add(wh);
+  }
+  world.add(g);
+  return g;
+}
+
+function staticBoxes(list) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.95 });
+  return list.map((s) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(s.half[0] * 2, s.half[1] * 2, s.half[2] * 2), mat);
+    b.position.set(...s.center);
+    b.castShadow = b.receiveShadow = true;
+    world.add(b);
+    return b;
+  });
+}
+
+function makeArrows() {
+  // the rotor axes from engineering/generated/rotor_mounts.json, drawn from the deck upwards
+  const vertMat = new THREE.LineDashedMaterial({ color: 0x15324d, dashSize: 0.012, gapSize: 0.009, transparent: true });
+  for (const r of P.rotors) {
+    const dir = new THREE.Vector3(...r.axis).normalize();
+    const o = new THREE.Vector3(r.centre_m[0], r.centre_m[1], 0.048);
+    const col = r.cant_deg > 0 ? 0xe8731c : 0x1f6feb;
+    const a = new THREE.ArrowHelper(dir, o, 0.22, col, 0.045, 0.028);
+    a.line.material.linewidth = 2;
+    const up = new THREE.Line(new THREE.BufferGeometry().setFromPoints([o, o.clone().add(new THREE.Vector3(0, 0, 0.21))]), vertMat);
+    up.computeLineDistances();
+    const g = new THREE.Group(); g.add(a, up);
+    arrows.add(g);
+  }
+}
+
+// ------------------------------------------------------------------ replays
+function frameAt(rep, time) {
+  const F = rep.frames;
+  let lo = 0, hi = F.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; F[mid][0] <= time ? (lo = mid) : (hi = mid); }
+  const a = F[lo], b = F[hi];
+  return { a, b, s: b[0] > a[0] ? clamp((time - a[0]) / (b[0] - a[0])) : 0 };
+}
+const va = new THREE.Vector3(), vb = new THREE.Vector3();
+function poseReplay(rep, mods, car, time) {
+  const { a, b, s } = frameAt(rep, time);
+  const later = new Map(b[1].map((m) => [m[0], m]));
+  const seen = new Set();
+  for (const m of a[1]) {
+    const n = later.get(m[0]) || m, o = mods.get(m[0]);
+    if (!o) continue;
+    seen.add(m[0]);
+    va.set(m[1], m[2], m[3]); vb.set(n[1], n[2], n[3]);
+    o.g.position.copy(va.lerp(vb, s)).multiplyScalar(0.001);
+    o.g.quaternion.copy(unitQ(m, 4)).slerp(unitQ(n, 4), s);
+    o.g.visible = true;
+    const thrust = (m[8] + m[9] + m[10] + m[11] + m[12] + m[13]) / 60;   // thrust in 0.1 N, mean in N
+    const angle = thrust > 0.3 ? time * 37.3 : 0;
+    for (const p of o.props) spin(p, angle + p.prop.centre.x * 9);
+  }
+  for (const [id, o] of mods) if (!seen.has(id)) o.g.visible = false;
+  if (car) {
+    const v = a[3], w = b[3] || v;
+    car.visible = !!v;
+    if (v) {
+      va.set(v[0], v[1], v[2]); vb.set(w[0], w[1], w[2]);
+      car.position.copy(va.lerp(vb, s)).multiplyScalar(0.001);
+      car.quaternion.copy(unitQ(v, 3)).slerp(unitQ(w, 3), s);
+    }
+  }
+}
+function centroid(rep, time) {
+  const { a } = frameAt(rep, time);
+  const c = new THREE.Vector3();
+  for (const m of a[1]) c.add(new THREE.Vector3(m[1], m[2], m[3]));
+  return c.multiplyScalar(0.001 / Math.max(1, a[1].length));
+}
+const toThree = (v) => new THREE.Vector3(v.x, v.z, -v.y);   // world group turned to y up
+
+const sets = {};
+function buildSet(key, rep) {
+  const ids = new Set(rep.frames.flatMap((f) => f[1].map((m) => m[0])));
+  const mods = new Map();
+  for (const id of ids) mods.set(id, makeModule());
+  const statics = staticBoxes(rep.statics || []);
+  const car = rep.vehicle ? carMesh(rep.vehicle) : null;
+  sets[key] = { rep, mods, statics, car };
+}
+function showSet(key) {
+  for (const [k, s] of Object.entries(sets)) {
+    const on = k === key;
+    for (const o of s.mods.values()) o.g.visible = on;
+    for (const b of s.statics) b.visible = on;
+    if (s.car) s.car.visible = on;
+  }
+}
+
+// ------------------------------------------------------------------ captions
+const capH = document.querySelector("#cap h1"), capP = document.querySelector("#cap p");
+const tagEl = document.getElementById("tag"), endEl = document.getElementById("end");
+const CAPS = [   // [from, to, title, line]
+  [0.8, 5.6, "One HX-500 module", "the real CAD model, exported from the parametric design"],
+  [5.6, 10.6, "", ""],          // filled with the part count when the model is loaded
+  [11.4, 17.6, "Six rotors, tilted 10°", "alternating in and out: yaw and side force without wings"],
+  [18.6, 28.2, "Modules dock into a platform", "six modules lift off and build a road section"],
+  [29.0, 39.6, "The road rebuilds itself", "rear modules fly round the car and dock ahead"],
+];
+function caption(t) {
+  let h = "", p = "", op = 0;
+  for (const [a, b, ch, cp] of CAPS) if (t >= a && t < b) {
+    h = ch; p = cp;
+    op = Math.min(ease((t - a) / 0.6), ease((b - t) / 0.6));
+  }
+  capH.textContent = h; capP.textContent = p;
+  document.getElementById("cap").style.opacity = op.toFixed(3);
+  document.getElementById("shade").style.opacity = op.toFixed(3);
+  const sim = within(t, SHOT.C) ? "simulated · scenario S03" : within(t, SHOT.D) ? "simulated · scenario S09" : within(t, [0, SHOT.B[1]]) ? "CAD · not yet built" : "";
+  tagEl.textContent = sim;
+  tagEl.style.display = sim ? "block" : "none";
+  const e = ease((t - SHOT.E[0]) / 1.0);
+  endEl.style.opacity = e.toFixed(3);
+  endEl.style.display = e > 0 ? "flex" : "none";
+}
+
+// ------------------------------------------------------------------ shots
+const HERO_Z = 1.2;   // hero module height above the ground in shots A and B
+const EXPLODE = 95;   // scale of the CAD explode offsets (parts.json explode_m) at the start
+function shotHero(t) {
+  showSet(null);
+  hero.group.visible = true;
+  arrows.visible = t >= SHOT.B[0];
+  const ta = local(t, [0, SHOT.B[1]]);
+  // explode → assembled: each piece arrives with a small delay ordered by its explode distance
+  for (const n of hero.nodes) {
+    const lag = clamp(n.explode.length() / 0.0018) * 2.5;   // the outermost pieces arrive last
+    const f = (1 - ease(local(t, [1.4 + lag, 6.4 + lag]))) * EXPLODE;
+    const shift = n.explode.clone().multiplyScalar(f);
+    if (n.prop) spin(n, t >= 8.5 ? (t - 8.5) * 31.7 : 0, shift);
+    else n.obj.position.copy(n.base).add(shift);
+  }
+  // arrows grow in during shot B
+  const g = ease(local(t, [11.3, 13.3]));
+  arrows.children.forEach((c, i) => { const e = clamp(g * 1.6 - i * 0.12); c.scale.setScalar(Math.max(1e-3, e)); });
+  // slow orbit, a little closer and higher for the axes
+  const az = lerp(-0.55, 1.75, ta);
+  const el = lerp(0.42, 0.62, ease(local(t, SHOT.B)));
+  const dist = lerp(1.75, 1.1, ease(ta));
+  const c = new THREE.Vector3(0, HERO_Z, 0);
+  camera.fov = 35;
+  camera.position.set(c.x + dist * Math.cos(el) * Math.cos(az), c.y + dist * Math.sin(el), c.z + dist * Math.cos(el) * Math.sin(az));
+  camera.lookAt(c.x, c.y - 0.02, c.z);
+  aimSun(c, 1.5);
+}
+
+function shotReplay(t, key, shot, win, view) {
+  hero.group.visible = false;
+  arrows.visible = false;
+  showSet(key);
+  const set = sets[key];
+  const time = lerp(win[0], win[1], local(t, shot));
+  poseReplay(set.rep, set.mods, set.car, time);
+  view(time, local(t, shot), set);
+}
+
+function viewS03(time, u, set) {
+  // follow the centroid of the six modules from a high three-quarter view
+  const c = toThree(centroid(set.rep, time));
+  const c0 = toThree(centroid(set.rep, S03_WIN[1]));
+  const tgt = c.clone().lerp(c0, 0.6);
+  tgt.y = lerp(0.25, 0.45, u);
+  const az = lerp(-2.2, -1.55, u);
+  const dist = lerp(4.2, 3.4, ease(u));
+  camera.fov = 38;
+  camera.position.set(tgt.x + dist * Math.cos(az), tgt.y + lerp(1.7, 1.3, u), tgt.z + dist * Math.sin(az));
+  camera.lookAt(tgt);
+  aimSun(tgt, 5);
+}
+
+function viewS09(time, u, set) {
+  const { a } = frameAt(set.rep, time);
+  const v = a[3] ? new THREE.Vector3(a[3][0], a[3][1], a[3][2]).multiplyScalar(0.001) : centroid(set.rep, time);
+  const tgt = toThree(v).lerp(toThree(centroid(set.rep, time)), 0.55);
+  const az = lerp(-2.05, -1.35, u);
+  const dist = lerp(4.3, 3.7, ease(u));
+  camera.fov = 38;
+  camera.position.set(tgt.x + dist * Math.cos(az), tgt.y + 1.15, tgt.z + dist * Math.sin(az));
+  camera.lookAt(tgt);
+  aimSun(tgt, 4.5);
+}
+
+function draw(t) {
+  t = clamp(t, 0, DURATION - 1e-6);
+  if (t < SHOT.B[1]) shotHero(t);
+  else if (t < SHOT.C[1]) shotReplay(t, "S03", SHOT.C, S03_WIN, viewS03);
+  else shotReplay(t, "S09", [SHOT.D[0], SHOT.E[1]], [S09_WIN[0], lerp(S09_WIN[0], S09_WIN[1], (SHOT.E[1] - SHOT.D[0]) / (SHOT.D[1] - SHOT.D[0]))], viewS09);
+  caption(t);
+  camera.aspect = W / H;
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+}
+
+window.FILM = { duration: DURATION, shots: SHOT };
+window.renderAt = (t) => ready.then(() => { draw(Number(t)); return new Promise((r) => requestAnimationFrame(() => r(true))); });
+
+ready = Promise.all([json("../data/parts.json"), json("../viewer/replays/S03.json"), json("../viewer/replays/S09.json"),
+  fetch("../assets/hx500_module.glb").then((r) => r.arrayBuffer())])
+  .then(([parts, s03, s09, glb]) => { P = parts; R03 = s03; R09 = s09;
+    return new Promise((res, rej) => new THREE.GLTFLoader().parse(glb, "", res, rej)); })
+  .then((gltf) => {
+    proto = gltf.scene;
+    // hero module, standing in for the CAD view: body frame z up, sitting HERO_Z above the ground
+    hero.group = new THREE.Group();
+    hero.group.position.z = HERO_Z;
+    const h = proto.clone(true);
+    hero.group.add(h, arrows);
+    world.add(hero.group);
+    const s = prepare(h);
+    hero.nodes = s.nodes;
+    makeArrows();
+    const kinds = new Set(s.nodes.map((n) => n.part)).size;
+    CAPS[1][2] = `${kinds} different parts, ${s.nodes.length} pieces`;
+    CAPS[1][3] = "CNC aluminium, 3D-printed shells, off-the-shelf electronics";
+    buildSet("S03", R03);
+    buildSet("S09", R09);
+    window.FILM.loaded = true;
+  });
+
+const q = new URLSearchParams(location.search);
+if (q.has("t")) window.renderAt(Number(q.get("t")));
+</script>
+</body>
+</html>
