@@ -3,6 +3,7 @@
 //
 //   node site/film/render.mjs [--out media/hexaswarm.mp4] [--frames DIR] [--fps 30]
 //                             [--from 0] [--to 45] [--only 3,12.5,30] [--chrome PATH]
+//                             [--query clean]   (the hero loop: --from 29 --to 39 --query clean)
 //
 // Needs: `python site/build.py` first (GLB, parts.json, viewer replays), Chrome, ffmpeg on PATH.
 // --only renders single PNG stills (for checking) and skips the encode.
@@ -20,6 +21,7 @@ const fps = Number(arg("fps", 30));
 const out = resolve(ROOT, arg("out", "media/hexaswarm.mp4"));
 const framesDir = resolve(arg("frames", join(tmpdir(), "hexaswarm-film-frames")));
 const only = arg("only", null);
+const query = arg("query", "");   // e.g. "clean": no captions, badges or end card (the hero loop)
 const chrome = arg("chrome", process.platform === "win32"
   ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome");
 const W = 1920, H = 1080;
@@ -65,7 +67,7 @@ const evaluate = async (expr) => {
 
 await cdp("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
 await cdp("Page.enable");
-await cdp("Page.navigate", { url: `http://127.0.0.1:${port}/film/index.html` });
+await cdp("Page.navigate", { url: `http://127.0.0.1:${port}/film/index.html${query ? "?" + query : ""}` });
 for (let i = 0; i < 600 && !(await evaluate("!!(window.FILM && window.FILM.loaded)").catch(() => false)); i++)
   await new Promise((r) => setTimeout(r, 100));
 const duration = await evaluate("window.FILM.duration");

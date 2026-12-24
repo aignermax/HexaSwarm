@@ -388,6 +388,8 @@ ready = Promise.all([json("../data/parts.json"), json("../viewer/replays/S03.jso
   });
 
 const q = new URLSearchParams(location.search);
+// ?clean: the scene only, for the page's looping hero clip (captions and end card hidden)
+if (q.has("clean")) document.head.insertAdjacentHTML("beforeend", "<style>#cap, #shade, #tag, #end { display: none !important; }</style>");
 if (q.has("t")) window.renderAt(Number(q.get("t")));
 </script>
 </body>

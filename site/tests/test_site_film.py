@@ -12,6 +12,7 @@ def test_media_files_are_committed():
         f = build.MEDIA / name
         assert f.exists(), f"{f} is missing"
     assert (build.MEDIA / "hexaswarm.mp4").stat().st_size < 25e6, "keep the committed film under 25 MB"
+    assert (build.MEDIA / "hero-loop.mp4").stat().st_size < 1.5e6, "the hero loop loads with the page: keep it small"
 
 
 def test_page_points_at_the_copied_film():

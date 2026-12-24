@@ -12,14 +12,17 @@
 <a class="skip" href="#how">Skip to the explanation</a>
 
 <header class="hero" id="top">
-  <iframe class="hero-scene" src="viewer/index.html?embed#s09@8" title="Simulated replay S09: modules re-dock ahead of a small vehicle" tabindex="-1" loading="eager"></iframe>
+  <!-- A 10 s loop of the film's S09 shot (site/film/render.mjs --from 29 --to 39 --query clean):
+       the real CAD modules on the simulated replay, 0.6 MB instead of the 2.9 MB replay. -->
+  <video class="hero-scene" src="assets/hero-loop.mp4" poster="assets/hero-loop.jpg" autoplay muted loop playsinline preload="auto" aria-label="Simulated replay S09, rendered with the CAD model: modules re-dock ahead of a small vehicle"></video>
+  <script>if (matchMedia("(prefers-reduced-motion: reduce)").matches) { const v = document.querySelector("video.hero-scene"); v.removeAttribute("autoplay"); v.pause(); }</script>
   <div class="hero-shade" aria-hidden="true"></div>
   <nav class="topnav" aria-label="Sections">
     <span class="brand">HexaSwarm</span>
     <a href="#film">Film</a><a href="#how">How it works</a><a href="#module">The module</a><a href="#scenarios">Tests</a><a href="#car">A real car?</a><a href="#roadmap">Next steps</a>
   </nav>
   <div class="hero-text">
-    <p class="kicker">Simulated replay · scenario S09 · seed 1</p>
+    <p class="kicker">Simulated replay S09 · CAD render</p>
     <h1>A road that flies, and rebuilds itself ahead of the car.</h1>
     <p class="lede">Small hexagonal drones click together into a platform. When the car has passed a module, it lets go, flies round to the front and clicks on again. The road never needs to be longer than the car.</p>
     <p class="hero-actions"><a class="btn" href="#how">See how it works</a><a class="btn ghost" href="viewer/index.html#s09" target="_blank" rel="noopener">Open the replay viewer</a></p>
