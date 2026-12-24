@@ -39,7 +39,8 @@ SCEN_SRC = SITE / "source" / "scenarios_seed1.json"
 GLB = ASSETS / "hx500_module.glb"
 GLB_TOL_MM, GLB_ANG_RAD = 0.4, 0.5   # tessellation: linear and angular deflection
 MEDIA = ROOT / "media"
-FILM = ("hexaswarm.mp4", "hexaswarm-poster.jpg")   # rendered by site/film/render.mjs, committed in media/
+# rendered by site/film/render.mjs, committed in media/; hero-loop: --from 29 --to 39 --query clean
+FILM = ("hexaswarm.mp4", "hexaswarm-poster.jpg", "hero-loop.mp4", "hero-loop.jpg")
 
 sys.path.insert(0, str(ROOT / "engineering"))
 

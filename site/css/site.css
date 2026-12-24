@@ -31,7 +31,7 @@ b[data-v] .tag{margin-left:5px}
 
 /* hero */
 .hero{position:relative;min-height:min(92vh,820px);display:flex;flex-direction:column;justify-content:flex-end;color:#fff;overflow:hidden;background:var(--sky)}
-.hero-scene{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.hero-scene{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;object-fit:cover;object-position:68% 50%;background:#c7d3bb}
 .hero-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,18,30,.55) 0,rgba(6,18,30,0) 22%,rgba(6,18,30,0) 45%,rgba(6,18,30,.78) 100%);pointer-events:none}
 @media (min-width:901px){.hero-shade{background:linear-gradient(90deg,rgba(6,18,30,.72) 0,rgba(6,18,30,.35) 38%,rgba(6,18,30,0) 60%),linear-gradient(180deg,rgba(6,18,30,.45) 0,rgba(6,18,30,0) 20%)}}
 .topnav{position:absolute;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:14px 20px;font-size:15px}
